@@ -25,6 +25,8 @@ jobs:
                 restore-keys: ${{ runner.os }}-cargo-
             - name: cargo test
               run: cargo test
+            - name: cargo test (template library)
+              run: cargo test --lib --features test_lib
             # uncomment to enable clippy linter
             # - name: cargo clippy
             #   run: cargo clippy -- -D warnings

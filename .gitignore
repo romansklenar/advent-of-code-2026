@@ -33,3 +33,6 @@ data/timings.json
 
 # Claude Code
 .claude/
+
+# Local editor settings (the template's .vscode/ was removed on purpose)
+.vscode/
