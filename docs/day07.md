@@ -234,4 +234,271 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** stejný vstup, ale hledá se bod `X`. Háček: `X` **nemá žádné vlastní pravidlo**.
+Na našem vstupu se vyskytuje jen jednou, a to jako *vstup* cizího pravidla
+(„`W` leží mezi `C` a `X`“). Postup z části 1, který počítá jen směrem „od známých vstupů k
+cíli“, ho proto nikdy nenajde. Zadání k části 2 nemá vlastní příklad a příklad z části 1 bod
+`X` neobsahuje. Soubor `data/examples/07-2.txt` je proto **náš vlastní** příklad, ne převzatý
+ze zadání.
+
+### Zjištění: je potřeba řešit soustavu rovnic
+
+Každé pravidlo je lineární rovnice pro neznámé polohy (`x` a `y` zvlášť, se stejnými
+koeficienty):
+
+| Pravidlo | Rovnice |
+|---|---|
+| `N is at p` | `N = p` |
+| `N is d from B` | `N − B = d` |
+| `N is between A and B` | `2N − A − B = 0` |
+
+Co jsme zkusili (v Pythonu s přesnými zlomky, mimo repozitář):
+1. **Dopředné šíření jako v části 1:** 236 známých bodů, `X` mezi nimi není.
+2. **Šíření oběma směry** (z kterýchkoli dvou známých bodů pravidla „mezi“ dopočítat třetí,
+   posun i pozpátku): 294 známých bodů, `X` pořád ne.
+3. **Gaussova eliminace celé soustavy:** 790 rovnic, 891 neznámých, hodnost 790 (žádná rovnice
+   není zbytečná ani v rozporu), **615 bodů je určeno jednoznačně**, mezi nimi `X`.
+
+Proč šíření nestačí, ukazuje přímo náš vstup: pro jeden bod (říkejme mu `W`) jsou dvě pravidla,
+„`W` leží mezi `C` a `X`“ a „`W` leží mezi `C` a `T`“. Ani `W`, ani `C` neznáme, ale odečtením
+rovnic vyjde `X = T`. `T` se pak dá určit (také až eliminací). Takové kombinování rovnic umí
+jen eliminace, ne lokální pravidla. Náš příklad `07-2.txt` je postavený přesně podle toho.
+
+Na rozdíl od části 1 pracuje část 2 s **přesnými zlomky**: bod mezi `0,0` a `1,0` je `1/2,0`,
+ne „neznámý“. Na našem vstupu má jeden z 615 určených bodů poloviční souřadnice. Výsledek
+`X` musí být celé číslo, jinak `part_two` vrací `None`. Důsledek pro okrajový případ: pravidlo
+„`S` je mezi `0,0` a `1,0`“ spolu s „`S` je v `7,7`“ je v části 2 **rozpor** (`None`), kdežto
+v části 1 se lichý střed jen ignoruje. Na skutečném vstupu nic takového není (soustava je
+bezrozporná), takže výsledek části 1 se tím nemění. Totéž platí pro pravidlo, které se
+odkazuje samo na sebe s nenulovým posunem (`Z is +1,+1 from Z`): část 1 ho ignoruje, v části 2
+je to rovnice `0 = 1,1`, tedy rozpor.
+
+Rozhodnutí o významu (stejná pro naivní i optimalizovanou verzi, aby šly porovnat):
+- rozpor **kdekoli** ve vstupu → `None` (jako v části 1), i když se `X` netýká;
+- `X` chybí, není jednoznačně určené, nebo má zlomkové souřadnice → `None`;
+- přetečení `i64` (ve zlomcích i v celočíselných posunech union-findu) → `None`, ne pád
+  programu (na našem vstupu čísla nepřesáhnou ~10⁵ a jmenovatele 4).
+
+### Zlomky: vlastní typ `Ratio`
+
+V `Cargo.toml` není knihovna na zlomky (sekce „Solution dependencies“ je prázdná) a měnit ho
+nechceme, takže `Ratio { num, den }` je
+napsaný ručně (~90 řádků): vždy v základním tvaru, `den > 0`, mezivýpočet v `i128` (součin
+dvou `i64` se tam vejde) a každá operace je *checked* (`checked_add`, `checked_sub`,
+`checked_mul`, `checked_div` vracejí `None` při přetečení nebo dělení nulou). Názvy `add`/`sub`
+by clippy hlásil jako matoucí, protože kolidují s traity `std::ops::Add` atd.
+
+### Algoritmus (naivní: Gauss–Jordan nad jmény)
+
+`solve_linear_naive` je přímý přepis pythonního ověřovacího skriptu:
+- rovnice = `HashMap<&str, Ratio>` (jméno → koeficient) + pravá strana `[Ratio; 2]`;
+- novou rovnici zredukuje všemi dosavadními pivoty; zbude-li proměnná, stane se novým pivotem
+  (bere se abecedně nejmenší jméno, aby výsledek nezávisel na pořadí v `HashMap`), řádek se
+  vydělí jejím koeficientem a **eliminuje se ze všech ostatních pivotních řádků** (proto
+  „Jordan“: řádky jsou stále v redukovaném tvaru);
+- zbude-li `0 = 0`, rovnice nic nového neříká; `0 = nenula` je rozpor;
+- bod je určený právě tehdy, když jeho pivotní řádek obsahuje jen jeho samotného (všechny
+  ostatní proměnné v řádku jsou volné, takže kdyby tam nějaká zbyla, hodnota by na ní závisela).
+
+Složitost: O(rovnice × pivoty) jen na procházení pivotů při každém novém pivotu (790 × ~790),
+plus hashování řetězců při každém přístupu. Paměť O(jména + výplň řádků).
+
+### Algoritmus (finální)
+
+1. **Parsování + interning** z části 1 (`Rules::parse`): jména jsou čísla `u32`.
+2. **Union-find s posuny** (`Groups`, „weighted union-find“) pro pravidla `at` a `from`. Tato
+   pravidla určují jen *rozdíly* poloh, celočíselně: pro každé jméno si pamatujeme
+   kořen skupiny a posun `poloha(v) = poloha(kořen) + posun(v)`. Pravidlo `from` spojí dvě
+   skupiny (nebo ověří, že posun uvnitř jedné skupiny sedí), pravidlo `at` dá skupině
+   absolutní polohu („kotvu“). Komprese cest + spojování podle velikosti → skoro O(1) na
+   pravidlo, žádné zlomky, žádné řádky matice. Rozpor (dva různé posuny nebo kotvy) → `None`.
+3. **Jen pravidla `between` se stanou rovnicemi**, a to nad kořeny skupin:
+   `2·N − A − B = 0` se přepíše na `2·kořen(N) − kořen(A) − kořen(B) = −2·posun(N) + posun(A) + posun(B)`;
+   kořeny s kotvou jsou konstanty a přesunou se na pravou stranu. Na našem vstupu: 790 pravidel
+   = 120 `at` + 325 `from` + 345 `between`, z 891 jmen vznikne 566 skupin, 120 z nich s kotvou.
+   Eliminace tedy řeší **345 rovnic o 446 neznámých** místo 790 o 891.
+4. **Řídká eliminace** (`Eliminator`): řádek = `Vec<(u32, Ratio)>` seřazený podle ID,
+   pivot hledáme přes `Vec<Option<u32>>` (index, žádné hashování). Při přidávání rovnice se
+   dělá jen **dopředná eliminace** (nový řádek se zredukuje staršími pivoty, staré řádky se
+   nemění). Pivotní řádek tak obsahuje jen proměnné, které v době jeho vzniku pivoty nebyly,
+   tedy pivoty *novějších* řádků. Na konci jedna **zpětná substituce** od nejnovějšího řádku
+   ke nejstaršímu převede všechny řádky na tvar „pivot + volné proměnné“. Odčítání dvou
+   seřazených řádků je jeden průchod jako u merge sortu.
+5. Poloha jména = poloha kořene (kotva, nebo výsledek eliminace) + posun.
+
+Mezikrok `solve_linear_ids` je bod 4 bez bodu 2–3: všech 790 pravidel jde jako rovnice přímo
+do `Eliminator`. Slouží k měření, kolik přinesl union-find.
+
+Na našem vstupu: 345 řádků, 362 odečtení řádků při přidávání a 356 při zpětné substituci,
+odčítané dvojice řádků mají dohromady nejvýš 16 položek, po substituci mají řádky dohromady 466 položek (tedy skoro
+žádná „výplň“). Čísla jsme zjistili dočasnými počitadly, která jsme pak z kódu odstranili.
+
+**Složitost:** union-find O(pravidla · α(n)); eliminace v nejhorším případě O(n³) jako každá
+Gaussova eliminace (hustá výplň), na našem řídkém vstupu prakticky lineární v počtu rovnic.
+Paměť O(jména + pravidla).
+
+**Proč dává stejný výsledek jako naivní verze:** množina určených bodů a jejich hodnoty jsou
+vlastnost soustavy rovnic, ne pořadí eliminace ani volby pivotů (určený bod = jednotkový
+vektor leží v řádkovém prostoru matice). Union-find jen vyřeší část rovnic dopředu, jinak
+stejnou soustavu nemění. Ověřeno testem na 3 000 náhodných vstupech (viz Testy) a na
+skutečném vstupu porovnáním polohy **všech** 615 určených jmen (assert v benchmarku).
+
+### Optimalizace a proč
+
+Časy z criterionu (medián) na skutečném vstupu. **Měřeno při paralelní zátěži** (běželo dalších
+sedm agentů), takže čísla z různých běhů se porovnávají špatně. Proto ke každému kroku
+uvádíme, ze kterého běhu je, a kroky 3 → 4 → 5 jsme navíc přeměřili **ablací v jednom běhu**.
+
+**Postup** (každý řádek je jiný běh):
+
+| Krok | `solve_linear_naive` | `solve_linear_ids` | `solve_linear` | `part_two` | load |
+|---|---|---|---|---|---|
+| 1. naivní (Gauss–Jordan nad `&str`) | 5 897 µs | – | – | – | ≈ 17 |
+| 2. interning + řídká eliminace (`solve_linear_ids`) | 〃 | 368 | – | – | 〃 |
+| 3. + union-find pro `at`/`from` (`solve_linear`) | 〃 | 〃 | 215 | 376 | 〃 |
+| 4. rychlé cesty v `Ratio` (celá čísla, 64bitové gcd) | 4 571 | 144 | 75 | 134 | ≈ 14 |
+| 5. znovupoužitý buffer v `row_sub`, `make_row` s jednou alokací | 4 433 | 98 | 55 | 113 | ≈ 9 |
+| **finální, jeden celý běh** (`cargo bench --bench day07`) | 4 399 | 95,8 | **54,7** | **110** | ≈ 5–8 |
+
+Kroky 1–3 jsou z jednoho běhu, ale ten byl **silně rušený**: `parse_naive` v něm naměřil 107 µs
+proti ~72 µs v klidném běhu a `part_two` (376 µs) neodpovídá součtu `parse` + `solve_linear`
+(53 + 215 µs). Poměry v kroku 2 (~16×) a 3 (~1,7×) jsou tedy jen orientační. Také pokles
+naivní verze 5,9 → 4,6 ms mezi kroky 3 a 4 je hlavně šum, viz ablace níže.
+
+**Ablace kroků 4 a 5 v jednom běhu** (load ≈ 2–5): dočasný přepínač v kódu vracel vybrané
+části do starého stavu, po měření jsme ho odstranili. Přepínač stojí v horké smyčce sám o
+sobě čas (finální varianta s ním 66,9 µs, bez něj 54,7 µs), proto platí jen poměry uvnitř
+této tabulky:
+
+| Varianta | `solve_linear` | `solve_linear_ids` | `solve_linear_naive` |
+|---|---|---|---|
+| původní `Ratio` (gcd vždy v `u128`) + alokace na každé odečtení (= stav po kroku 3) | 176,2 µs | 328,7 µs | 4 624 µs |
+| rychlé cesty v `Ratio` + alokace (= krok 4) | 83,0 | 162,4 | 4 421 |
+| **obojí (= krok 5, finální)** | **66,9** | **120,6** | 4 396 |
+| jen 64bitová cesta, bez zkratky pro celá čísla (s bufferem) | 75,1 | 140,9 | 4 421 |
+| jen zkratka pro celá čísla, bez 64bitové cesty (s bufferem) | 95,3 | 170,2 | 4 463 |
+
+`part_two_naive` (celé, s parsováním) ve finálním běhu: **4 483 µs**, `part_two` **110 µs**,
+tedy ~41× rychleji. `cargo time 7`: **107,3 µs** (část 1: 56,9 µs). `part_two` ≈ `parse`
+(52 µs) + `solve_linear` (55 µs): polovina času je teď parsování, které se sdílí s částí 1.
+
+Proč a co jsme se naučili:
+- **Interning + řídká eliminace (krok 2), orientačně ~16×.** Naivní verze při každém novém
+  pivotu prochází *všechny* dosavadní pivotní řádky (`pivots.values_mut()`), aby z nich
+  proměnnou vyloučila, a každý přístup ke koeficientu je hledání v `HashMap` s řetězcovým
+  klíčem (SipHash). Finální eliminace staré řádky při přidávání vůbec nemění (jen dopředná
+  eliminace) a jednou na konci je dosubstituuje; řádky jsou malé seřazené `Vec`.
+  (**Hypotéza:** který z těch rozdílů váží nejvíc, jsme zvlášť neměřili.)
+- **Union-find (krok 3), orientačně ~1,7×.** 445 z 790 rovnic jsou `at`/`from`, tedy jen
+  celočíselné posuny; union-find je vyřeší bez řádků a bez zlomků a eliminace pak má 345
+  místo 790 řádků.
+- **Rychlé cesty ve zlomcích (krok 4): ~2,1×** v ablaci (176 → 83 µs). Původní `Ratio` po
+  každé operaci krátil zlomek přes gcd v `u128`. Přidali jsme dvě zkratky: (a) jmenovatel 1
+  (celé číslo) se nekrátí vůbec, (b) když se čitatel i jmenovatel vejdou do 64 bitů, počítá se
+  gcd v `u64`. Ablace ukazuje, že víc pomáhá (b): bez ní 95 µs, bez (a) 75 µs, s oběma 67 µs.
+  **Hypotéza** (neměřeno zvlášť): dělení 128bitových čísel procesor neumí jednou instrukcí a
+  volá knihovní funkci, kdežto 64bitové dělení je jedna instrukce. Naivní verze sdílí `Ratio`,
+  ale zrychlila jen o ~4 % (4 624 → 4 421 µs): u ní převažuje práce s `HashMap`.
+- **Buffer (krok 5): ~1,24×** v ablaci (83 → 67 µs). Každé odečtení řádků (718×) dřív
+  alokovalo nový `Vec`; teď se zapisuje do jednoho znovupoužívaného bufferu a výsledek se s
+  řádkem prohodí (`std::mem::swap`). `make_row` dřív alokoval dvakrát (pomocný vektor +
+  `collect`), teď jednou. Naivní verze `make_row` ani `row_sub` nepoužívá a v ablaci se
+  nezměnila (4 421 → 4 396 µs), slouží tedy jako kontrola. **Hypotéza:** zisk je ušetřená
+  práce alokátoru; DHAT jsme před tímto krokem nespustili, takže počet ušetřených alokací
+  nemáme změřený.
+
+Zamítnuté / nezkoušené pokusy:
+- **Šíření oběma směry** místo eliminace (v Pythonu): určí 294 bodů, ale ne `X` → pro tuto
+  úlohu nestačí. Zamítnuto jako *řešení*, ne kvůli rychlosti.
+- **Předalokace seznamu řádků** (`Vec::with_capacity` v `Eliminator`): ve dvou po sobě
+  jdoucích bězích (s ní / bez ní) 56,5 vs 56,5 µs (`solve_linear`), tedy bez měřitelného
+  rozdílu → nepřijato. Podle DHAT
+  by ušetřila 7 přealokací (~32 kB z celkových alokací), ale čas to neovlivní.
+- **Nezkoušeno:** předřadit dopředné šíření z části 1 (určí 236 bodů, tím by zmizela část
+  rovnic `between`); pivot volit tak, aby vznikalo co nejméně výplně; místo `Ratio`
+  počítat v celých číslech (řádky násobit místo dělit, „fraction-free“ eliminace). Při ~55 µs
+  za eliminaci a ~52 µs za parsování by zisk byl malý.
+
+### Testy
+
+`cargo test --bin 07` (celkem 15 testů: 7 pro část 1, 8 pro část 2):
+- `test_part_two`: vlastní příklad `07-2.txt` (`X = 10,7`, obě verze) a příklad z části 1
+  (bez `X` → `None`);
+- `test_part_two_own_example_all_locations`: mezivýsledky vlastního příkladu, včetně bodu, který
+  vyžaduje eliminaci (dvě pravidla `between`, která se odkazují na sebe navzájem: `3P = T + 2C`)
+  a bodu s poloviční souřadnicí (`W = 10, 11/2`);
+- `test_part_two_backwards_and_elimination`: `X` jen pozpátku (přes `between` i přes `from`),
+  `X` jen eliminací, poloviční mezivýsledek s celým `X`, `X` dopředu s opakovanými jmény a
+  cyklem;
+- `test_part_two_none`: `X` neurčené, `X` zlomkové, rozpor jinde, lichý střed proti `at`,
+  rozpor odhalitelný jen eliminací, odkaz sám na sebe s nenulovým posunem, chybný řádek;
+- `test_part_two_overflow_is_none`: řetěz 11 posunů po 9·10¹⁷ přeteče `i64` → `None` v obou
+  verzích (v debug buildu bez paniky); s 10 posuny se ještě vejde;
+- `test_ratio`: krácení, znaménko, dělení nulou, přetečení, mezivýsledek mimo `i64`, který se
+  po krácení do `i64` vrátí (128bitová větev);
+- `test_part_two_optimised_matches_naive_on_random_inputs`: 3 000 náhodných vstupů
+  (generátor xorshift z části 1). Vstupy vznikají ze „skutečných“ poloh, takže alternativní
+  pravidla souhlasí; přidávají se „zrcadlová“ jména, která často nemají žádné vlastní pravidlo
+  (dají se určit jen pozpátku nebo eliminací), cyklus s nedefinovaným jménem, občas úmyslný
+  rozpor a řádky se zamíchají. Porovnává se poloha **každého** jména mezi
+  `solve_linear_naive`, `solve_linear_ids` a `solve_linear`. Test hlídá, že výsledek `Some`
+  i `None` nastal aspoň 300× (skutečně 1 530 / 1 470) a že aspoň 100× bylo `X` určené, ačkoli
+  dopředné šíření z části 1 ho nenajde (skutečně 904×);
+- `test_part_two_matches_part_one_where_both_apply`: kde dopředné šíření z části 1 najde bod a
+  soustava je bezrozporná, dává eliminace stejný bod (500 náhodných vstupů z části 1).
+
+### Benchmark a profilování
+
+- `cargo bench --bench day07`: navíc `solve_linear_naive`, `part_two_naive`,
+  `solve_linear_ids`, `solve_linear`, `part_two`. Před měřením ověří, že `part_two` ==
+  `part_two_naive` a že všechny tři řešiče dávají stejnou polohu pro každé jméno. Bez
+  skutečného vstupu (gitignorovaný) měří náš příklad `07-2.txt`, protože příklad z části 1
+  neobsahuje `X` a kontrola by selhala.
+- `cargo solve 7 --dhat` (report `dhat-heap-07-part2.json`; naivní verzi jsme změřili dočasným
+  přepnutím `part_two` na `part_two_naive`):
+
+  | Verze | celkem | bloků | špička | na konci |
+  |---|---|---|---|---|
+  | naivní | 615 432 B | 1 137 | 311 960 B | 16 B |
+  | finální | 305 120 B | 480 | 193 360 B | 16 B |
+
+  Pozor na počítání bloků: `dhat` započítá každé zvětšení `Vec` (`realloc`) jako další blok
+  na místě původní alokace.
+
+  Odkud bajty jsou: **finální** – seznam pivotních řádků roste zdvojováním (1 + 7 přealokací,
+  65 kB celkem, ve špičce 512 × 64 B = 32,8 kB); řádky rovnic z `make_row` (345 alokací +
+  114 zvětšení v `row_sub`, 39 kB); dva výsledné vektory `Vec<Option<[Ratio; 2]>>` pro 891
+  jmen (po 35,6 kB: hodnoty kořenů z eliminace a hodnoty všech jmen); parsování z části 1
+  (34,8 + 25,3 + 19,0 kB); union-find (`anchor` 21,4 kB, `offset` 14,3 kB, `parent` a `size`
+  po 3,6 kB); `pivot_of` 7,1 kB. **Naivní** – `HashMap` pivotů (198 kB, 9 zvětšení),
+  `Vec` pravidel z `parse_rules` (114 kB), 790 malých `HashMap` pro rovnice (111 kB),
+  výsledná `HashMap` (100 kB) a zvětšování řádků při odčítání (92 kB). Na konci zůstává
+  16 B jako u části 1 (**hypotéza:** výstupní `String`, neověřeno).
+
+### Nezávislé ověření
+
+Pythonní skript s `fractions.Fraction` (spuštěný `python3 -I`, mimo repozitář) dělá vlastní
+Gauss–Jordanovu eliminaci a navíc ověřuje:
+- **zpětné dosazení:** všech 514 pravidel, jejichž body jsou všechny určené, platí přesně;
+- **jednoznačnost:** přidáme-li „`X` je v odpovědi“, soustava zůstane bezrozporná; přidáme-li
+  „`X` je v odpovědi + 1,0“, je v rozporu;
+- **nezávislost na pořadí:** po třech náhodných zamícháních pravidel a s náhodnou volbou
+  pivotů vyjde stejná množina 615 určených bodů se stejnými hodnotami.
+
+Rust (naivní i finální verze) a Python dávají stejnou odpověď.
+
+### Otevřené otázky
+
+- Zadání nemá příklad pro část 2, takže výklad („`X` je jméno bodu, soustava rovnic se řeší
+  přesně“) je náš. Odpovídá tomu, že `X` je ve vstupu jen jednou a jen jako vstup pravidla, a
+  že soustava určí `X` jednoznačně a celočíselně. Ověří ho teprve přijetí odpovědi.
+- **Hypotéza:** obrázek „velkého X“ v zadání nijak nesouvisí s rozmístěním bodů. Vykreslení
+  615 určených bodů jako ASCII obrázku žádné X neukázalo, ale nijak důkladně jsme to nezkoumali.
+- Odlišná sémantika lichých středů mezi částí 1 („neznámý“) a částí 2 (přesná polovina) je
+  záměrná. Pokud by se odpověď ukázala jako špatná, je to první místo k přezkoumání.
+- Polovina času `part_two` je parsování; další zrychlení eliminace má malý dopad.
+
+### Výsledek
+
+Na našem vstupu `<answer>` (naivní == finální; nezávisle ověřeno v Pythonu přesnými
+zlomky; **zatím neodesláno**).

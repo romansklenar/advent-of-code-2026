@@ -1,0 +1,8 @@
+C is at 10,4
+A is at 7,9
+T is +3,-2 from A
+W is between C and X
+W is between C and T
+P is between Q and C
+Q is between P and T
+SHOVEL is -1,+1 from C
