@@ -70,4 +70,119 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** písmena programu smíme libovolně přeházet (počet každé barvy zůstává). Robot má
+v každém kroku dostat tu instrukci, která ho posune *nejdál* ze všech, které ještě zbývají
+(chamtivé pravidlo). Spočítej, kolik takto přeskládaný program ujede, opět ze startu na
+červené. Příklad ze zadání `rybryb` → `rrbbyy` → `32`; další příklady `vrvbvg` → 33,
+`groovyyoyo` → 55, `roygbvroygbvroygbv` → 103.
+
+Náš vstup: <redacted> instrukcí, barvy r, o, g, b, v (žlutá v něm není).
+
+### Algoritmus (finální: uzavřený vzorec)
+
+Ze stojící barvy `p` je nejdál zase barva `p` (celé kolo, 6), pak `p − 1` (5), `p − 2` (4) atd.
+Plyne z tabulky `DISTANCE`: vzdálenost je 6 minus to, o kolik barev je cíl *za* námi.
+
+1. Robot stojí na červené, takže nejdřív spotřebuje **všechny** červené instrukce (každá 6).
+2. Když dojdou, nejdál je nejbližší barva *za* ním, která ještě zbývá. Na ni dojede za
+   `6 − mezera` a zase spotřebuje všechny její instrukce (každá další 6).
+3. Barva, ze které odešel, už je prázdná, takže se k ní nikdy nevrátí. Robot tedy projde barvy
+   jen jednou, v pořadí r → v → b → g → y → o, a prázdné přeskočí. Přes červenou už znovu neprojde.
+
+Každá instrukce tedy stojí 6, kromě přechodů mezi skupinami. Jejich mezery se sečtou na
+vzdálenost od červené dozadu k poslední navštívené barvě, tedy k té nejnižší ne-červené barvě
+`c` (o=1 … v=5), která v programu je:
+
+> **výsledek = 6 · n − (6 − c)**, nebo **6 · n**, když program obsahuje jen červené.
+
+Kontrola na příkladech: `rybryb` má n = 6 a nejnižší barvu y (c = 2), tedy 36 − 4 = 32.
+`groovyyoyo` má n = 10 a o (c = 1), tedy 60 − 5 = 55. Náš vstup obsahuje oranžovou:
+6 · <redacted> − 5 = **<answer: see data/answers.txt>**.
+
+Stačí tedy znát **počet instrukcí** a **které barvy se vyskytují**. Ani přeskládaný program
+nepotřebujeme sestavit. Složitost O(n) (jeden průchod kvůli počtu a kontrole písmen), paměť O(1).
+
+### Optimalizace a proč
+
+Všechny verze jsou v kódu (`pub`), testy i benchmark ověřují, že dávají stejný výsledek.
+Časy jsou mediány criterionu z **jednoho** běhu `cargo bench --bench day02`. Paralelně při tom
+běželo dalších sedm agentů (load average ≈ 15–17), takže absolutní čísla jsou zašuměná a
+porovnávat má smysl jen verze mezi sebou v rámci tohoto běhu.
+
+| Krok | Funkce | Čas | Složitost | Co se změnilo |
+|---|---|---|---|---|
+| 1. naivní | `part_two_naive` | 459 µs | O(n²) | doslovná simulace: před každým krokem projde všechny zbývající instrukce, vybere nejvzdálenější a odebere ji (`swap_remove`) |
+| 2. histogram + simulace | `part_two_counts` | 12,3 µs | O(6n) | místo seznamu jen počty barev; v každém kroku zkusí nejvýš 6 barev od nejvzdálenější |
+| 3. vzorec nad histogramem | `part_two_histogram` | 2,13 µs | O(n) | žádná simulace, jen `6·n − (6 − c)`; samotné počítání histogramu (`color_counts`) trvá 1,95 µs |
+| 4. **finální:** vzorec nad bitovou maskou | `part_two` | **1,15 µs** | O(n) | místo histogramu jen 6bitová maska viděných barev a počet |
+
+Pro srovnání `part_one` ve stejném běhu: 1,12 µs. Finální část 2 je tedy stejně rychlá jako
+část 1: obě dělají jeden průchod vstupem s tabulkou `COLOR_INDEX`.
+
+Proč a co jsme se naučili:
+- **Krok 1 → 2 (≈ 37×):** naivní verze dělá pro každou z n instrukcí průchod všemi zbývajícími,
+  tedy zhruba n²/2 porovnání. Histogram má jen 6 přihrádek, takže výběr v jednom kroku
+  stojí nejvýš 6 pokusů. Lepší datová struktura, stejný algoritmus.
+- **Krok 2 → 3 (≈ 6×):** pozorování, že chamtivý robot projde každou barvu jen jednou, odstraní
+  simulaci úplně. Zůstane jen načtení vstupu. Lepší algoritmus porazí mikrooptimalizaci.
+- **Krok 3 → 4 (≈ 1,9×):** vzorec nepotřebuje počty jednotlivých barev, jen jestli se barva
+  vyskytuje. `seen |= 1 << barva` a `total += 1` jsou operace v registrech. Nejnižší
+  ne-červená barva je nejnižší nastavený bit nad červenou (`(seen >> 1).trailing_zeros()`).
+  *Hypotéza* (strojový kód jsme nekontrolovali): u histogramu `counts[barva] += 1` čte a zapisuje
+  paměť, a když jde za sebou víc stejných barev, každý přičtený údaj musí počkat na předchozí
+  zápis (závislost store → load). U masky taková závislost není. Ve dřívějším, také zašuměném
+  běhu vyšla maska 0,91 µs vs. histogram 2,48 µs, takže rozdíl se opakuje.
+- **Kontrola vstupu zůstala:** neznámé písmeno → `None` jako v části 1. Bez kontroly by šlo
+  vzít jen délku vstupu a hledat jednotlivé barvy (např. `memchr`), ale vzdali bychom se
+  odhalení vadného vstupu. **Nezkoušeli jsme**, bylo by to rychlejší jen hypoteticky a
+  při ~1 µs to nemá praktický význam.
+
+Zamítnuté pokusy: v pravém smyslu žádný. Histogram (krok 3) fungoval, jen ho překonala
+maska (krok 4). Zůstal v kódu jako mezikrok pro benchmark.
+
+### Testy
+
+`cargo test --bin 02` (10 testů, z toho 6 pro část 2). Testy části 2 kromě posledního ověřují
+všechny čtyři verze (`part_two`, `part_two_histogram`, `part_two_counts`, `part_two_naive`):
+- `test_part_two`: příklad ze zadání v `data/examples/02-2.txt` (čte se přes
+  `read_file_part("examples", DAY, 2)`) → 32;
+- `test_part_two_more_examples`: zbylé tři příklady ze zadání (33, 55, 103);
+- `test_part_two_edge_cases`: prázdný program a jen bílé znaky → 0; jen červené (`rrr` → 18);
+  jediná instrukce `o` → 1 a `v` → 5; bílý znak uprostřed; neznámé písmeno a velké `R` → `None`;
+- `test_part_two_matches_naive_on_all_short_programs`: **všechny** programy délky 0–6 z šesti
+  barev (55 987 programů), rychlé verze se musí shodnout s naivní. Pokrývá to bez náhody i
+  programy bez červené, s jedinou barvou nebo s chybějícími barvami;
+- `test_part_two_matches_naive_on_long_program`: deterministický pseudonáhodný program o 2 000
+  písmenech (lineární kongruenční generátor, bez další závislosti v `Cargo.toml`);
+- `test_color_counts`: histogram a odmítnutí neznámého znaku.
+
+### Ověření výsledku
+
+- Na skutečném vstupu dávají všechny čtyři verze `<answer>` (benchmark to před měřením ověřuje
+  `assert_eq!`).
+- Nezávislý skript v Pythonu (mimo repozitář, spuštěný `python3 -I`) doslovně simuluje
+  chamtivé pravidlo nad seznamem zbývajících písmen, ověří čtyři příklady ze zadání a na
+  vstupu vrátí také `<answer>`.
+- Ruční výpočet vzorcem: 6 · <redacted> − 5 = <answer: see data/answers.txt>.
+
+### Benchmark a profilování
+
+- `cargo bench --bench day02`: měří `part_two_naive`, `part_two_counts`, `color_counts`,
+  `part_two_histogram` a `part_two` (viz tabulka výše). Před měřením ověří, že všechny verze
+  části 2 dávají stejný výsledek.
+- `cargo time 2`: část 1 i část 2 shodně 1,2 µs.
+- `cargo solve 2 --dhat`: `dhat-heap-02-part2.json` ukazuje **0 B v 0 alokacích**. Finální verze
+  si pamatuje jen masku a počítadlo na zásobníku. (Naivní verze by alokovala `Vec<usize>`
+  se zbývajícími barvami, odhadem <redacted> × 8 B. To je výpočet, ne měření: DHAT
+  profiluje jen `part_two`.)
+
+### Otevřené otázky
+
+- Hypotéza o závislosti store → load u histogramu (krok 3 vs. 4) není ověřená pohledem do
+  strojového kódu ani profilerem.
+- Časy jsou z běhu pod velkou zátěží. Hlavní pořadí (naivní ≫ histogram + simulace ≫ vzorec)
+  je jednoznačné, poměr kroků 3 a 4 je potřeba potvrdit sekvenčním přeměřením.
+
+### Výsledek
+
+Na našem vstupu `<answer>` (zatím neodesláno).
