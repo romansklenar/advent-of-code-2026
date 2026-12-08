@@ -107,4 +107,139 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** stejná mapa, ale teď se počítají čtverce v *libovolném natočení*: stačí, aby
+čtyři stromy tvořily vrcholy čtverce, strany nemusí být vodorovné a svislé. Vrcholy leží
+v políčkách, takže strana je vektor celých čísel, např. „2 doprava, 1 dolů“. Zadání má
+8 příkladů, mimo jiné plnou mřížku 7 × 7 se `196` čtverci.
+
+### Klíčová myšlenka: každý čtverec spočítat právě jednou
+
+Strany čtverce obejdeme jako čtyři vektory, každý je předchozí otočený o 90°. Z nich má
+**právě jeden** tvar `(a, b)` = „`a` sloupců doprava, `b` řádků dolů“ s `a ≥ 1` a `b ≥ 0`
+(otočení o 90° posune vektor do dalšího kvadrantu). Pro strom `p` = (řádek `r`, sloupec `c`)
+a takový vektor jsou ostatní rohy:
+
+- `(r + b, c + a)`: konec strany,
+- `(r + a, c − b)`: konec kolmé strany (vektor otočený o 90°: `(−b, a)`),
+- `(r + a + b, c + a − b)`: protější roh.
+
+Když tedy pro každý strom zkusíme každé `(a, b)` s `a ≥ 1`, `b ≥ 0`, najdeme každý čtverec
+přesně jednou (z jeho „levého horního“ rohu), bez dělení výsledku a bez množiny už nalezených.
+Čtverce zarovnané s mřížkou jsou případ `b = 0`, proto část 2 ≥ část 1.
+
+Hranice mapy: `b ≤ c` (levý roh), `a + b < výška − r` (spodní roh), `a < šířka − c` (pravý roh).
+
+### Algoritmy
+
+1. **Naivní (`count_rotated_naive`):** každý strom × každé `(a, b)` v mezích × 3 čtení bitu.
+   O(stromů × velikost²); na našem vstupu ≈ 2,4 milionu kontrol.
+2. **Dvojice stromů (`count_rotated_pairs`):** pro strom `p` a posun `b` nejsou kandidáty
+   všechna `a`, ale jen stromy v řádku `r + b` vpravo od `c`. Čteme je z bitové masky řádku
+   stejným trikem jako v části 1 (`trailing_zeros`, `rest & (rest − 1)`), sloupce rostou,
+   takže jakmile by čtverec vypadl z mapy, končíme (`break 'words`, pojmenovaný `break`
+   ukončí vnější smyčku). Každý kandidát pak potřebuje dvě čtení bitu. Na vstupu
+   174 146 kandidátů (místo 2,4 milionu).
+3. **Tři pohledy na mapu (`count_rotated_masks`, finální):** pro pevné `p` a `b` se při
+   zvětšování `a` ostatní tři rohy pohybují po přímkách:
+   - `(r + b, c + a)` po **řádku** `r + b`,
+   - `(r + a, c − b)` dolů po **sloupci** `c − b`,
+   - `(r + a + b, c + a − b)` po **diagonále** (rozdíl řádek − sloupec je pro všechna `a`
+     stejný, `r − c + 2b`).
+
+   Mapu si proto uložíme třikrát jako bitové řetězce: po řádcích (už máme), po sloupcích
+   (bit = řádek) a po diagonálách „↘“ (bit = řádek). Z každého vezmeme 64 bitů od správného
+   místa (funkce `window`, posun přes hranici dvou `u64`), uděláme `řádek & sloupec & diagonála`
+   a `count_ones()` rovnou spočítá čtverce pro 64 hodnot `a` naráz. Nakonec maskou odřízneme
+   `a`, která by vypadla z mapy. Na vstupu 65 671 dvojic (strom, `b`) a 76 174 kroků smyčky, každý čte
+   3 okna (bez větvení podle jednotlivých kandidátů).
+
+**Složitost finální verze:** O(stromů × výška × ⌈velikost / 64⌉) plus jednorázové sestavení
+masek sloupců a diagonál O(stromů). Paměť: 3 sady bitových masek, každá ≈ (počet čar) ×
+⌈výška / 64⌉ × 8 B.
+
+### Optimalizace a měření
+
+Criterion, skutečný vstup, **jeden běh pro všechny verze** (`cargo bench --bench day03`), medián.
+Pozor: měřeno, zatímco na stroji paralelně pracovalo dalších 7 agentů (load average 14–25),
+takže absolutní čísla jsou hodně zašuměná; porovnávat má smysl jen poměry uvnitř jednoho běhu.
+Druhý (dřívější) běh pro kontrolu je ve 4. sloupci; proběhl ještě před úpravou smyčky
+v `count_rotated_pairs` kvůli `clippy` (pojmenovaný `break`, stejný algoritmus).
+
+| Krok | počítání | `part_two` celkem | 2. běh (počítání) | Co se změnilo |
+|---|---|---|---|---|
+| 1. naivní (`count_rotated_naive`) | 4,03 ms | – | 7,45 ms | strom × každé `(a, b)` × 3 kontroly |
+| 2. dvojice stromů (`count_rotated_pairs`) | 1,18 ms | – | 0,79 ms | kandidáti jen ze stromů v řádku |
+| 3. **finální:** tři masky (`count_rotated_masks`) | **0,70 ms** | **0,95 ms** | **0,43 ms** | 64 hodnot `a` jedním AND + popcount |
+
+`cargo time 3` (ve stejné zátěži): část 2 **534 µs**, část 1 25 µs. `part_two` zahrnuje i
+`Forest::parse` (≈ 10 µs); rozdíl 0,70 vs. 0,95 ms je tedy pravděpodobně hlavně šum (hypotéza).
+
+Proč a co jsme se naučili:
+- **Naivní verze je pomalá kvůli dvěma rozměrům vektoru.** V části 1 měl čtverec jednu
+  velikost strany, tady `(a, b)`, takže na strom připadá v průměru ~1 800 vektorů místo ~49 velikostí strany.
+- **Dvojice stromů (3–9× rychlejší, podle běhu):** práce odpovídá počtu stromů, které
+  připadají v úvahu (174 tisíc), ne počtu vektorů (2,4 milionu). Pořád ale každý kandidát
+  znamená dvě náhodná čtení bitu a hodně špatně předvídatelných větví (strom ano/ne).
+- **Tři masky (dalších ~1,7–1,8× v obou bězích):** stejnou práci dělá po 64 kusech
+  bitovými operacemi, bez větví podle dat. Cena: dvě další kopie mapy (sloupce, diagonály)
+  a skládání oken přes hranici slov. Že rozhoduje právě odstranění větví, je **hypotéza**
+  (neměřili jsme čítače procesoru, např. `perf`/Instruments).
+
+**Zamítnuté / nezkoušené nápady:**
+- *Dvojice stromů jako hlavní řešení:* správné a jednodušší, ale ve stejném běhu pomalejší
+  než masky; ponecháno jako `pub fn` pro testy a benchmark (podobně jako `count_squares` v části 1).
+- *Celé řádky pro každý vektor `(a, b)`* (rozšíření bitsetu z části 1: `řádek(r) & posun(řádek(r + b), a)
+  & …` pro všechny `r`): ≈ 10 000 vektorů × ~70 řádků × 3 slova × 3 posuny, odhadem několik
+  milionů operací. Nezkoušeli jsme, protože už bitset v části 1 prohrál s algoritmem, který
+  prochází jen stromy (odhad, ne měření).
+- *Množina bodů (`HashSet`) a všechny dvojice stromů jako úhlopříčka nebo strana:* O(stromů²)
+  ≈ 890 tisíc dvojic s hashováním. Použili jsme to jen jako nezávislou kontrolu v Pythonu, ne v Rustu.
+
+### Ověření výsledku
+
+- Naivní, párová i masková verze dávají na skutečném vstupu stejné číslo (benchmark to před
+  měřením ověřuje `assert_eq!`).
+- Nezávislý skript v Pythonu (mimo repozitář) s **jiným algoritmem**: každá dvojice stromů jako
+  *úhlopříčka*; ze středu a poloviny úhlopříčky otočené o 90° dopočítá další dva rohy a hledá je
+  v množině; každý čtverec má 2 úhlopříčky, proto výsledek / 2. Dává také `<answer>` a sedí na
+  příkladech ze zadání (6, 6, 5, 196, 1).
+
+### Testy
+
+`cargo test --bin 03` (část 2):
+- `test_part_two`: příklad `data/examples/03.txt` (mřížka 3 × 3 stromů): 4 malé + 1 velký
+  zarovnaný čtverec + 1 natočený („kosočtverec“ přes středy stran) = `6`, spočítáno ručně
+  (zadání pro tuto mapu číslo části 2 neuvádí);
+- `test_part_two_all_examples`: všech 8 map ze zadání části 2, naivní, párová i masková verze;
+- `test_part_two_full_grid_formula`: plná mapa n × n má n²(n² − 1) / 12 čtverců (vzorec sedí
+  na příklad ze zadání: 7 × 7 → 196), ověřeno pro n = 1…12;
+- `test_part_two_fast_versions_match_naive_on_generated_maps`: vygenerované obdélníkové mapy
+  (vysoké i široké, přes 64 i 128 sloupců, jeden řádek, jeden sloupec, a 135 × 130 se čtverci
+  s `a ≥ 65`, které potřebují druhé 64bitové okno), všechny verze = naivní a část 2 ≥
+  část 1; prázdný vstup → `0`, neplatný znak → `None`.
+
+Příklady jsou v kódu jako konstanta `EXAMPLES_PART_TWO` (stejně jako `EXAMPLES` z části 1),
+ne v souborech `data/examples/03-2.txt`.
+
+### Profilování (DHAT)
+
+`cargo solve 3 --dhat` → `dhat-heap-03-part2.json`: **14 664 B ve 4 alokacích**, na konci 0 B:
+
+| Alokace | Velikost |
+|---|---|
+| bitové masky řádků (`Forest::parse`, odhad 142 řádků × 3 slova × 8 B) | 3 408 B |
+| masky sloupců (141 × 3 × 8 B) | 3 384 B |
+| masky diagonál (281 × 3 × 8 B) | 6 744 B |
+| buffer se sloupci stromů v řádku (141 × 8 B) | 1 128 B |
+
+Oproti části 1 (4 536 B, 2 alokace) přibyly jen dvě kopie mapy navíc.
+
+### Otevřené otázky
+
+- Masková verze dělá pro každou dvojici (strom, `b`) až 3 okna i tam, kde je řádek `r + b`
+  vpravo od stromu prázdný; přeskočení prázdných řádků by mohlo ušetřit část práce (neměřeno).
+- Čísla jsou ze zatíženého stroje; vedoucí agent benchmarky přeměří sekvenčně.
+
+### Výsledek
+
+Na našem vstupu `<answer>` čtverců (zatím neodesláno).

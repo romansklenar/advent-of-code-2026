@@ -23,6 +23,9 @@ fn bench_day03(c: &mut Criterion) {
     let expected = day03::count_squares_naive(&forest);
     assert_eq!(day03::count_squares(&forest), expected);
     assert_eq!(day03::count_squares_pairs(&forest), expected);
+    let expected_rotated = day03::count_rotated_naive(&forest);
+    assert_eq!(day03::count_rotated_pairs(&forest), expected_rotated);
+    assert_eq!(day03::count_rotated_masks(&forest), expected_rotated);
 
     let mut group = c.benchmark_group("day03");
     group.bench_function("parse", |b| {
@@ -39,6 +42,18 @@ fn bench_day03(c: &mut Criterion) {
     });
     group.bench_function("part_one", |b| {
         b.iter(|| day03::part_one(black_box(&input)))
+    });
+    group.bench_function("count_rotated_naive", |b| {
+        b.iter(|| day03::count_rotated_naive(black_box(&forest)))
+    });
+    group.bench_function("count_rotated_pairs", |b| {
+        b.iter(|| day03::count_rotated_pairs(black_box(&forest)))
+    });
+    group.bench_function("count_rotated_masks", |b| {
+        b.iter(|| day03::count_rotated_masks(black_box(&forest)))
+    });
+    group.bench_function("part_two", |b| {
+        b.iter(|| day03::part_two(black_box(&input)))
     });
     group.finish();
 }

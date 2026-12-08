@@ -176,8 +176,147 @@ pub fn part_one(input: &str) -> Option<u64> {
     Some(count_squares_pairs(&Forest::parse(input)?))
 }
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+/// Part two, straightforward version. A square at any rotation has four side vectors (each the
+/// previous one turned by 90°); exactly one of them, `(a, b)` = (`a` columns right, `b` rows
+/// down), has `a ≥ 1` and `b ≥ 0`. Counting each tree `p` with every such vector therefore finds
+/// every square exactly once: corners `p`, `p + (a, b)`, `p + (−b, a)` and `p + (a − b, a + b)`
+/// (as column, row offsets). O(trees × size²).
+pub fn count_rotated_naive(forest: &Forest) -> u64 {
+    let (height, width) = (forest.height(), forest.width);
+    let mut squares = 0;
+    for row in 0..height {
+        for col in 0..width {
+            if !forest.is_tree(row, col) {
+                continue;
+            }
+            // `b ≤ col` keeps the left corner on the map; `a + b < height - row` the bottom one.
+            for b in 0..=col.min(height - row - 1) {
+                for a in 1..(height - row - b).min(width - col) {
+                    if forest.is_tree(row + b, col + a)
+                        && forest.is_tree(row + a, col - b)
+                        && forest.is_tree(row + a + b, col + a - b)
+                    {
+                        squares += 1;
+                    }
+                }
+            }
+        }
+    }
+    squares
+}
+
+/// Tree-pair version of part two: for a tree `p` = (`row`, `col`) and a row offset `b`, the
+/// trees in row `row + b` right of `col` are exactly the candidate corners `p + (a, b)` with
+/// `a ≥ 1`. They are read straight from the row bitmask (set bits only), the scan stops as soon
+/// as the square would leave the map, and each candidate needs two bit lookups. The work is
+/// proportional to the number of such tree pairs, not to the map area. O(trees²) at worst.
+pub fn count_rotated_pairs(forest: &Forest) -> u64 {
+    let height = forest.height();
+    let mut trees = Vec::with_capacity(forest.width); // one buffer, reused for every row
+    let mut squares = 0;
+    for row in 0..height {
+        forest.trees_in_row(row, &mut trees);
+        for &col in &trees {
+            for b in 0..=col.min(height - row - 1) {
+                // `a < a_end` keeps the bottom corner (row + a + b) on the map.
+                let a_end = height - row - b;
+                let other = forest.row(row + b);
+                let first = col + 1; // a = 1
+                'words: for (word, &bits) in other.iter().enumerate().skip(first / 64) {
+                    let mut rest = bits;
+                    if word == first / 64 {
+                        rest &= u64::MAX << (first % 64); // only columns right of `col`
+                    }
+                    while rest != 0 {
+                        let right = word * 64 + rest.trailing_zeros() as usize;
+                        rest &= rest - 1;
+                        let a = right - col;
+                        if a >= a_end {
+                            break 'words; // columns ascend, so every further one is too
+                        }
+                        if forest.is_tree(row + a, col - b)
+                            && forest.is_tree(row + a + b, right - b)
+                        {
+                            squares += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    squares
+}
+
+/// Bits `start .. start + 64` of the bit string `bits` (bit `i` = bit `i % 64` of word `i / 64`),
+/// as one word; bits past the end read as 0.
+fn window(bits: &[u64], start: usize) -> u64 {
+    let (word, shift) = (start / 64, start % 64);
+    let low = bits.get(word).copied().unwrap_or(0);
+    if shift == 0 {
+        return low;
+    }
+    let high = bits.get(word + 1).copied().unwrap_or(0);
+    low >> shift | high << (64 - shift)
+}
+
+/// Bitmask version of part two. For a tree `p` = (`row`, `col`) and a row offset `b`, let `a`
+/// run over 1, 2, …: the three other corners then walk along straight lines,
+/// - `(row + b, col + a)` along row `row + b`,
+/// - `(row + a, col − b)` down column `col − b`,
+/// - `(row + a + b, col + a − b)` down a diagonal (`row − col` is the same for every `a`).
+///
+/// With the map stored three times (by rows, by columns and by diagonals, each line one bit
+/// string), 64 values of `a` are checked at once: `popcount(row & column & diagonal)`.
+/// O(trees × height × ⌈size / 64⌉) plus building the column and diagonal masks.
+pub fn count_rotated_masks(forest: &Forest) -> u64 {
+    let (height, width) = (forest.height(), forest.width);
+    let words = height.div_ceil(64); // per column and per diagonal, bit = row
+    let mut columns = vec![0u64; width * words];
+    // Diagonal `row − col + width − 1` (0 ..= height + width − 2) holds the cells with that
+    // `row − col`.
+    let mut diagonals = vec![0u64; (height + width).saturating_sub(1) * words];
+    let mut trees = Vec::with_capacity(width);
+    for row in 0..height {
+        forest.trees_in_row(row, &mut trees);
+        for &col in &trees {
+            let bit = 1 << (row % 64);
+            columns[col * words + row / 64] |= bit;
+            diagonals[(row + width - 1 - col) * words + row / 64] |= bit;
+        }
+    }
+    let mut squares = 0;
+    for row in 0..height {
+        forest.trees_in_row(row, &mut trees);
+        for &col in &trees {
+            for b in 0..=col.min(height - row - 1) {
+                // Valid `a`: 1 ≤ a < a_end (bottom corner on the map, right corner too).
+                let a_end = (height - row - b).min(width - col);
+                let along_row = forest.row(row + b);
+                let column = &columns[(col - b) * words..][..words];
+                let diagonal = &diagonals[(row + 2 * b + width - 1 - col) * words..][..words];
+                // Bit `k` of each window stands for `a = 1 + offset + k`.
+                let mut offset = 0;
+                while offset + 1 < a_end {
+                    let candidates = window(along_row, col + 1 + offset)
+                        & window(column, row + 1 + offset)
+                        & window(diagonal, row + b + 1 + offset);
+                    let valid = a_end - 1 - offset; // how many `a` are left
+                    let keep = if valid >= 64 {
+                        u64::MAX
+                    } else {
+                        (1 << valid) - 1
+                    };
+                    squares += u64::from((candidates & keep).count_ones());
+                    offset += 64;
+                }
+            }
+        }
+    }
+    squares
+}
+
+pub fn part_two(input: &str) -> Option<u64> {
+    Some(count_rotated_masks(&Forest::parse(input)?))
 }
 
 #[cfg(test)]
@@ -258,9 +397,107 @@ mod tests {
         assert_eq!(part_one(""), Some(0));
     }
 
+    /// Part-two maps from the puzzle statement (squares at any rotation), with their counts.
+    const EXAMPLES_PART_TWO: [(&str, u64); 8] = [
+        ("#...#\n.....\n.....\n.....\n#...#", 1),
+        (".#...\n....#\n.....\n#....\n...#.", 1),
+        ("..#..\n.....\n#...#\n.....\n..#..", 1),
+        (
+            "....#..\n.......\n#......\n.......\n......#\n.......\n..#....",
+            1,
+        ),
+        (
+            "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#",
+            6,
+        ),
+        (
+            "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..",
+            6,
+        ),
+        ("#.###\n.##.#\n##.##\n.#.#.\n.##.#", 5),
+        (
+            "#######\n#######\n#######\n#######\n#######\n#######\n#######",
+            196,
+        ),
+    ];
+
+    /// Map with `rows` × `cols` cells and a pseudo-random pattern (about `density` % trees).
+    fn generated_map(rows: usize, cols: usize, density: usize) -> String {
+        (0..rows)
+            .map(|r| {
+                (0..cols)
+                    .map(|c| {
+                        if (r * 31 + c * 17 + r * c * 7) % 100 < density {
+                            '#'
+                        } else {
+                            '.'
+                        }
+                    })
+                    .collect::<String>()
+                    + "\n"
+            })
+            .collect()
+    }
+
     #[test]
     fn test_part_two() {
+        // The 5 × 5 example is a 3 × 3 lattice of trees: 4 small + 1 large axis-aligned square
+        // and 1 tilted one (the "diamond" through the edge midpoints) = 6 (worked out by hand).
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(6));
+    }
+
+    #[test]
+    fn test_part_two_all_examples() {
+        for (map, expected) in EXAMPLES_PART_TWO {
+            let forest = Forest::parse(map).unwrap();
+            assert_eq!(count_rotated_naive(&forest), expected, "naive, map:\n{map}");
+            assert_eq!(count_rotated_pairs(&forest), expected, "pairs, map:\n{map}");
+            assert_eq!(count_rotated_masks(&forest), expected, "masks, map:\n{map}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_full_grid_formula() {
+        // A full n × n map has n²(n² − 1) / 12 squares at any rotation (196 for n = 7, as in
+        // the puzzle statement; the formula is checked against that example above).
+        for n in 1..=12u64 {
+            let map = generated_map(n as usize, n as usize, 100);
+            let forest = Forest::parse(&map).unwrap();
+            let expected = n * n * (n * n - 1) / 12;
+            assert_eq!(count_rotated_naive(&forest), expected, "naive, n = {n}");
+            assert_eq!(count_rotated_pairs(&forest), expected, "pairs, n = {n}");
+            assert_eq!(count_rotated_masks(&forest), expected, "masks, n = {n}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_fast_versions_match_naive_on_generated_maps() {
+        // Rectangular maps (tall and wide, some over 64 and 128 columns) catch swapped bounds;
+        // a single row or column has no squares at all.
+        for (rows, cols, density) in [
+            (1, 1, 100),
+            (1, 70, 100),
+            (70, 1, 100),
+            (2, 2, 100),
+            (25, 130, 30),
+            (90, 30, 30),
+            (30, 90, 30),
+            (20, 200, 60),
+            (66, 66, 10),
+            // Both sides over 128: squares with `a ≥ 65` use a second 64-bit window.
+            (135, 130, 5),
+        ] {
+            let map = generated_map(rows, cols, density);
+            let forest = Forest::parse(&map).unwrap();
+            let expected = count_rotated_naive(&forest);
+            let label = format!("{rows} × {cols}, {density} %");
+            assert_eq!(count_rotated_pairs(&forest), expected, "pairs, {label}");
+            assert_eq!(count_rotated_masks(&forest), expected, "masks, {label}");
+            // Axis-aligned squares are a subset of all squares.
+            assert!(expected >= count_squares_naive(&forest), "{rows} × {cols}");
+        }
+        assert_eq!(part_two(""), Some(0));
+        assert_eq!(part_two("#x"), None);
     }
 }
