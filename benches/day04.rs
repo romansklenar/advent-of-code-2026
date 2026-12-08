@@ -67,6 +67,63 @@ fn bench_day04(c: &mut Criterion) {
         b.iter(|| day04::part_one(black_box(&input)))
     });
     group.finish();
+
+    // Part two: the whole document is one barcode. Both versions must agree first.
+    let expected = day04::part_two_naive(&input);
+    assert!(expected.is_some());
+    assert_eq!(day04::part_two(&input), expected);
+    let answer = expected.unwrap() as usize;
+    let codes = day04::flatten(&input).unwrap();
+    // The naive period search works on the raw bytes (line breaks removed), as in `part_two_naive`.
+    let raw: Vec<u8> = input
+        .bytes()
+        .filter(|&c| c != b'\n' && c != b'\r')
+        .collect();
+
+    let mut group = c.benchmark_group("day04_part2");
+    group.bench_function("flatten", |b| b.iter(|| day04::flatten(black_box(&input))));
+    group.bench_function("min_period_naive", |b| {
+        b.iter(|| day04::min_period_naive(black_box(&raw)))
+    });
+    // Checking only the answer: the strided walk (`classes_fit` over all classes) vs. chunks.
+    group.bench_function("answer_strided", |b| {
+        b.iter(|| day04::classes_fit(black_box(&codes), answer, answer))
+    });
+    group.bench_function("answer_chunks", |b| {
+        let mut slots = Vec::new();
+        b.iter(|| day04::period_fits(black_box(&codes), answer, &mut slots))
+    });
+    // The whole search on the flattened barcode, for several sizes of the cheap filter
+    // (0 = chunks only); `search_strided_only` walks every class strided, with no chunks.
+    for classes in [0, 1, 4, 16] {
+        group.bench_function(format!("search_filter{classes}"), |b| {
+            let mut slots = Vec::new();
+            b.iter(|| {
+                let codes = black_box(&codes);
+                (1..=codes.len())
+                    .find(|&p| {
+                        day04::classes_fit(codes, p, classes)
+                            && day04::period_fits(codes, p, &mut slots)
+                    })
+                    .unwrap()
+            })
+        });
+    }
+    group.bench_function("search_strided_only", |b| {
+        b.iter(|| {
+            let codes = black_box(&codes);
+            (1..=codes.len())
+                .find(|&p| day04::classes_fit(codes, p, usize::MAX))
+                .unwrap()
+        })
+    });
+    group.bench_function("part_two_naive", |b| {
+        b.iter(|| day04::part_two_naive(black_box(&input)))
+    });
+    group.bench_function("part_two", |b| {
+        b.iter(|| day04::part_two(black_box(&input)))
+    });
+    group.finish();
 }
 
 criterion_group!(benches, bench_day04);

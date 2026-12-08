@@ -151,7 +151,7 @@ horní mez je délka kódu. Nový zisk to nepřineslo.
 
 ### Testy
 
-`cargo test --bin 04` (10 testů):
+`cargo test --bin 04` (9 testů části 1; testy části 2 jsou popsané níže):
 - `test_part_one`: příklad ze zadání → 16, naivní i optimalizovaná verze;
 - `test_min_period_examples`: příklady ze zadání + `r?g` → 3 (past „jen posun `p`“), `rr`, `rg`;
   naivní funkce i `Planes::min_period`;
@@ -214,4 +214,171 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** dokument z části 1 není seznam kódů, ale **jeden dlouhý kód**: řádky stačí spojit
+(zahodit konce řádků). Hledáme opět nejkratší seznam instrukcí, tedy nejmenší periodu `p`, při které
+má každá zbytková třída `i mod p` nejvýš jednu známou barvu. Formulace z části 1 platí beze změny,
+jen kód už není krátký. Příklad ze zadání (14 řádků, po spojení 70 znaků) → `16`
+(`data/examples/04-2.txt`).
+
+Náš vstup po spojení: **20 000 pozic**, z toho 6 573 známých barev (33 %), zbytek `?`. Barvy jsou
+zastoupené zhruba rovnoměrně (1 010–1 152 výskytů každé). Odpověď je <answer: see data/answers.txt>, tedy pro naivní hledání
+1 871 neplatných kandidátů `p` a jeden platný.
+
+### Kde je práce (změřeno skriptem v Pythonu, ještě před optimalizací)
+
+- **Neplatné `p` padají hned.** Když procházíme třídu po třídě (pozice `r, r+p, r+2p, …`) a
+  končíme u prvního konfliktu, pak 1 801 z 1 871 neplatných `p` selže už ve třídě 0, 65 ve třídě 1
+  a 5 ve třídě 2. Všech 1 871 dohromady prohlédne jen **34 750 pozic** (průměrně ~19 na `p`).
+- **Platné `p` musí projít všechno:** ověřit <answer: see data/answers.txt> znamená přečíst všech 20 000 pozic.
+- Pořadí hraje roli: kdybychom místo po třídách šli po pozicích zleva doprava (`i = 0, 1, 2, …`,
+  třída `i mod p`), našli bychom konflikt v průměru až po ~950 pozicích, celkem **1 779 016**
+  prohlédnutých pozic, tedy 51× víc.
+
+Z toho plyne návrh: neplatné `p` levně vyřadit po třídách a platné `p` ověřit co nejrychleji.
+
+### Algoritmus (finální)
+
+1. **Spojení** (`flatten`): jeden průchod po bajtech přes tabulku `CODE` z části 1. Barvy a `?`
+   se uloží jako kódy 0–6 do jednoho `Vec<u8>`, `\n` a `\r` se přeskočí, cokoli jiného → `None`.
+2. **Kandidáti `p = 1, 2, …`**, první, který projde oběma kontrolami, je odpověď (`p = délka`
+   projde vždy):
+   - **Levný filtr** (`classes_fit`): jen prvních `PREFIX_CLASSES = 4` tříd, každá krokem `p`
+     (`step_by`), konec u prvního konfliktu. Na našem vstupu vyřadí všech 1 871 neplatných `p`.
+   - **Úplná kontrola** (`period_fits`): kód rozdělíme na úseky délky `p` (`chunks(p)`). Pozice
+     `j` v každém úseku patří do třídy `j`, takže stačí pole `slots` délky `p` (barva třídy `j`
+     zatím, 0 = žádná) a úseky postupně „přikládat“ k němu: konflikt, když jsou obě hodnoty
+     nenulové a různé, jinak `slot` převezme barvu. Vnitřní smyčka je **bez větvení** (`&` místo
+     `&&`, `if` jako výběr hodnoty), takže ji kompilátor může převést na SIMD instrukce. Větví se
+     jen jednou za úsek (předčasný konec). Pole `slots` je jedno, znovu používané.
+
+Proč dvě kontroly: úplná kontrola je rychlá jen pro velké `p` (dlouhé úseky). Pro malé `p` jsou
+úseky krátké (pro `p = 1` jeden bajt) a navíc v pořadí zleva doprava najde konflikt pozdě (viz výše).
+Filtr po třídách je naopak rychlý pro neplatné `p`, ale pomalý pro ověření platného.
+
+**Složitost:** spojení O(n). Hledání v nejhorším případě O(n · odpověď), tedy O(n²) (např. když
+konflikty leží až daleko vpravo). Na našem vstupu je to ~19 pozic na neplatné `p` + jedna úplná
+kontrola O(n). Paměť O(n): spojený kód + pole `slots` o `p` bajtech.
+
+### Optimalizace a proč
+
+> **Měřeno pod zátěží:** souběžně běželo dalších sedm agentů (load average během měření 3–20).
+> Srovnávat má smysl jen čísla ze *stejného* běhu criterionu. Finální tabulka je ze dvou běhů po
+> sobě (load ≈ 3–6), které se shodovaly do ~5 %. Lead vše přeměří postupně na klidnějším stroji.
+
+**Celé řešení** (medián v µs, skutečný vstup):
+
+| Krok | `part_two` | Co se změnilo |
+|---|---|---|
+| 1. naivní (`part_two_naive`) | 92,4 / 94,3 | `filter` + `collect` + kontrola `b"roygbv?".contains`, pak `min_period_naive` z části 1 |
+| 2. `flatten` + kontrola všech tříd krokem `p` | 36,7 (pokusný build; ve finálním buildu `flatten` 15,7 + hledání 20,8 ≈ 36,5) | spojení přes tabulku `CODE`; hledání beze změny algoritmu |
+| 3. **finální:** filtr 4 tříd + úplná kontrola po úsecích | **25,0 / 24,6** | platné `p` se ověří vektorově |
+
+**Části zvlášť** (finální build, dva běhy po sobě, medián v µs):
+
+| Měření | Běh 1 | Běh 2 |
+|---|---|---|
+| `flatten` (spojení + kódy) | 15,7 | 15,5 |
+| `min_period_naive` na spojeném kódu (hledání v naivní verzi) | 37,2 | 37,8 |
+| ověření jen odpovědi `p = <answer: see data/answers.txt>`: po třídách (`classes_fit` přes všechny třídy) | 11,0 | 11,5 |
+| ověření jen odpovědi `p = <answer: see data/answers.txt>`: po úsecích (`period_fits`) | **0,81** | **0,81** |
+| celé hledání: jen po třídách (krok 2) | 20,8 | 20,2 |
+| celé hledání: jen po úsecích (žádný filtr) | 99,2 | 99,6 |
+| celé hledání: filtr 1 třídy + úseky | 15,6 | 15,6 |
+| celé hledání: **filtr 4 tříd + úseky (finální)** | **9,9** | **10,0** |
+| celé hledání: filtr 16 tříd + úseky | 10,0 | 10,1 |
+
+`cargo time 4` (35 000 opakování): **27,8 µs**. Celkem ≈ **3,7× rychleji** než naivní verze.
+
+Proč a co jsme se naučili:
+- **Naivní verze tráví většinu času přípravou, ne hledáním.** Hledání samo stojí ~37 µs, celek
+  ~93 µs. Zbytek (~55 µs) je `filter` + `collect` a kontrola znaků přes `contains` (pro každý
+  bajt průchod sedmi bajty), stejně jako v části 1. Tabulka `CODE` totéž zvládne za ~16 µs.
+- **Ověření platného `p` po úsecích je 14× rychlejší než po třídách** (0,81 vs. 11 µs, stejná
+  práce: 20 000 pozic). Po třídách je to <answer: see data/answers.txt> krátkých smyček po ~11 prvcích, s větví na každém
+  prvku a skokem o <answer: see data/answers.txt> bajtů. Po úsecích je to 11 průchodů polem <answer: see data/answers.txt> bajtů, souvisle a bez
+  větví. Hypotéza: kompilátor smyčku vektorizoval (16 bajtů naráz). 0,81 µs na 20 000 pozic je
+  ~0,04 ns na pozici, a to by bez SIMD sotva šlo. Vygenerovaný strojový kód jsme ale
+  **nekontrolovali**.
+- **Bez filtru jsou úseky pomalé** (99 µs, 5× pomalejší než hledání jen po třídách a 10× než finální hledání): pro malá `p` jsou úseky krátké a pořadí zleva
+  doprava najde konflikt pozdě (1,78 mil. pozic místo 34 750).
+- **Velikost filtru:** 1 třída nechá projít 70 neplatných `p` a ty pak drahou kontrolou po úsecích
+  stojí ~6 µs navíc. 4 třídy vyřadí na našem vstupu všechna neplatná `p` (podle Pythonu stačí 3);
+  16 tříd nic dalšího nepřinese. Zvolili jsme 4: malá rezerva pro jiné vstupy, bez měřitelné ceny.
+- **Teď převažuje spojení** (`flatten`, ~16 µs z ~25 µs). Hledání stojí ~10 µs, z toho ~9 µs je
+  filtr pro 1 871 neplatných `p` (~5 ns na kandidáta).
+
+#### Zamítnuté pokusy
+
+| Pokus | Čas | Proč zamítnuto |
+|---|---|---|
+| bitové roviny z části 1 přes víc slov `u64` (`WidePlanes`: posun `k` = posun přes hranice slov, `p` platí, když žádný násobek není špatný posun) | celé řešení 91,3 vs. 36,7 (krok 2, stejný běh); stavba rovin 57,4, hledání 20,6 | stavba rovin pro 20 000 pozic je drahá (zápis do čtyř polí na každou pozici) a hledání nebylo rychlejší než po třídách |
+| `flatten` bez větví (vždy zapsat, posunout index jen u barvy) | 16,2 vs. 16,0 a 16,5 vs. 16,6 (dva běhy) | žádný měřitelný rozdíl → zůstala jednodušší verze s `push` |
+| jen úplná kontrola po úsecích, bez filtru | 99,2 vs. 9,9 | viz výše |
+| filtr 1 třídy / 16 tříd | 15,6 / 10,0 vs. 9,9 | 1 třída je málo, 16 nepřináší nic |
+
+Pokusné funkce (`WidePlanes`, `flatten_branchless`, `part_two_hybrid`) v repozitáři nezůstaly. Varianty
+filtru jdou dál měřit přímo v benchmarku (`search_filter0/1/4/16`, `search_strided_only`).
+
+Vedlejší pozorování: `min_period_naive` z části 1 (beze změny kódu) vyšel v tomto buildu 69,5 µs
+místo 48,7 µs, `part_one` ale 44,5 µs jako dřív. Je to další případ jevu „různé buildy nejsou
+srovnatelné“ popsaného u části 1; příčinu neznáme.
+
+### Ověření výsledku
+
+- `part_two_naive` a `part_two` dávají na skutečném vstupu stejně `<answer>` (benchmark to před měřením
+  kontroluje přes `assert_eq!`).
+- Nezávislý skript v Pythonu (mimo repozitář) dvěma jinými způsoby: (1) sestaví seznam <answer: see data/answers.txt>
+  instrukcí ze známých barev jednotlivých tříd, rozvine ho na 20 000 pozic a zkontroluje každou
+  známou barvu; (2) úplně jiný algoritmus: všechny špatné posuny přes bitové masky barev
+  (velká celá čísla v Pythonu) a pak síto přes násobky. Oba dávají <answer: see data/answers.txt>, na příkladu 16.
+
+### Testy
+
+`cargo test --bin 04` (13 testů, z toho 4 pro část 2):
+- `test_part_two`: příklad ze zadání (`data/examples/04-2.txt`) → 16, naivní i optimalizovaná
+  verze;
+- `test_part_two_edge_cases`: prázdný dokument a prázdné řádky → 0 (stejně jako v části 1;
+  naivní `min_period_naive` by pro prázdný kód vrátil 1, proto je to ošetřené zvlášť), samé `?`,
+  jedna barva, perioda přes konce řádků, `\r\n`, neznámý znak a mezera → `None`, `r` + 98× `?`
+  + `g` → 2 (jediný špatný posun je 99, takže padnou všechny jeho dělitele; past „jen posun `p`“
+  z části 1 ve velkém), opakované `rgbyov?` → 7;
+- `test_period_checks_match_reference_for_every_p`: `period_fits` a `classes_fit` pro **každé**
+  `p` (ne jen odpověď) vs. jednoduchá referenční funkce. Je to důležité, protože v `part_two` by
+  filtr zakryl chybu úplné kontroly u neplatných `p`. Délky 1–100 včetně 64/65;
+- `test_part_two_matches_naive_on_generated_input`: náhodné kódy (odpověď ≈ délka) i
+  **periodické** dokumenty (náhodný základ délky 1/3/10/37 opakovaný dokola, část pozic
+  přepsaná na `?`, rozsekaný na řádky 1–8 znaků), takže se testují i malé odpovědi (test hlídá,
+  že odpověď je nejvýš perioda základu). Délky až 1 000.
+
+### Benchmark a profilování
+
+- `cargo bench --bench day04`: skupina `day04_part2` měří `flatten`, naivní hledání, ověření jen
+  odpovědi oběma způsoby, celé hledání s různou velikostí filtru a celé `part_two_naive` a
+  `part_two`. Před měřením ověří, že se obě verze shodují.
+- `cargo time 4`: 27,8 µs (část 1: 43,3 µs).
+- `cargo solve 4 --dhat`: **25 910 B ve 2 alokacích**, na konci 0 B. Report:
+  `dhat-heap-04-part2.json`.
+  - 24 038 B (v reportu alokace přes `Vec::with_capacity`): `flatten` rezervuje `input.len()` bajtů (celý vstup). Konce řádků (4 038 B) se do
+    něj nezapíšou, takže ~16 % zůstane nevyužito; jedna alokace místo postupného zvětšování.
+  - <answer: see data/answers.txt> B (v reportu alokace přes `reserve`, tedy `extend_from_slice`): pole `slots` pro úplnou kontrolu, přesně `p` = odpověď. To, že je to jediná další
+    alokace, potvrzuje, že filtrem neprošlo žádné menší `p`. Jinak by se `slots` alokovalo
+    dřív s menší kapacitou a pak zvětšovalo (víc bloků).
+  - Naivní verze přes DHAT neběží (`cargo solve` volá jen `part_two`). Podle kódu alokuje jeden
+    `Vec` se spojeným kódem (velikost se zvětšuje postupně), měřené to není.
+
+### Otevřené otázky
+
+- Je smyčka v `period_fits` opravdu vektorizovaná? Ověřit v `--emit asm` / `cargo asm`
+  (stroj je `arm64`, tedy hledat vektorové instrukce NEON, např. `cmeq`, `bsl`).
+- Spojení (`flatten`) je teď většina času. Šlo by kódy nevytvářet a pracovat přímo s ASCII
+  (`?` místo 0) a kontrolu znaků udělat zvlášť porovnáním bez tabulky (to se vektorizuje), nebo
+  kopírovat celé řádky (`extend_from_slice`). Řádky jsou ale krátké (2–8 znaků), takže zisk
+  je nejistý. Nezkoušeno.
+- Nejhorší případ je O(n²). Existuje vstup, kde filtr nepomůže (konflikty jen daleko vpravo
+  ve vyšších třídách)? Šlo by to obejít výpočtem všech špatných posunů přes FFT (korelace barev,
+  O(n log n)) a sítem přes násobky. Pro náš vstup zbytečné.
+- Volba `PREFIX_CLASSES = 4` je naladěná na náš vstup.
+
+### Výsledek
+
+Na našem vstupu `<answer>` instrukcí (zatím neodesláno).
