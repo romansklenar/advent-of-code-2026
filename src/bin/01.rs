@@ -1,5 +1,6 @@
 //! Day 1: Dusty Shed. Algorithm, optimisations and measurements: `docs/day01.md`.
 
+use advent_of_code::fx::FxHashMap;
 use std::collections::HashMap;
 
 advent_of_code::solution!(1);
@@ -50,23 +51,11 @@ fn top_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
     (best[2].1 > 0).then(|| best.map(|(id, _)| id))
 }
 
-/// Returns the three least frequent IDs from `(id, count)` pairs given in ascending ID order.
-/// Mirror image of [`top_three`]: ties keep the smaller ID, because a later entry only wins
-/// with a strictly lower count. Pairs with count 0 must be filtered out by the caller.
+/// Returns the three least frequent IDs from `(id, count)` pairs given in ascending ID order:
+/// [`top_three`] on the mirrored counts `u32::MAX - count`, so a lower count ranks higher and
+/// ties still keep the smaller ID. Pairs with count 0 must be filtered out by the caller.
 fn bottom_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
-    let mut best = [(0u64, u32::MAX); 3];
-    for (id, count) in pairs {
-        if count < best[2].1 {
-            best[2] = (id, count);
-            if best[2].1 < best[1].1 {
-                best.swap(1, 2);
-                if best[1].1 < best[0].1 {
-                    best.swap(0, 1);
-                }
-            }
-        }
-    }
-    (best[2].1 < u32::MAX).then(|| best.map(|(id, _)| id))
+    top_three(pairs.map(|(id, count)| (id, u32::MAX - count)))
 }
 
 /// Counts how often each ID occurs. Returns `(id, count)` pairs with `count > 0`
@@ -81,7 +70,7 @@ fn count_ids(ids: &[u64]) -> impl Iterator<Item = (u64, u32)> {
         }
         (counts, Vec::new())
     } else {
-        let mut counts: HashMap<u64, u32> = HashMap::new();
+        let mut counts: FxHashMap<u64, u32> = FxHashMap::default();
         for &id in ids {
             *counts.entry(id).or_default() += 1;
         }
@@ -243,17 +232,9 @@ mod tests {
         assert_eq!(part_two("5\n6 7\n8\n9\n"), None);
     }
 
-    /// Small deterministic pseudo-random generator (LCG), so the tests need no `rand` crate.
-    fn lcg(state: &mut u64) -> u64 {
-        *state = state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        *state >> 33
-    }
-
     #[test]
     fn test_optimised_matches_naive_on_generated_inputs() {
-        let mut state = 2026;
+        let mut rng = advent_of_code::rng::XorShift(2026);
         for round in 0..300 {
             // Small ranges force many ties; big ones take the hash map path.
             let (base, range) = match round % 3 {
@@ -261,9 +242,9 @@ mod tests {
                 1 => (100, 900),
                 _ => (60_000, 20_000),
             };
-            let lines = 3 + lcg(&mut state) % 200;
+            let lines = 3 + rng.below(200);
             let input: String = (0..lines)
-                .map(|_| format!("{}\n", base + lcg(&mut state) % range))
+                .map(|_| format!("{}\n", base + rng.below(range)))
                 .collect();
             let expected = part_two_naive(&input);
             assert_eq!(part_two(&input), expected, "{input}");

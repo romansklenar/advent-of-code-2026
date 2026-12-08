@@ -16,7 +16,8 @@ Na příkladu ze zadání: 57 (6×), 43 (5×), 76 (4×) → `186276`.
    kolem čísla se tolerují, cokoli jiného (písmeno, druhé číslo na řádku) vrátí `None`.
 2. **Počítání výskytů:**
    - ID menší než `DENSE_LIMIT` (65 536): pole `counts[id] += 1`, index = ID.
-   - Větší ID: `HashMap<u64, u32>`, výsledné dvojice se seřadí podle ID.
+   - Větší ID: hashovací mapa (`FxHashMap<u64, u32>`, do 8. 12. 2026 std `HashMap`), výsledné
+     dvojice se seřadí podle ID.
 3. **Výběr tří nejčastějších** (`top_three`): jeden průchod se třemi „sloty“ seřazenými podle
    počtu. Nový kandidát vytlačí třetí slot a probublá nahoru (max. 2 prohození). Při shodě
    počtů vyhrává menší ID, protože páry jdou vzestupně podle ID a přepisuje se jen při *ostře* vyšším počtu.
@@ -86,6 +87,18 @@ jeden po druhém (load average ≈ 2,5–4,5). Medián criterionu:
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
 
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 73,13 µs / **14,56 µs** |
+| `part_two_naive` / `part_two_sorted` / `part_two` | 68,32 / 28,01 / **14,60 µs** |
+| `parse_ids` | 12,50 µs |
+
 ## Část 2
 
 **Úloha:** stejný seznam ID, tentokrát najdi tři *nejméně* častá ID (z těch, která v seznamu
@@ -105,9 +118,10 @@ jak shody řešíme.
    vzestupně podle ID a **vynechává ID s počtem 0**. To je pro část 2 zásadní: v poli `counts`
    je spousta indexů (např. 0–99), které ve vstupu nejsou, a s počtem 0 by jinak „vyhrála“
    jako nejméně častá.
-3. **Výběr tří nejméně častých** (`bottom_three`): zrcadlo `top_three`. Tři sloty začínají
-   na `u32::MAX` („prázdno“), nový kandidát vstoupí jen s *ostře* nižším počtem a probublá
-   nahoru. Při shodě počtů tak vyhrává menší ID, stejně jako v části 1.
+3. **Výběr tří nejméně častých** (`bottom_three`): zrcadlo `top_three`. Od zjednodušení
+   (8. 12. 2026) je to přímo `top_three` nad „zrcadlenými“ počty `u32::MAX − počet`: menší
+   počet tak dostane větší hodnotu a vyhraje. Nový kandidát vstoupí jen s *ostře* lepší
+   hodnotou, takže při shodě počtů vyhrává menší ID, stejně jako v části 1.
 4. **Součin** (`product`, společný): `checked_mul`, přetečení skončí panikou.
 
 Méně než tři různá ID → `None` (stejně jako v části 1).
@@ -199,3 +213,15 @@ Na našem vstupu `<answer>` (= <redacted>), přijato na adventofcode.com 8. 12. 
 naivní a finální verze (a řadicí pokus) dávají stejný výsledek a nezávislý skript
 v Pythonu (`collections.Counter`, seřazení podle (počet, ID)) dal také `<answer>`
 a na příkladu `193050`.
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- `bottom_three` je teď `top_three` nad počty `u32::MAX − počet` (stejné pravidlo pro shody,
+  méně kódu). Větev pro velká ID používá `FxHashMap` místo std `HashMap`. Test s náhodnými
+  vstupy bere sdílený `advent_of_code::rng::XorShift` místo vlastního LCG.
+- `part_one` 14,64 → 14,68, `part_two` 14,70 → 14,73 (v šumu; reálný vstup jde polem, ne mapou).
+- Nezkoušeno: sloučení parsování a počítání do jedné smyčky (volitelný bod; parsování je
+  12,5 ze 14,7 µs, ale zjednodušení to není).
