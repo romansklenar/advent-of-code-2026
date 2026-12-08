@@ -242,6 +242,20 @@ benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, je
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
 
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 491,8 µs / **53,05 µs** |
+| parse: naivní / finální | 71,2 / 47,7 µs |
+| resolve: naivní / průchody / závislosti | 402,1 / 15,42 / 5,15 µs |
+| `part_two_naive` / `part_two` | 4 457 µs / **104,2 µs** |
+| `solve_linear_naive` / `_ids` / `solve_linear` | 4 487 / 98,0 / 56,0 µs |
+
 ## Část 2
 
 **Úloha:** stejný vstup, ale hledá se bod `X`. Háček: `X` **nemá žádné vlastní pravidlo**.
@@ -519,7 +533,7 @@ zlomky; **přijato na adventofcode.com 8. 12. 2026**).
 - Fx hasher je v knihovně (`src/fx.rs`, sdílený se dnem 5), generátor xorshift pro testy
   taky (`advent_of_code::rng::XorShift`), benchmark čte vstup přes `advent_of_code::bench_input`.
 - Kontrolované sčítání v části 1 (viz „Přetečení `i64`“ výše): `evaluate_op` vrací
-  `Option<Option<Point>>`. Bez `#[inline(always)]` na `evaluate`, `evaluate_op`, `offset`
+  `Option<Option<Point>>`. Bez `#[inline(always)]` na `evaluate`, `evaluate_op`, `offset` (dnes `add`)
   a `midpoint` se mezikrok `resolve_passes` zpomalil 17,5 → 32,3 µs (hypotéza: kompilátor
   funkci přestal vkládat; strojový kód jsme nekontrolovali); s ním je rychlejší než dřív.
 - Criterion, původní a nový kód střídavě hned po sobě (2 kola, µs):
@@ -535,3 +549,19 @@ zlomky; **přijato na adventofcode.com 8. 12. 2026**).
 
   Finální `part_one` a `part_two` jsou v rámci šumu (±1–2 %). Naivní `resolve_naive` je
   o ~14 % pomalejší (kontrola přetečení a `?` v hashmapové smyčce); je to jen reference.
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- Smazána duplicitní `offset` (stejná jako `add`); zůstala `add` s `#[inline(always)]`
+  (viz měření výše). `Op::Between` drží `[u32; 2]`, takže `Op::inputs()` vrací řez a obě
+  smyčky v `resolve` ho sdílí. `Eliminator::reduce` je jediná eliminační smyčka pro `add`
+  i `solve`; `exact(point)` nahrazuje čtyři `[Ratio::int(..), Ratio::int(..)]`; 128bitové
+  gcd je funkce `gcd_u128` vedle 64bitové. `Rules::id` hledá v mapách z parsování místo
+  lineárního průchodu jmen; jména už oddělená mezerou se nekontrolují znovu na mezeru (jen
+  poslední jméno na řádku). Testy míchají řádky přes `rng.shuffle`.
+- `parse` 50,6 → 46,8, `resolve` 5,68 → 5,13, `part_one` 57,1 → 52,4, `part_two` 107,1 →
+  104,3 µs. `solve_linear_ids` (mezikrok) 96,1 → 98,7 µs (+3 %, společná `reduce`;
+  zkouška se sentinelem místo `Option` nic nezměnila), `solve_linear` 55,5 → 55,9 µs (šum).

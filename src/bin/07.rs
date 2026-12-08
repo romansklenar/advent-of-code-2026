@@ -55,7 +55,7 @@ fn evaluate(rule: &Rule, known: &HashMap<&str, Point>) -> Option<Option<Point>> 
     Some(match rule {
         Rule::At(point) => Some(*point),
         Rule::Offset(delta, base) => match known.get(base) {
-            Some(&point) => Some(offset(point, *delta)?),
+            Some(&point) => Some(add(point, *delta)?),
             None => None,
         },
         Rule::Between(a, b) => match (known.get(a), known.get(b)) {
@@ -65,10 +65,20 @@ fn evaluate(rule: &Rule, known: &HashMap<&str, Point>) -> Option<Option<Point>> 
     })
 }
 
-/// `point + delta`, `None` if a coordinate overflows `i64`.
+/// `a + b`, `None` if a coordinate overflows `i64` (checked point arithmetic, like [`Ratio`]).
 #[inline(always)]
-fn offset((x, y): Point, (dx, dy): Point) -> Option<Point> {
-    Some((x.checked_add(dx)?, y.checked_add(dy)?))
+fn add((ax, ay): Point, (bx, by): Point) -> Option<Point> {
+    Some((ax.checked_add(bx)?, ay.checked_add(by)?))
+}
+
+/// `a - b`, `None` on `i64` overflow.
+fn sub((ax, ay): Point, (bx, by): Point) -> Option<Point> {
+    Some((ax.checked_sub(bx)?, ay.checked_sub(by)?))
+}
+
+/// `c × p`, `None` on `i64` overflow.
+fn scale(c: i64, (x, y): Point) -> Option<Point> {
+    Some((c.checked_mul(x)?, c.checked_mul(y)?))
 }
 
 /// The midpoint of `a` and `b`: `Some(None)` if it is not a whole number, `None` if `a + b`
@@ -145,9 +155,14 @@ fn parse_point(text: &str) -> Option<Point> {
     rest.is_empty().then_some((x, y))
 }
 
-/// A single name: non-empty, no spaces.
-fn name(text: &str) -> Option<&str> {
-    (!text.is_empty() && !text.contains(' ')).then_some(text)
+/// A name cut at the first space by [`split_word`]: it only has to be non-empty.
+fn word(text: &str) -> Option<&str> {
+    (!text.is_empty()).then_some(text)
+}
+
+/// The last name of a line, the rest after `and ` or `from `: non-empty and no spaces.
+fn last_name(text: &str) -> Option<&str> {
+    word(text).filter(|text| !text.contains(' '))
 }
 
 /// [`parse_line`] by words instead of substring searches (`split_once(" is ")` has to look for
@@ -159,11 +174,11 @@ fn parse_line_fast(line: &str) -> Option<(&str, Rule<'_>)> {
         "at" => Rule::At(parse_point(rest)?),
         "between" => {
             let (a, rest) = split_word(rest);
-            Rule::Between(name(a)?, name(rest.strip_prefix("and ")?)?)
+            Rule::Between(word(a)?, last_name(rest.strip_prefix("and ")?)?)
         }
-        delta => Rule::Offset(parse_point(delta)?, name(rest.strip_prefix("from ")?)?),
+        delta => Rule::Offset(parse_point(delta)?, last_name(rest.strip_prefix("from ")?)?),
     };
-    Some((name(target)?, rule))
+    Some((word(target)?, rule))
 }
 
 /// A name of up to 8 bytes packed into one `u64` (zero-padded; names have no zero bytes, so
@@ -180,7 +195,18 @@ fn short_key(name: &str) -> Option<u64> {
 pub enum Op {
     At(Point),
     Offset(Point, u32),
-    Between(u32, u32),
+    Between([u32; 2]),
+}
+
+impl Op {
+    /// The IDs the rule reads (`between X and X` lists X twice).
+    fn inputs(&self) -> &[u32] {
+        match self {
+            Op::At(_) => &[],
+            Op::Offset(_, base) => std::slice::from_ref(base),
+            Op::Between(pair) => pair,
+        }
+    }
 }
 
 /// The input with every name interned: each distinct name gets the next free ID once, at parse
@@ -190,6 +216,9 @@ pub struct Rules<'a> {
     pub names: Vec<&'a str>,
     /// `(target ID, rule)` in input order.
     pub rules: Vec<(u32, Op)>,
+    /// Name -> ID: names of up to 8 bytes by their [`short_key`], longer ones by the string.
+    short_ids: FxHashMap<u64, u32>,
+    long_ids: FxHashMap<&'a str, u32>,
 }
 
 impl<'a> Rules<'a> {
@@ -201,18 +230,18 @@ impl<'a> Rules<'a> {
         // distinct names per line (590 defined + 301 only referenced on 790 lines here).
         let line_count = input.bytes().filter(|&b| b == b'\n').count() + 1;
         let name_count = line_count + line_count / 2;
-        let mut ids = FxHashMap::with_capacity_and_hasher(name_count, Default::default());
+        let mut short_ids = FxHashMap::with_capacity_and_hasher(name_count, Default::default());
         let mut names = Vec::with_capacity(name_count);
         let mut rules = Vec::with_capacity(line_count);
         let mut long_ids: FxHashMap<&str, u32> = FxHashMap::default();
         let mut intern = |name: &'a str| {
-            let add = || {
+            let next_id = || {
                 names.push(name);
                 names.len() as u32 - 1
             };
             match short_key(name) {
-                Some(key) => *ids.entry(key).or_insert_with(add),
-                None => *long_ids.entry(name).or_insert_with(add),
+                Some(key) => *short_ids.entry(key).or_insert_with(next_id),
+                None => *long_ids.entry(name).or_insert_with(next_id),
             }
         };
         for line in lines(input) {
@@ -220,15 +249,24 @@ impl<'a> Rules<'a> {
             let op = match rule {
                 Rule::At(point) => Op::At(point),
                 Rule::Offset(delta, base) => Op::Offset(delta, intern(base)),
-                Rule::Between(a, b) => Op::Between(intern(a), intern(b)),
+                Rule::Between(a, b) => Op::Between([intern(a), intern(b)]),
             };
             rules.push((intern(name), op));
         }
-        Some(Self { names, rules })
+        Some(Self {
+            names,
+            rules,
+            short_ids,
+            long_ids,
+        })
     }
 
-    pub fn id(&self, name: &str) -> Option<u32> {
-        self.names.iter().position(|&n| n == name).map(|i| i as u32)
+    /// The ID of `name`, if the input mentions it.
+    fn id(&self, name: &str) -> Option<u32> {
+        match short_key(name) {
+            Some(key) => self.short_ids.get(&key).copied(),
+            None => self.long_ids.get(name).copied(),
+        }
     }
 }
 
@@ -239,10 +277,10 @@ fn evaluate_op(op: Op, known: &[Option<Point>]) -> Option<Option<Point>> {
     Some(match op {
         Op::At(point) => Some(point),
         Op::Offset(delta, base) => match known[base as usize] {
-            Some(point) => Some(offset(point, delta)?),
+            Some(point) => Some(add(point, delta)?),
             None => None,
         },
-        Op::Between(a, b) => match (known[a as usize], known[b as usize]) {
+        Op::Between([a, b]) => match (known[a as usize], known[b as usize]) {
             (Some(a), Some(b)) => midpoint(a, b)?,
             _ => None,
         },
@@ -286,29 +324,19 @@ pub fn resolve(rules: &Rules) -> Option<Vec<Option<Point>>> {
     // A rule `between X and X` is listed twice for X and its counter starts at 2.
     let mut start = vec![0u32; n + 1];
     let mut waiting = Vec::with_capacity(rules.rules.len());
-    for &(_, op) in &rules.rules {
-        let inputs: &[u32] = match &op {
-            Op::At(_) => &[],
-            Op::Offset(_, base) => std::slice::from_ref(base),
-            Op::Between(a, b) => &[*a, *b],
-        };
-        for &input in inputs {
+    for (_, op) in &rules.rules {
+        for &input in op.inputs() {
             start[input as usize + 1] += 1;
         }
-        waiting.push(inputs.len() as u8);
+        waiting.push(op.inputs().len() as u8);
     }
     for i in 0..n {
         start[i + 1] += start[i];
     }
     let mut fill = start.clone();
     let mut users = vec![0u32; start[n] as usize];
-    for (r, &(_, op)) in rules.rules.iter().enumerate() {
-        let (a, b) = match op {
-            Op::At(_) => continue,
-            Op::Offset(_, base) => (base, None),
-            Op::Between(a, b) => (a, Some(b)),
-        };
-        for input in std::iter::once(a).chain(b) {
+    for (r, (_, op)) in rules.rules.iter().enumerate() {
+        for &input in op.inputs() {
             users[fill[input as usize] as usize] = r as u32;
             fill[input as usize] += 1;
         }
@@ -371,6 +399,14 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     a
 }
 
+/// [`gcd`] in 128 bits (a library call per division, so only for values beyond `u64`).
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 /// An exact fraction `num / den` in lowest terms with `den > 0`. Part two needs exact halves
 /// (a point between two others may lie on a half-integer coordinate) and there is no
 /// rational-number crate in `Cargo.toml`. Every operation is checked: `None` on `i64` overflow.
@@ -381,10 +417,10 @@ pub struct Ratio {
 }
 
 impl Ratio {
-    pub const ZERO: Self = Self { num: 0, den: 1 };
-    pub const ONE: Self = Self { num: 1, den: 1 };
+    const ZERO: Self = Self { num: 0, den: 1 };
+    pub const ONE: Self = Self { num: 1, den: 1 }; // pub: used by the tests only
 
-    pub const fn int(num: i64) -> Self {
+    const fn int(num: i64) -> Self {
         Self { num, den: 1 }
     }
 
@@ -407,18 +443,14 @@ impl Ratio {
                 den: den / g,
             });
         }
-        let (mut a, mut b) = (num.unsigned_abs(), den.unsigned_abs());
-        while b != 0 {
-            (a, b) = (b, a % b);
-        }
-        let g = a as i128; // >= 1 because `den != 0`
+        let g = gcd_u128(num.unsigned_abs(), den.unsigned_abs()) as i128; // >= 1: `den != 0`
         Some(Self {
             num: i64::try_from(num / g).ok()?,
             den: i64::try_from(den / g).ok()?,
         })
     }
 
-    pub fn checked_add(self, o: Self) -> Option<Self> {
+    fn checked_add(self, o: Self) -> Option<Self> {
         let (a, b, c, d) = (
             self.num as i128,
             self.den as i128,
@@ -428,7 +460,7 @@ impl Ratio {
         Self::reduce((a * d).checked_add(c * b)?, b * d)
     }
 
-    pub fn checked_sub(self, o: Self) -> Option<Self> {
+    fn checked_sub(self, o: Self) -> Option<Self> {
         let (a, b, c, d) = (
             self.num as i128,
             self.den as i128,
@@ -438,7 +470,7 @@ impl Ratio {
         Self::reduce((a * d).checked_sub(c * b)?, b * d)
     }
 
-    pub fn checked_mul(self, o: Self) -> Option<Self> {
+    fn checked_mul(self, o: Self) -> Option<Self> {
         Self::reduce(
             self.num as i128 * o.num as i128,
             self.den as i128 * o.den as i128,
@@ -446,19 +478,19 @@ impl Ratio {
     }
 
     /// `None` also when dividing by zero.
-    pub fn checked_div(self, o: Self) -> Option<Self> {
+    fn checked_div(self, o: Self) -> Option<Self> {
         Self::reduce(
             self.num as i128 * o.den as i128,
             self.den as i128 * o.num as i128,
         )
     }
 
-    pub fn is_zero(self) -> bool {
+    fn is_zero(self) -> bool {
         self.num == 0
     }
 
     /// The value as a whole number, `None` if it has a fractional part.
-    pub fn to_int(self) -> Option<i64> {
+    fn to_int(self) -> Option<i64> {
         (self.den == 1).then_some(self.num)
     }
 }
@@ -473,6 +505,11 @@ impl Default for Ratio {
 /// An exact location `[x, y]`. Both coordinates obey the same equations, so every row of the
 /// linear system has one set of coefficients and two right-hand sides.
 pub type Exact = [Ratio; 2];
+
+/// A whole-number point as an [`Exact`] location.
+fn exact((x, y): Point) -> Exact {
+    [Ratio::int(x), Ratio::int(y)]
+}
 
 /// `a - factor × b` for both coordinates.
 fn sub_scaled(a: Exact, b: Exact, factor: Ratio) -> Option<Exact> {
@@ -504,7 +541,7 @@ fn naive_equation<'a>(name: &'a str, rule: &Rule<'a>) -> Option<NaiveRow<'a>> {
         row.insert(var, sum.checked_add(Ratio::int(coefficient))?);
     }
     row.retain(|_, c| !c.is_zero());
-    Some((row, [Ratio::int(rhs.0), Ratio::int(rhs.1)]))
+    Some((row, exact(rhs)))
 }
 
 /// `row -= factor × other` (coefficients and right-hand side).
@@ -628,7 +665,7 @@ fn row_sub(a: &[(u32, Ratio)], b: &[(u32, Ratio)], factor: Ratio, out: &mut Row)
 /// Only *forward* elimination while adding equations: a new row is reduced by the pivot rows
 /// so far, which never touches the older rows. Every pivot row then contains only variables
 /// that were not pivots when it was added; [`Eliminator::solve`] substitutes backwards once.
-pub struct Eliminator {
+struct Eliminator {
     /// Variable ID → index of its pivot row.
     pivot_of: Vec<Option<u32>>,
     /// `(pivot variable, row with coefficient 1 at the pivot, right-hand side)`.
@@ -638,7 +675,7 @@ pub struct Eliminator {
 }
 
 impl Eliminator {
-    pub fn new(variables: usize) -> Self {
+    fn new(variables: usize) -> Self {
         Self {
             pivot_of: vec![None; variables],
             rows: Vec::new(),
@@ -646,18 +683,25 @@ impl Eliminator {
         }
     }
 
-    /// Adds the equation `row · locations = rhs`. `None` on a contradiction or overflow.
-    pub fn add(&mut self, mut row: Row, mut rhs: Exact) -> Option<()> {
-        // A pivot row only refers to pivots added after it, so this terminates.
+    /// Subtracts pivot rows from `row` (and `rhs`) until it has no pivot variable left except
+    /// `keep` (its own pivot during back substitution). A pivot row only refers to pivots added
+    /// after it, so this terminates. `None` on overflow.
+    fn reduce(&mut self, row: &mut Row, rhs: &mut Exact, keep: Option<u32>) -> Option<()> {
         while let Some(&(var, factor)) = row
             .iter()
-            .find(|(v, _)| self.pivot_of[*v as usize].is_some())
+            .find(|&&(v, _)| Some(v) != keep && self.pivot_of[v as usize].is_some())
         {
             let (_, pivot_row, pivot_rhs) = &self.rows[self.pivot_of[var as usize]? as usize];
-            row_sub(&row, pivot_row, factor, &mut self.scratch)?;
-            std::mem::swap(&mut row, &mut self.scratch);
-            rhs = sub_scaled(rhs, *pivot_rhs, factor)?;
+            row_sub(row, pivot_row, factor, &mut self.scratch)?;
+            std::mem::swap(row, &mut self.scratch);
+            *rhs = sub_scaled(*rhs, *pivot_rhs, factor)?;
         }
+        Some(())
+    }
+
+    /// Adds the equation `row · locations = rhs`. `None` on a contradiction or overflow.
+    fn add(&mut self, mut row: Row, mut rhs: Exact) -> Option<()> {
+        self.reduce(&mut row, &mut rhs, None)?;
         let Some(&(var, scale)) = row.first() else {
             // `0 = rhs`: redundant if `rhs` is zero, a contradiction otherwise.
             return rhs.iter().all(|c| c.is_zero()).then_some(());
@@ -674,18 +718,10 @@ impl Eliminator {
     /// Back substitution, newest row first: row `i` only refers to pivots of newer rows, which
     /// are already reduced to free variables. Afterwards a pivot is determined exactly when its
     /// row has no free variable left. Location of every variable (`None` = not determined).
-    pub fn solve(mut self) -> Option<Vec<Option<Exact>>> {
+    fn solve(mut self) -> Option<Vec<Option<Exact>>> {
         for i in (0..self.rows.len()).rev() {
             let (pivot, mut row, mut rhs) = std::mem::take(&mut self.rows[i]);
-            while let Some(&(var, factor)) = row
-                .iter()
-                .find(|&&(v, _)| v != pivot && self.pivot_of[v as usize].is_some())
-            {
-                let (_, other, other_rhs) = &self.rows[self.pivot_of[var as usize]? as usize];
-                row_sub(&row, other, factor, &mut self.scratch)?;
-                std::mem::swap(&mut row, &mut self.scratch);
-                rhs = sub_scaled(rhs, *other_rhs, factor)?;
-            }
+            self.reduce(&mut row, &mut rhs, Some(pivot))?;
             self.rows[i] = (pivot, row, rhs);
         }
         let mut values = vec![None; self.pivot_of.len()];
@@ -706,9 +742,9 @@ pub fn solve_linear_ids(rules: &Rules) -> Option<Vec<Option<Exact>>> {
         let (row, rhs) = match op {
             Op::At(point) => (make_row(&mut [(name, 1)]), point),
             Op::Offset(delta, base) => (make_row(&mut [(name, 1), (base, -1)]), delta),
-            Op::Between(a, b) => (make_row(&mut [(name, 2), (a, -1), (b, -1)]), (0, 0)),
+            Op::Between([a, b]) => (make_row(&mut [(name, 2), (a, -1), (b, -1)]), (0, 0)),
         };
-        elimination.add(row, [Ratio::int(rhs.0), Ratio::int(rhs.1)])?;
+        elimination.add(row, exact(rhs))?;
     }
     elimination.solve()
 }
@@ -723,19 +759,6 @@ struct Groups {
     size: Vec<u32>,
     /// Location of a root, if an `at` rule fixed its group.
     anchor: Vec<Option<Point>>,
-}
-
-// Checked point arithmetic: `None` on `i64` overflow, like [`Ratio`].
-fn add((ax, ay): Point, (bx, by): Point) -> Option<Point> {
-    Some((ax.checked_add(bx)?, ay.checked_add(by)?))
-}
-
-fn sub((ax, ay): Point, (bx, by): Point) -> Option<Point> {
-    Some((ax.checked_sub(bx)?, ay.checked_sub(by)?))
-}
-
-fn scale(c: i64, (x, y): Point) -> Option<Point> {
-    Some((c.checked_mul(x)?, c.checked_mul(y)?))
 }
 
 impl Groups {
@@ -820,7 +843,7 @@ pub fn solve_linear(rules: &Rules) -> Option<Vec<Option<Exact>>> {
     }
     let mut elimination = Eliminator::new(n);
     for &(name, op) in &rules.rules {
-        let Op::Between(a, b) = op else { continue };
+        let Op::Between([a, b]) = op else { continue };
         // 2 location(name) - location(a) - location(b) = 0, rewritten for the roots.
         let mut terms = [(0, 0); 3];
         let mut rhs = (0i64, 0i64);
@@ -838,21 +861,21 @@ pub fn solve_linear(rules: &Rules) -> Option<Vec<Option<Exact>>> {
             }
         }
         let row = make_row(&mut terms[..len]);
-        elimination.add(row, [Ratio::int(rhs.0), Ratio::int(rhs.1)])?;
+        elimination.add(row, exact(rhs))?;
     }
     let root_values = elimination.solve()?;
     let mut values = Vec::with_capacity(n);
     for v in 0..n as u32 {
-        let (root, (dx, dy)) = groups.find(v)?;
+        let (root, offset) = groups.find(v)?;
         let root_value = match groups.anchor[root as usize] {
-            Some((x, y)) => Some([Ratio::int(x), Ratio::int(y)]),
+            Some(point) => Some(exact(point)),
             None => root_values[root as usize],
         };
         values.push(match root_value {
-            Some([x, y]) => Some([
-                x.checked_add(Ratio::int(dx))?,
-                y.checked_add(Ratio::int(dy))?,
-            ]),
+            Some([x, y]) => {
+                let [dx, dy] = exact(offset);
+                Some([x.checked_add(dx)?, y.checked_add(dy)?])
+            }
             None => None,
         });
     }
@@ -1027,9 +1050,7 @@ mod tests {
                 names[target]
             ));
         }
-        for i in (1..lines.len()).rev() {
-            lines.swap(i, rng.below(i + 1));
-        }
+        rng.shuffle(&mut lines);
         lines.join("\n")
     }
 
@@ -1085,10 +1106,9 @@ mod tests {
     fn test_part_two_own_example_all_locations() {
         let input = advent_of_code::template::read_file_part("examples", DAY, 2);
         let known = solve_linear_naive(&parse_rules(&input).unwrap()).unwrap();
-        let at = |x, y| [Ratio::int(x), Ratio::int(y)];
         // P = (Q + C) / 2 and Q = (P + T) / 2 together give 3P = T + 2C.
-        assert_eq!(known["P"], at(10, 5));
-        assert_eq!(known["Q"], at(10, 6));
+        assert_eq!(known["P"], exact((10, 5)));
+        assert_eq!(known["Q"], exact((10, 6)));
         // W = (C + T) / 2 lies on a half-integer coordinate; part one can't express that.
         assert_eq!(
             known["W"],
@@ -1256,9 +1276,7 @@ mod tests {
             let target = rng.below(names.len());
             lines.push(format!("{} is at 99,99", names[target]));
         }
-        for i in (1..lines.len()).rev() {
-            lines.swap(i, rng.below(i + 1));
-        }
+        rng.shuffle(&mut lines);
         lines.join("\n")
     }
 
@@ -1305,12 +1323,12 @@ mod tests {
         for _ in 0..500 {
             let input = random_input(&mut rng);
             let rules = Rules::parse(&input).unwrap();
-            let (Some(forward), Some(exact)) = (resolve(&rules), solve_linear(&rules)) else {
+            let (Some(forward), Some(linear)) = (resolve(&rules), solve_linear(&rules)) else {
                 continue;
             };
-            for (f, e) in forward.iter().zip(&exact) {
-                if let Some((x, y)) = *f {
-                    assert_eq!(*e, Some([Ratio::int(x), Ratio::int(y)]), "{input}");
+            for (f, e) in forward.iter().zip(&linear) {
+                if let Some(point) = *f {
+                    assert_eq!(*e, Some(exact(point)), "{input}");
                 }
             }
         }
