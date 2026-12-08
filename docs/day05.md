@@ -123,7 +123,7 @@ Obě verze dávají stejný výsledek na všech testovaných vstupech. Liší se
 
 ### Testy
 
-`cargo test --bin 05` (11 testů):
+`cargo test --bin 05` (10 testů pro část 1; s částí 2 celkem 16, viz níže):
 - `test_part_one`: příklad ze zadání (`4268`) pro obě verze;
 - `test_reachable_example_values`: všech 22 hodnot příkladu (naivní BFS);
 - `test_optimised_matches_naive_on_random_buttons`: 500 náhodných sad 1–8 tlačítek z 24
@@ -197,4 +197,165 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** stejná tlačítka, ale stisků může být libovolně mnoho. Displej má jen **čtyři
+cifry**: tlačítko, po kterém by číslo bylo větší než 9 999, neudělá nic (displej zůstane).
+Hledáme součet všech různých čísel, která jdou vůbec získat.
+
+Klíčové pozorování: možných stavů displeje je jen 10 000 (0–9 999). Úloha je tedy
+**dosažitelnost v grafu** s 10 000 vrcholy, kde z každého vrcholu vede hrana pro každé
+tlačítko. Počet stisků už nehraje roli, stačí projít všechno, kam se dá dojít.
+
+Náš vstup: z 10 000 hodnot jde dosáhnout **8 652**, nejvzdálenější potřebuje 12 stisků,
+4 586 z nich je ≥ 4 096 (to je důležité pro množinu `Seen` z části 1, viz níže).
+
+**Přetečení:** varování z části 1 (`u64`) tu neplatí. Každá uložená hodnota je ≤ 9 999
+a součet nejvýš 0 + 1 + … + 9 999 = 49 995 000, takže `Option<u64>` stačí s obrovskou
+rezervou. Když `apply` vrátí `None` (výsledek se nevejde do `u64`), je to v části 2 prostě
+další „tlačítko nic neudělá“: co se nevejde do `u64`, je určitě větší než 9 999. Proto se
+tu `None` **nešíří** otazníkem (`?`) jako v `sum_reachable_with`, ale jen se přeskočí.
+
+### Algoritmus
+
+- **Naivní** (`part_two_naive` → `reachable_bounded`): BFS po úrovních jako v části 1
+  (řetězcové `press` na `u128`, std `HashSet`), jen bez limitu stisků: běží, dokud vznikají
+  nové hodnoty, a výsledky nad 9 999 zahodí (`press(..).filter(|&v| v <= max)`).
+- **Optimalizovaná** (`part_two` → `parse_ops` + `sum_reachable_bounded`):
+  1. stisk je aritmetický `apply` z části 1 (na `u64`);
+  2. místo BFS po úrovních **DFS se zásobníkem** (`Vec` + `pop`): pořadí návštěv je jedno,
+     zajímá nás jen *která* čísla jsou dosažitelná, takže stačí jeden `Vec` místo dvou úrovní;
+  3. množina viděných hodnot je **bitmapa přesně na 10 000 hodnot** (157 × `u64` = 1 256 B);
+  4. zásobník má předem kapacitu 10 000 (každá hodnota se na něj dostane nejvýš jednou,
+     takže nikdy nepřealokuje);
+  5. `[A->B]` s jednocifernými A i B (u nás obě taková tlačítka) má **rychlou cestu**
+     `replace_digit`: cifry bere zprava přes `% 10` a `/ 10` a rovnou skládá výsledek, bez
+     pole cifer a bez porovnávání vzoru. Obecné vzory jdou dál přes `replace_digits_general`
+     (původní kód z části 1).
+
+**Složitost:** O(V · T · c), kde V ≤ 10 000 je počet dosažitelných hodnot (u nás 8 652),
+T počet tlačítek (9) a c ≤ 4 počet cifer. Tedy ~78 000 stisků. Paměť O(V): bitmapa 1,25 kB
+a zásobník 80 kB.
+
+### Optimalizace a proč
+
+Criterion, medián, skutečný vstup. **Pozor:** měřeno pod zátěží (paralelně běží další agenti,
+load average 5–15). Porovnávat má smysl jen řádky ze stejného běhu; všechny řádky 0–5 jsou
+ze stejného (posledního) běhu, jen čísla „před rychlou cestou“ níže pocházejí z dřívějších běhů.
+Vedoucí agent benchmarky přeměří sekvenčně.
+
+| Krok | čas | Co se změnilo |
+|---|---|---|
+| 0. naivní `part_two_naive` | 3,24 ms | řetězce + `u128` + SipHash, BFS po úrovních |
+| 1. `apply` + DFS + std `HashSet` (SipHash) | 1,21 ms | aritmetika místo řetězců, jeden zásobník |
+| 2. Fx hasher místo SipHash | 586 µs | levnější hash |
+| 3. `Seen` z části 1 (bitmapa < 4 096 + Fx) | 478 µs | polovina hodnot bez hashování |
+| 4. bitmapa na všech 10 000 hodnot | 348 µs | žádné hashování vůbec |
+| 5. **finální** `part_two` (včetně parsování) | **344 µs** | stejné jako 4 + `parse_ops` (~0,25 µs) |
+
+Rychlá cesta pro `[A->B]` (krok 5 v algoritmu), měřeno v **jednom** běhu jako jedno tlačítko
+na všech hodnotách 0–9 999 (`apply_all_values/*` vs. `replace_general_all_values/*`):
+
+| tlačítko `[A->B]` | obecná verze | rychlá cesta |
+|---|---|---|
+| první | 218 µs | 50 µs |
+| druhé | 226 µs | 50 µs |
+
+Celé `part_two` před zavedením rychlé cesty: 688 µs, po ní 504 µs (dva různé běhy, load ~15
+a ~12, tedy jen orientačně); v posledním běhu (load ~5–10) 344 µs. **Celkem ≈ 9,4× rychlejší
+než naivní verze** (3,24 ms → 344 µs, stejný běh). `cargo time 5`: 358 µs; jedno studené
+`cargo solve 5 --release`: 392 µs.
+
+Proč:
+- **Řetězce (krok 1):** naivní verze alokuje při skoro každém stisku (DHAT níže: ~60 000
+  krátkých řetězců). Aritmetika běží v registrech.
+- **Hash set → bitmapa (kroky 2–4):** hodnot je málo a jsou malé, takže „viděl jsem x?“ je
+  jeden bit. SipHash je nejdražší (odolný proti útokům, tady zbytečně), Fx je levnější, ale
+  pořád hashuje a hledá v tabulce. `Seen` z části 1 má bitmapu jen do 4 096 (práh laděný na
+  část 1, kde největší hodnota byla 999), takže 4 586 hodnot z 8 652 jde stejně do Fx setu.
+  Proto vlastní bitmapa přesně na rozsah displeje; `Seen` jsme kvůli části 1 neměnili.
+- **Rychlá cesta `[A->B]` (4,4×):** profil po tlačítkách ukázal, že dvě tlačítka `[A->B]`
+  stála dohromady ~440 µs na 10 000 hodnot, tedy víc než všech sedm ostatních tlačítek
+  (každé 19–24 µs). Obecná verze plní pole cifer, pak pro každou pozici porovnává řez
+  (`starts_with`) a skládá výsledek. Pro jednu cifru stačí jeden průchod `% 10` / `/ 10`
+  (*hypotéza:* dělení konstantou 10 překladač nahradí násobením, strojový kód jsme nekontrolovali). Rychlá cesta platí i pro část 1
+  (`replace_digits` ji volá sám), odpověď části 1 se nemění (testy ji porovnávají s obecnou
+  verzí i s `str::replace`). Ve stejném běhu: `part_one` 1,05 µs, `search_bitmap` 0,81 µs
+  (v sekvenčním přeměření výše, ještě bez rychlé cesty, 1,26 a 1,02 µs; jiný běh, jen orientačně).
+- *Hypotéza:* zbytek času (~130 µs ze 344 µs) připadá na samotné prohledávání (bitmapa,
+  zásobník, nepředvídatelné větve), protože součet cen jednotlivých tlačítek přepočtený na
+  8 652 hodnot dává ~215 µs. Neověřeno profilerem po instrukcích.
+
+### Zamítnuté pokusy
+
+| Pokus | čas | Proč ne |
+|---|---|---|
+| std `HashSet` (SipHash) | 1,21 ms | 3,5× pomalejší než bitmapa |
+| `FxHashSet` | 586 µs | 1,7× pomalejší než bitmapa; hashuje a alokuje tabulku |
+| `Seen` z části 1 (bitmapa < 4 096 + Fx) | 478 µs | víc než polovina hodnot je nad prahem; práh jsme neměnili, aby se neměnila část 1 |
+| obecné `replace_digits_general` pro jednociferné vzory | 218–226 µs / 10 000 stisků | 4,4× pomalejší než rychlá cesta |
+
+Neměřili jsme (otevřené): BFS po úrovních místo DFS a menší kapacitu zásobníku (viz DHAT).
+
+### Rozdíly proti naivní verzi
+
+Obě verze dávají stejný výsledek na všech testovaných vstupech. Rozdíl je jen v parseru:
+`[A]` s 20+ ciframi nebo `[*A]` s A mezi `u64::MAX` a `u128::MAX` optimalizovaný parser odmítne, takže
+`part_two` vrátí `None`, kdežto naivní verze takové tlačítko jen nikdy nestiskne (výsledek by
+se na displej nevešel). Test to dokumentuje. Na našem vstupu (jen jednociferná čísla) to
+nehraje roli.
+
+### Testy
+
+`cargo test --bin 05`: 16 testů, z toho pro část 2:
+- `test_part_two`: příklad ze zadání (stejná tlačítka jako v části 1) pro obě verze;
+- `test_part_two_display_limit_from_statement`: zdvojení 4 096 → 8 192 → nic; `[1] [*2]`
+  proti množině spočítané jednoduchým výčtem přímo v testu;
+- `test_part_two_edge_cases`: tlačítka, která z 0 nic nevyrobí (`[bksp]`, `[*5] [/3]`,
+  `[/0] [0->0]`), všech deset cifer (dosažitelné je všech 0–9 999), tlačítka větší než
+  displej (`[12345]`, `[*10^14]`, hodnota z nezávislého Python skriptu), přetečení `u64`
+  uvnitř `apply` (= nic nedělá) a zdokumentovaný rozdíl parseru u `[A]` s 21 ciframi;
+- `test_part_two_optimised_matches_naive_on_random_buttons`: 200 náhodných sad 1–6 tlačítek
+  z 24 (stejný `POOL` jako v části 1) a všech 24 najednou;
+- `test_part_two_bounded_search_with_other_bounds`: jiné meze displeje (0, 1, 9, 63, 64, 99,
+  999, 4 095, 4 096, 12 345), hlídá okraje bitmapy;
+- `test_replace_digit_fast_path_matches_general`: rychlá cesta proti obecné verzi pro všech
+  100 dvojic cifer na 0–99 999 a na 1 000 největších `u64` (přetečení).
+  `test_replace_digits_matches_string_replace` navíc kontroluje i obecnou verzi.
+
+**Nezávislé ověření:** krátký Python skript (mimo repozitář, `python3 -I`, velká čísla,
+operace přímo nad řetězci podle zadání, BFS) dává 4 268 a 35 332 647 na příkladu, 29 137
+v části 1 a **39 690 633** v části 2, stejně jako obě Rust verze.
+
+### Benchmark a profilování
+
+- `cargo bench --bench day05`: skupina `day05_part2` měří `part_two_naive`, `part_two`, totéž
+  DFS se čtyřmi množinami (`search2_siphash`, `search2_fxhash`, `search2_seen_4096`,
+  `search2_bitmap`), každé tlačítko vstupu na všech 10 000 hodnotách (`apply_all_values/*`)
+  a obecnou verzi `[A->B]` (`replace_general_all_values/*`). Před měřením ověří, že naivní
+  verze, `part_two` i všechny čtyři množiny dávají stejný výsledek.
+- `cargo solve 5 --dhat` (report `dhat-heap-05-part2.json`):
+
+| verze | celkem | alokací | špička (t-gmax) |
+|---|---|---|---|
+| naivní (dočasně zapojená do `part_two`) | 1 335 282 B | 60 664 | 500 502 B v 11 blocích |
+| **finální** | **81 884 B** | **7** | 81 884 B v 7 blocích |
+
+Odkud se alokace berou:
+- **naivní:** růst tabulky `HashSet<u128>` 557 016 B / 12, růst `Vec` úrovní 435 200 B / 79,
+  a hlavně ~60 500 krátkých řetězců z `format!`, `to_string` a `replace` při stiscích
+  (~340 kB), plus `Vec<Button>` 1 344 B / 3;
+- **finální:** zásobník 80 000 B (10 000 × `u64`, předem rezervovaný), bitmapa 1 256 B,
+  `Vec<Op>` 624 B a 4 × 1 B cifry dvou tlačítek `[A->B]`. Žádná alokace během prohledávání.
+
+### Otevřené otázky
+
+- Zásobník je předimenzovaný (80 kB na horní mez 10 000 hodnot). Menší rezervace nebo `u16`
+  místo `u64` (hodnoty ≤ 9 999) by ušetřily paměť; vliv na čas jsme neměřili.
+- Nejednoznačnost „víc než čtyři cifry“ u výsledků s úvodními nulami (např. `[A]` s A = `0005`):
+  bereme číselnou hodnotu > 9 999. Na našem vstupu ani v příkladu žádné víceciferné číslo
+  s úvodní nulou není, takže na odpověď to vliv nemá.
+- Dělení nulou (`[/0]`) zadání nepopisuje; obě verze ho berou jako „nic neudělá“.
+- Podíl samotného prohledávání na čase (~130 µs) je odhad, ne měření.
+
+### Výsledek
+
+Na našem vstupu `<answer>` (zatím neodesláno).
