@@ -38,8 +38,10 @@ Finální verze (`part_one` → `parse_ops` + `sum_reachable`):
 2. **Stisk** (`apply`) je čistá aritmetika na `u64` s kontrolou přetečení (`checked_*`):
    - `[oct]` (`octal_as_decimal`): po 3 bitech (`value & 7`, `value >> 3`) skládá cifry
      s řády 1, 10, 100, …;
-   - `[A->B]` (`replace_digits`): cifry čísla do pole na zásobníku (`[u8; 20]`), projde je
-     zleva jako `str::replace` (nepřekrývající se výskyty) a rovnou skládá výsledek.
+   - `[A->B]` (`replace_digits_general`): cifry čísla do pole na zásobníku (`[u8; 20]`),
+     projde je zleva jako `str::replace` (nepřekrývající se výskyty) a rovnou skládá výsledek.
+     Jednociferné vzory převede už parser na `Op::ReplaceDigit` s rychlou cestou
+     `replace_digit` (viz část 2).
 3. **Množina viděných hodnot** (`Seen`): bitmapa pro hodnoty pod 4 096 (512 B, jedna
    bitová operace) a pro větší hodnoty hash set s jednoduchým Fx hasherem.
 4. Součet se počítá průběžně při prvním objevení hodnoty; dva buffery úrovní se střídají
@@ -181,9 +183,10 @@ Odkud se alokace berou:
 
 ### Otevřené otázky
 
-- `Op::Replace` drží cifry ve dvou `Vec<u8>` (4 malé alokace a 48 B na `Op`). Pole pevné
-  délky na zásobníku by je odstranilo; parser je ale jen ~0,25 µs, takže přínos odhadujeme
-  na desítky ns (neměřeno).
+- ~~`Op::Replace` drží cifry ve dvou `Vec<u8>` (4 malé alokace a 48 B na `Op`).~~ Vyřešeno
+  zjednodušením 8. 12. 2026: jednociferné `[A->B]` (všechna v našem vstupu) jsou
+  `Op::ReplaceDigit(u8, u8)` bez alokace; `parse_ops` zrychlil z 238 na 170 ns (viz
+  „Zjednodušení“ na konci).
 - Kroky 1 a 2 vysvětlujeme cenou alokací a dělení `u128`; vygenerovaný strojový kód ani
   profil po instrukcích jsme nekontrolovali.
 - Čísla jsou měřená pod paralelní zátěží; vedoucí agent je přeměří sekvenčně.
@@ -206,6 +209,19 @@ benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, je
 | prohledávání: SipHash / Fx / bitmapa | 4,70 / 2,29 / 1,02 µs |
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
+
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 9,75 µs / **0,926 µs** |
+| `parse_buttons` / `parse_ops` | 343 / 168 ns |
+| `part_two_naive` / `part_two` | 3 054 µs / **310,9 µs** |
+| část 2, prohledávání: SipHash / Fx / `Seen` / bitmapa | 1 244 / 550 / 431 / 309 µs |
 
 ## Část 2
 
@@ -289,7 +305,7 @@ Proč:
   (každé 19–24 µs). Obecná verze plní pole cifer, pak pro každou pozici porovnává řez
   (`starts_with`) a skládá výsledek. Pro jednu cifru stačí jeden průchod `% 10` / `/ 10`
   (*hypotéza:* dělení konstantou 10 překladač nahradí násobením, strojový kód jsme nekontrolovali). Rychlá cesta platí i pro část 1
-  (`replace_digits` ji volá sám), odpověď části 1 se nemění (testy ji porovnávají s obecnou
+  (dnes ji volí už parser: jednociferné `[A->B]` se stane `Op::ReplaceDigit`), odpověď části 1 se nemění (testy ji porovnávají s obecnou
   verzí i s `str::replace`). Ve stejném běhu: `part_one` 1,05 µs, `search_bitmap` 0,81 µs
   (v sekvenčním přeměření výše, ještě bez rychlé cesty, 1,26 a 1,02 µs; jiný běh, jen orientačně).
 - *Hypotéza:* zbytek času (~130 µs ze 344 µs) připadá na samotné prohledávání (bitmapa,
@@ -395,3 +411,20 @@ Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
   Nic se nezpomalilo. Zrychlení části 2 o ~4 % nemá v kódu hledání příčinu (`apply`
   i `sum_reachable_bounded_with` jsou stejné); nejspíš jiné rozložení kódu po překladu
   (neověřeno). Fx s novou konstantou je v `search2_fxhash` o ~2 % rychlejší, na hranici šumu.
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- Jedna funkce `test_and_set` (bitmapa) pro `Seen::insert` i pro bitmapu části 2, jedna
+  `is_number` pro oba parsery.
+- **Přijato:** jednociferné `[A->B]` převede parser na `Op::ReplaceDigit(u8, u8)` (bez `Vec`,
+  bez větvení podle délky vzoru při každém stisku); `replace_digits` (rozcestník) zmizel,
+  obecná verze `replace_digits_general` zůstala pro delší vzory a jako reference.
+  `parse_ops` 238 → 170 ns, `part_one` 0,999 → 0,919 µs (−7 %), `part_two` 322,4 → 308,6 µs
+  (−4 %), `apply_all_values` u tlačítek `[A->B]` 43,5 → 41,6 µs.
+- **Zamítnuto:** zásobník části 2 jako `Vec<u16>` místo `Vec<u64>`. Střídavě měřeno: `u16`
+  313,7 / 314,6 µs, `u64` 308,7 µs (+2 % pomalejší, převody `u16` ↔ `u64`); navíc by funkce
+  musela odmítnout `max` nad 65 535. Kapacita zásobníku by klesla z 80 kB na 20 kB (spočteno
+  z kapacity 10 000 prvků, DHATem neměřeno).

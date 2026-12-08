@@ -1,13 +1,11 @@
 //! Criterion benchmarks for day 5. Run with `cargo bench --bench day05`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::collections::HashSet;
 use std::hint::black_box;
 
-#[path = "../src/bin/05.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day05;
+advent_of_code::include_solution!(day05 = "../src/bin/05.rs");
 
 fn bench_day05(c: &mut Criterion) {
     let input = advent_of_code::bench_input(5, None);
@@ -17,18 +15,14 @@ fn bench_day05(c: &mut Criterion) {
     assert_eq!(day05::part_one(&input), expected);
 
     let mut group = c.benchmark_group("day05");
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day05::part_one_naive(black_box(&input)))
-    });
-    group.bench_function("part_one", |b| {
-        b.iter(|| day05::part_one(black_box(&input)))
-    });
-    group.bench_function("parse_buttons", |b| {
-        b.iter(|| day05::parse_buttons(black_box(&input)))
-    });
-    group.bench_function("parse_ops", |b| {
-        b.iter(|| day05::parse_ops(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(
+        group,
+        &input,
+        day05::part_one_naive,
+        day05::part_one,
+        day05::parse_buttons,
+        day05::parse_ops,
+    );
 
     // The same search with three different "seen" sets: std SipHash, Fx hash, bitmap + Fx.
     let with_sip = |ops: &[day05::Op]| {
@@ -58,12 +52,7 @@ fn bench_day05_part_two(c: &mut Criterion) {
     assert_eq!(day05::part_two(&input), Some(expected));
 
     let mut group = c.benchmark_group("day05_part2");
-    group.bench_function("part_two_naive", |b| {
-        b.iter(|| day05::part_two_naive(black_box(&input)))
-    });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day05::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day05::part_two_naive, day05::part_two,);
 
     // The same depth-first search with four "seen" sets: std SipHash, Fx hash, the part-one
     // bitmap (values below 4096) + Fx, and a bitmap with one bit for every value up to 9999.
@@ -99,7 +88,7 @@ fn bench_day05_part_two(c: &mut Criterion) {
             day05::Op::Append { .. } => "append",
             day05::Op::Multiply(_) => "multiply",
             day05::Op::Divide(_) => "divide",
-            day05::Op::Replace { .. } => "replace",
+            day05::Op::ReplaceDigit(..) | day05::Op::Replace { .. } => "replace",
             day05::Op::Octal => "octal",
             day05::Op::Backspace => "backspace",
         };
@@ -112,19 +101,21 @@ fn bench_day05_part_two(c: &mut Criterion) {
         });
     }
 
-    // The [A->B] buttons with the single-digit fast path and with the general digit buffer.
+    // The [A->B] buttons with the general digit buffer (compare with their `apply_all_values`,
+    // which takes the single-digit fast path).
     for (index, op) in ops.iter().enumerate() {
-        if let day05::Op::Replace { from, to } = op {
-            group.bench_function(format!("replace_general_all_values/{index}"), |b| {
-                b.iter(|| {
-                    (0..=max)
-                        .filter_map(|value| {
-                            day05::replace_digits_general(black_box(value), from, to)
-                        })
-                        .fold(0u64, u64::wrapping_add)
-                })
-            });
-        }
+        let (from, to) = match op {
+            day05::Op::ReplaceDigit(from, to) => (vec![*from], vec![*to]),
+            day05::Op::Replace { from, to } => (from.clone(), to.clone()),
+            _ => continue,
+        };
+        group.bench_function(format!("replace_general_all_values/{index}"), |b| {
+            b.iter(|| {
+                (0..=max)
+                    .filter_map(|value| day05::replace_digits_general(black_box(value), &from, &to))
+                    .fold(0u64, u64::wrapping_add)
+            })
+        });
     }
     group.finish();
 }
