@@ -33,6 +33,11 @@ tinyjson = "2.5.1"
 # Benchmarks in benches/dayNN.rs (run: cargo bench --bench dayNN)
 criterion = "0.8.2"
 
+# Regression check against the accepted answers (own `main`, see tests/answers.rs).
+[[test]]
+name = "answers"
+harness = false
+
 [[bench]]
 name = "day01"
 harness = false

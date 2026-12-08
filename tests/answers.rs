@@ -1,0 +1,100 @@
+//! Regression test: every solution must still produce the answer that adventofcode.com accepted.
+//!
+//! Answers live in `data/answers.txt` (`day part answer` per line) and inputs in `data/inputs/`.
+//! Both are derived from the private puzzle input and gitignored, so the check is skipped when
+//! they are missing (e.g. in CI). Run with `cargo test --test answers` (part of `cargo test`).
+//!
+//! `harness = false` (see Cargo.toml): this file has its own `main`, so the solutions' own
+//! `#[cfg(test)]` modules, included below via `#[path]`, are not compiled and run a second time.
+
+use std::fmt::Display;
+
+macro_rules! days {
+    ($($module:ident = $file:literal),* $(,)?) => {
+        $(
+            #[path = $file]
+            #[allow(dead_code, unused_imports)] // `main`, `DAY` and unused helpers
+            mod $module;
+        )*
+    };
+}
+
+days!(
+    day01 = "../src/bin/01.rs",
+    day02 = "../src/bin/02.rs",
+    day03 = "../src/bin/03.rs",
+    day04 = "../src/bin/04.rs",
+    day05 = "../src/bin/05.rs",
+    day06 = "../src/bin/06.rs",
+    day07 = "../src/bin/07.rs",
+    day08 = "../src/bin/08.rs",
+);
+
+fn render<T: Display>(answer: Option<T>) -> String {
+    answer.map_or_else(|| "None".to_string(), |value| value.to_string())
+}
+
+/// Runs one part of one day on its real input.
+fn solve(day: &str, part: &str, input: &str) -> Option<String> {
+    Some(match (day, part) {
+        ("01", "1") => render(day01::part_one(input)),
+        ("01", "2") => render(day01::part_two(input)),
+        ("02", "1") => render(day02::part_one(input)),
+        ("02", "2") => render(day02::part_two(input)),
+        ("03", "1") => render(day03::part_one(input)),
+        ("03", "2") => render(day03::part_two(input)),
+        ("04", "1") => render(day04::part_one(input)),
+        ("04", "2") => render(day04::part_two(input)),
+        ("05", "1") => render(day05::part_one(input)),
+        ("05", "2") => render(day05::part_two(input)),
+        ("06", "1") => render(day06::part_one(input)),
+        ("06", "2") => render(day06::part_two(input)),
+        ("07", "1") => render(day07::part_one(input)),
+        ("07", "2") => render(day07::part_two(input)),
+        ("08", "1") => render(day08::part_one(input)),
+        ("08", "2") => render(day08::part_two(input)),
+        _ => return None,
+    })
+}
+
+fn main() {
+    let Ok(answers) = std::fs::read_to_string("data/answers.txt") else {
+        println!("answers: data/answers.txt not found, skipped");
+        return;
+    };
+    let (mut checked, mut skipped, mut failed) = (0, 0, Vec::new());
+    for line in answers
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+    {
+        let mut fields = line.split_whitespace();
+        let (Some(day), Some(part), Some(expected)) = (fields.next(), fields.next(), fields.next())
+        else {
+            failed.push(format!("malformed line in data/answers.txt: {line:?}"));
+            continue;
+        };
+        let Ok(input) = std::fs::read_to_string(format!("data/inputs/{day}.txt")) else {
+            skipped += 1;
+            continue;
+        };
+        match solve(day, part, &input) {
+            Some(actual) if actual == expected => checked += 1,
+            Some(actual) => failed.push(format!(
+                "day {day} part {part}: expected {expected}, got {actual}"
+            )),
+            None => failed.push(format!(
+                "day {day} part {part}: not wired up in tests/answers.rs"
+            )),
+        }
+    }
+    println!(
+        "answers: {checked} correct, {skipped} skipped (no input), {} wrong",
+        failed.len()
+    );
+    if !failed.is_empty() {
+        for failure in &failed {
+            eprintln!("  {failure}");
+        }
+        std::process::exit(1);
+    }
+}
