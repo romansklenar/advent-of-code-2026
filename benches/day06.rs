@@ -43,6 +43,28 @@ fn bench_day06(c: &mut Criterion) {
     group.bench_function("part_one", |b| {
         b.iter(|| day06::part_one(black_box(&input)))
     });
+
+    // Part two (only on the real input: the example does not fit the real anchors).
+    if day06::part_two_naive(&input).is_some() {
+        let (anchors, target) = (&day06::ANCHORS, day06::TARGET);
+        let expected = day06::locate_naive(&lights, anchors, target);
+        assert!(expected.is_some());
+        assert_eq!(day06::locate(&grid, anchors, target), expected);
+        assert_eq!(day06::part_two(&input), day06::part_two_naive(&input));
+        group.bench_function("locate_naive", |b| {
+            b.iter(|| day06::locate_naive(black_box(&lights), anchors, target))
+        });
+        group.bench_function("unfold", |b| b.iter(|| black_box(&grid).unfold()));
+        group.bench_function("locate", |b| {
+            b.iter(|| day06::locate(black_box(&grid), anchors, target))
+        });
+        group.bench_function("part_two_naive", |b| {
+            b.iter(|| day06::part_two_naive(black_box(&input)))
+        });
+        group.bench_function("part_two", |b| {
+            b.iter(|| day06::part_two(black_box(&input)))
+        });
+    }
     group.finish();
 }
 
