@@ -57,5 +57,85 @@ fn bench_day05(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_day05);
+fn bench_day05_part_two(c: &mut Criterion) {
+    let input = input();
+    let ops = day05::parse_ops(&input).unwrap();
+    let max = day05::DISPLAY_MAX;
+    // Both versions (and every "seen" set below) must agree before comparing their speed.
+    let expected = day05::part_two_naive(&input).unwrap();
+    assert_eq!(day05::part_two(&input), Some(expected));
+
+    let mut group = c.benchmark_group("day05_part2");
+    group.bench_function("part_two_naive", |b| {
+        b.iter(|| day05::part_two_naive(black_box(&input)))
+    });
+    group.bench_function("part_two", |b| {
+        b.iter(|| day05::part_two(black_box(&input)))
+    });
+
+    // The same depth-first search with four "seen" sets: std SipHash, Fx hash, the part-one
+    // bitmap (values below 4096) + Fx, and a bitmap with one bit for every value up to 9999.
+    let with_sip = |ops: &[day05::Op]| {
+        let mut seen = HashSet::new();
+        day05::sum_reachable_bounded_with(ops, max, |value| seen.insert(value))
+    };
+    let with_fx = |ops: &[day05::Op]| {
+        let mut seen = day05::FxHashSet::default();
+        day05::sum_reachable_bounded_with(ops, max, |value| seen.insert(value))
+    };
+    let with_seen = |ops: &[day05::Op]| {
+        let mut seen = day05::Seen::new();
+        day05::sum_reachable_bounded_with(ops, max, |value| seen.insert(value))
+    };
+    let with_bitmap = |ops: &[day05::Op]| day05::sum_reachable_bounded(ops, max);
+    assert_eq!(with_sip(&ops), expected);
+    assert_eq!(with_fx(&ops), expected);
+    assert_eq!(with_seen(&ops), expected);
+    assert_eq!(with_bitmap(&ops), expected);
+    group.bench_function("search2_siphash", |b| b.iter(|| with_sip(black_box(&ops))));
+    group.bench_function("search2_fxhash", |b| b.iter(|| with_fx(black_box(&ops))));
+    group.bench_function("search2_seen_4096", |b| {
+        b.iter(|| with_seen(black_box(&ops)))
+    });
+    group.bench_function("search2_bitmap", |b| {
+        b.iter(|| with_bitmap(black_box(&ops)))
+    });
+
+    // Cost of one button on every display value (shows which operations dominate the search).
+    for (index, op) in ops.iter().enumerate() {
+        let kind = match op {
+            day05::Op::Append { .. } => "append",
+            day05::Op::Multiply(_) => "multiply",
+            day05::Op::Divide(_) => "divide",
+            day05::Op::Replace { .. } => "replace",
+            day05::Op::Octal => "octal",
+            day05::Op::Backspace => "backspace",
+        };
+        group.bench_function(format!("apply_all_values/{index}_{kind}"), |b| {
+            b.iter(|| {
+                (0..=max)
+                    .filter_map(|value| day05::apply(black_box(value), op))
+                    .fold(0u64, u64::wrapping_add)
+            })
+        });
+    }
+
+    // The [A->B] buttons with the single-digit fast path and with the general digit buffer.
+    for (index, op) in ops.iter().enumerate() {
+        if let day05::Op::Replace { from, to } = op {
+            group.bench_function(format!("replace_general_all_values/{index}"), |b| {
+                b.iter(|| {
+                    (0..=max)
+                        .filter_map(|value| {
+                            day05::replace_digits_general(black_box(value), from, to)
+                        })
+                        .fold(0u64, u64::wrapping_add)
+                })
+            });
+        }
+    }
+    group.finish();
+}
+
+criterion_group!(benches, bench_day05, bench_day05_part_two);
 criterion_main!(benches);

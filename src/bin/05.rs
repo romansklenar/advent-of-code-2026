@@ -151,7 +151,37 @@ pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
 /// Replaces every non-overlapping occurrence of `from` in the decimal digits of `value` by `to`,
 /// left to right like `str::replace`; leading zeros of the result disappear (10 with 1->0 is 0).
 /// `None` if the result does not fit in `u64`.
+/// Single-digit patterns (all of them in our input) take the fast path [`replace_digit`].
 pub fn replace_digits(value: u64, from: &[u8], to: &[u8]) -> Option<u64> {
+    match (from, to) {
+        (&[from], &[to]) => replace_digit(value, from, to),
+        _ => replace_digits_general(value, from, to),
+    }
+}
+
+/// [`replace_digits`] for one digit `from` and one digit `to`: no digit buffer and no pattern
+/// matching, just `% 10` and `/ 10` from the lowest digit up, swapping `from` for `to`.
+/// A leading `to = 0` simply adds nothing, so leading zeros disappear on their own.
+pub fn replace_digit(value: u64, from: u8, to: u8) -> Option<u64> {
+    let (from, to) = (u64::from(from), u64::from(to));
+    let mut result = 0u64;
+    let mut place = 1u64;
+    let mut rest = value;
+    loop {
+        let digit = rest % 10;
+        let digit = if digit == from { to } else { digit };
+        result = result.checked_add(digit.checked_mul(place)?)?;
+        rest /= 10;
+        if rest == 0 {
+            return Some(result);
+        }
+        // `value` has another digit, so `place * 10 <= value` fits in u64 as well.
+        place *= 10;
+    }
+}
+
+/// [`replace_digits`] for patterns of any length (and the reference for the fast path).
+pub fn replace_digits_general(value: u64, from: &[u8], to: &[u8]) -> Option<u64> {
     // Decimal digits into a stack buffer, filled from the end (u64 has at most 20 digits).
     let mut buf = [0u8; 20];
     let mut start = buf.len();
@@ -310,8 +340,85 @@ pub fn part_one(input: &str) -> Option<u64> {
     sum_reachable(&parse_ops(input)?, 3)
 }
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+// ---------------------------------------------------------------------------------------------
+// Part two: any number of presses, but the display shows at most four digits. A press whose
+// result would not fit does nothing, so the search space is just 0..=9999.
+// ---------------------------------------------------------------------------------------------
+
+/// Largest value the four-digit display can show.
+pub const DISPLAY_MAX: u64 = 9999;
+
+/// All values reachable from 0 with any number of presses, where a press whose result exceeds
+/// `max` (or overflows `u128`, or divides by 0) leaves the display unchanged. Part of the naive
+/// version: string-based `press` on `u128`, std `HashSet`, breadth-first until nothing is new.
+pub fn reachable_bounded(buttons: &[Button], max: u128) -> HashSet<u128> {
+    let mut seen = HashSet::from([0]);
+    let mut frontier = vec![0];
+    while !frontier.is_empty() {
+        let mut next = Vec::new();
+        for &value in &frontier {
+            for button in buttons {
+                if let Some(new) = press(value, button).filter(|&new| new <= max)
+                    && seen.insert(new)
+                {
+                    next.push(new);
+                }
+            }
+        }
+        frontier = next;
+    }
+    seen
+}
+
+pub fn part_two_naive(input: &str) -> Option<u64> {
+    let buttons = parse_buttons(input)?;
+    let sum: u128 = reachable_bounded(&buttons, u128::from(DISPLAY_MAX))
+        .iter()
+        .sum();
+    u64::try_from(sum).ok()
+}
+
+/// Depth-first search over all values `<= max` with any "seen" set given as
+/// `insert(value) -> newly inserted` (so the benchmark can compare sets). The order of visits
+/// does not matter, only which values are reachable, so a stack replaces the BFS levels.
+/// `None` from `apply` (the result does not fit in `u64`) certainly exceeds `max`: no-op.
+pub fn sum_reachable_bounded_with(
+    ops: &[Op],
+    max: u64,
+    mut insert: impl FnMut(u64) -> bool,
+) -> u64 {
+    insert(0);
+    let mut sum = 0;
+    // Every value is pushed at most once, so this never reallocates (for small bounds).
+    let mut stack = Vec::with_capacity(usize::try_from(max).map_or(0, |m| m.min(1 << 16) + 1));
+    stack.push(0);
+    while let Some(value) = stack.pop() {
+        for op in ops {
+            if let Some(new) = apply(value, op).filter(|&new| new <= max)
+                && insert(new)
+            {
+                sum += new;
+                stack.push(new);
+            }
+        }
+    }
+    sum
+}
+
+/// Sum of all values reachable within a display of at most `max` (small, e.g. 9999): the
+/// "seen" set is a bitmap with exactly one bit per possible value (157 × u64 for 9999).
+pub fn sum_reachable_bounded(ops: &[Op], max: u64) -> u64 {
+    let mut seen = vec![0u64; (max / 64 + 1) as usize];
+    sum_reachable_bounded_with(ops, max, |value| {
+        let (word, bit) = ((value / 64) as usize, 1 << (value % 64));
+        let new = seen[word] & bit == 0;
+        seen[word] |= bit;
+        new
+    })
+}
+
+pub fn part_two(input: &str) -> Option<u64> {
+    Some(sum_reachable_bounded(&parse_ops(input)?, DISPLAY_MAX))
 }
 
 #[cfg(test)]
@@ -410,6 +517,26 @@ mod tests {
                     let expected = value.to_string().replace(from, to).parse::<u64>().ok();
                     let result = replace_digits(value, &digits(from), &digits(to));
                     assert_eq!(result, expected, "{value} with {from}->{to}");
+                    let general = replace_digits_general(value, &digits(from), &digits(to));
+                    assert_eq!(general, expected, "general: {value} with {from}->{to}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_replace_digit_fast_path_matches_general() {
+        // Every single-digit pair on 0..=99_999 and on the largest u64 values (overflow).
+        let values = (0..100_000).chain((0..1000).map(|k| u64::MAX - k));
+        for value in values {
+            for from in 0..10 {
+                for to in 0..10 {
+                    let expected = replace_digits_general(value, &[from], &[to]);
+                    assert_eq!(
+                        replace_digit(value, from, to),
+                        expected,
+                        "{value} {from}->{to}"
+                    );
                 }
             }
         }
@@ -497,7 +624,84 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        // Part two uses the same example buttons as part one.
+        let input = advent_of_code::template::read_file("examples", DAY);
+        assert_eq!(part_two(&input), Some(35_332_647));
+        assert_eq!(part_two_naive(&input), Some(35_332_647));
+    }
+
+    #[test]
+    fn test_part_two_display_limit_from_statement() {
+        let op = parse_ops("[*2]").unwrap().pop().unwrap();
+        let bounded = |value| apply(value, &op).filter(|&new| new <= DISPLAY_MAX);
+        assert_eq!(bounded(4096), Some(8192));
+        assert_eq!(bounded(8192), None); // 16384 has five digits: the press does nothing
+        // [1] [*2]: 1, 11, 111, 1111 and all doublings that stay within four digits.
+        let mut expected = HashSet::new();
+        let mut todo = vec![0u64];
+        while let Some(v) = todo.pop() {
+            if v <= DISPLAY_MAX && expected.insert(v) {
+                todo.extend([if v == 0 { 1 } else { v * 10 + 1 }, v * 2]);
+            }
+        }
+        assert_eq!(part_two("[1] [*2]"), Some(expected.iter().sum()));
+        assert_eq!(part_two_naive("[1] [*2]"), Some(expected.iter().sum()));
+    }
+
+    #[test]
+    fn test_part_two_edge_cases() {
+        // Nothing but 0: no-op buttons, [/0] (naive: division by zero is a no-op too).
+        for input in ["[bksp]", "[*5] [/3]", "[/0] [0->0]"] {
+            assert_eq!(part_two(input), Some(0), "{input}");
+            assert_eq!(part_two_naive(input), Some(0), "{input}");
+        }
+        // Every value 0..=9999: append each digit.
+        let digits = "[0] [1] [2] [3] [4] [5] [6] [7] [8] [9]";
+        assert_eq!(part_two(digits), Some((0..=DISPLAY_MAX).sum()));
+        assert_eq!(part_two_naive(digits), Some((0..=DISPLAY_MAX).sum()));
+        // Too big from the first press: [12345] never fits, [*A] with a 15-digit A never helps.
+        let input = "[12345] [7] [*100000000000000] [oct]";
+        assert_eq!(part_two(input), part_two_naive(input));
+        assert_eq!(part_two(input), Some(75_019)); // value from an independent Python script
+        // u64 overflow inside `apply` (10^19 · 10^19) is just one more "does nothing".
+        let input = "[1] [*10000000000000000000]";
+        assert_eq!(part_two(input), Some(1 + 11 + 111 + 1111));
+        assert_eq!(part_two_naive(input), part_two(input));
+        // Known difference: an [A] with 20+ digits does not fit u64, so the optimised parser
+        // rejects the whole input, while the naive version simply never presses it.
+        let input = "[1] [123456789012345678901]";
+        assert_eq!(part_two(input), None);
+        assert_eq!(part_two_naive(input), Some(1 + 11 + 111 + 1111));
+    }
+
+    #[test]
+    fn test_part_two_optimised_matches_naive_on_random_buttons() {
+        let mut state = 0x2026_0502;
+        for _ in 0..200 {
+            let count = 1 + xorshift(&mut state) as usize % 6;
+            let input = (0..count)
+                .map(|_| POOL[xorshift(&mut state) as usize % POOL.len()])
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert_eq!(part_two(&input), part_two_naive(&input), "buttons: {input}");
+        }
+        let all = POOL.join(" ");
+        assert_eq!(part_two(&all), part_two_naive(&all));
+    }
+
+    #[test]
+    fn test_part_two_bounded_search_with_other_bounds() {
+        // Small and odd bounds (bitmap edges at 63/64) against the naive search.
+        let all = POOL.join(" ");
+        let buttons = parse_buttons(&all).unwrap();
+        let ops = parse_ops(&all).unwrap();
+        for max in [0, 1, 9, 63, 64, 99, 999, 4095, 4096, 12_345] {
+            let naive: u128 = reachable_bounded(&buttons, u128::from(max)).iter().sum();
+            assert_eq!(
+                u128::from(sum_reachable_bounded(&ops, max)),
+                naive,
+                "max {max}"
+            );
+        }
     }
 }
