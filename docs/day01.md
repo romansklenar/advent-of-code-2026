@@ -47,15 +47,24 @@ Proč to pomohlo:
 
 ### Testy
 
-`cargo test --bin 01`:
+`cargo test --bin 01`. Testy části 1 běží pro obě verze, `part_one` i `part_one_naive`
+(první přímočará verze doplněná po code review: `HashMap` počtů, seřazení podle počtu sestupně
+a pak podle ID vzestupně, součin prvních tří; čte řádky stejně přísně jako `parse_ids`, takže
+odmítne i `+5`, které by `str::parse` přijal):
 - `test_part_one`: příklad ze zadání → `186276`;
 - `test_part_one_sparse_ids`: velká ID (větev s `HashMap`) a shoda na třetím místě → vyhraje menší ID;
-- `test_part_one_needs_three_ids`: méně než tři různá ID, písmeno, dvě čísla na řádku → `None`.
+- `test_part_one_needs_three_ids`: méně než tři různá ID, písmeno, dvě čísla na řádku, `+5`,
+  prázdný vstup → `None`; mezery, tabulátory, `\r\n` a prázdné řádky projdou;
+- `test_optimised_matches_naive_on_generated_inputs` (viz část 2) porovnává i `part_one`
+  s `part_one_naive`.
 
 ### Benchmark a profilování
 
 - `cargo bench --bench day01` (criterion): `parse_ids` 12,6 µs, `part_one` 17,5 µs. Zhruba
-  ¾ času zabere parsování, samotné počítání je levné.
+  ¾ času zabere parsování, samotné počítání je levné. Od code review měří i `part_one_naive`
+  a před měřením ověří, že dává stejný výsledek jako `part_one`: 73,1 µs vs. 14,6 µs
+  (2026-12-08, ~5×; odpovídá řádku „1. první verze“ v tabulce, i když tahle naivní verze je
+  rekonstrukce, ne původní kód).
 - `cargo solve 1 --dhat`: 20 140 B ve 2 alokacích, na konci 0 B (nic neuniká):
   vektor ID (2 018 × 8 B = 16 144 B) + pole počtů (999 × 4 B = 3 996 B).
   Report pro tuto část je v `dhat-heap-01-part1.json` (prohlížeč: https://nnethercote.github.io/dh_view/dh_view.html).
@@ -163,9 +172,10 @@ Proč (vysvětlení jsou **hypotézy**, jednotlivé kroky jsme zvlášť neměř
   velká ID (větev s `HashMap`) se shodou tří ID; méně než tři různá ID a prázdný vstup → `None`;
 - `test_part_two_rejects_bad_input`: písmeno, dvě čísla na řádku → `None` (jen pro finální
   verzi, naivní `str::parse` je v něčem benevolentnější, např. přijme `+5`);
-- `test_part_two_matches_naive_on_generated_inputs`: 300 pseudonáhodných vstupů (vlastní LCG,
+- `test_optimised_matches_naive_on_generated_inputs`: 300 pseudonáhodných vstupů (vlastní LCG,
   bez knihovny `rand`): malý rozsah ID (spousta shod), rozsah 100–999 jako skutečný vstup
-  a ID kolem `DENSE_LIMIT` (obě větve). Finální i „řadicí“ verze se musí shodnout s naivní.
+  a ID kolem `DENSE_LIMIT` (obě větve). Finální i „řadicí“ verze se musí shodnout s naivní
+  (a od code review i `part_one` s `part_one_naive`).
 
 ### Benchmark a profilování
 
@@ -185,7 +195,7 @@ Proč (vysvětlení jsou **hypotézy**, jednotlivé kroky jsme zvlášť neměř
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (= <redacted>), zatím neodesláno. Ověřeno dvěma způsoby:
+Na našem vstupu `<answer>` (= <redacted>), přijato na adventofcode.com 8. 12. 2026. Ověřeno dvěma způsoby:
 naivní a finální verze (a řadicí pokus) dávají stejný výsledek a nezávislý skript
 v Pythonu (`collections.Counter`, seřazení podle (počet, ID)) dal také `<answer>`
 a na příkladu `193050`.

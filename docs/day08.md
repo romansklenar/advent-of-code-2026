@@ -131,7 +131,7 @@ Proč a co jsme se naučili:
 
 ### Testy
 
-`cargo test --bin 08` (11 testů):
+`cargo test --bin 08` (11 testů části 1; s částí 2 celkem 15, viz níže):
 - `test_part_one`: příklad ze zadání, naivní i finální verze;
 - `test_extend_steps_from_statement`: mezistavy po krocích 1–3 a celý 71písmenný řetězec po
   11 krocích, pro všechny tři stavitele řetězce;
@@ -152,7 +152,13 @@ Proč a co jsme se naučili:
   přes `isqrt` jako `full_steps`), skáče zpět jen dokud je pozice ≥ 200 000 (stačí 2 skoky) a
   písmeno čte z naivně postaveného začátku řetězce. Seed je v testu vymyšlený (`abcdefgh`),
   skutečný vstup do kódu nepatří;
-- `test_parse_rejects_missing_fields`: chybějící pole, start 0, prázdný seed.
+- `test_parse_rejects_missing_fields`: chybějící pole, start 0, prázdný seed, neznámý řádek;
+- `test_parse_skips_blank_lines`: prázdné řádky (i jen s mezerami nebo `\r`) na začátku a na
+  konci a `\r\n` nic nemění, v obou částech a obou verzích. Dřív `parse` vrátil na prázdném
+  řádku `None` (chybí `:`), takže vstup s prázdným řádkem navíc neprošel. Prázdnost se
+  kontroluje jen u řádku bez `:`, takže běžné řádky nic navíc nestojí: první verze
+  s `filter(|l| !l.trim().is_empty())` zpomalila `parse` 90 → 108 ns, tahle ne (90 → 89 ns,
+  `part_one` 402 → 402 ns, `part_two` 328 → 333 ns, v rámci šumu).
 
 ### Benchmark a profilování
 
@@ -181,7 +187,7 @@ Proč a co jsme se naučili:
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (zatím neodesláno).
+Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -331,7 +337,8 @@ Proč a co jsme se naučili:
 
 ### Testy
 
-`cargo test --bin 08` má teď **15 testů** (11 z části 1 + 4 nové, `test_part_two` je přepsaný):
+`cargo test --bin 08` má teď **16 testů** (11 z části 1 + 4 nové, `test_part_two` je přepsaný,
+a `test_parse_skips_blank_lines` z code review):
 - `test_part_two`: příklad ze zadání (`edebcaac`) pro všechny tři verze;
 - `test_offset_zero_is_part_one`: s posunem 0 dají všechny tři čtecí funkce výsledek části 1;
 - `test_readers_match_built_string`: všechny tři čtecí funkce proti naivně postavenému řetězci
@@ -364,4 +371,4 @@ Proč a co jsme se naučili:
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (zatím neodesláno).
+Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).

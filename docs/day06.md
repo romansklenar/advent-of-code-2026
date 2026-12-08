@@ -131,7 +131,7 @@ Na platné liché čtvercové mřížce se shodují (testy). Liší se na neplat
 
 ### Testy
 
-`cargo test --bin 06` (9 testů):
+`cargo test --bin 06` (8 testů části 1; s částí 2 celkem 13, viz níže):
 - `test_part_one`: příklad 3 × 3 → `6`;
 - `test_part_one_5x5`: ručně postavená mřížka 5 × 5 → `13`;
 - `test_part_one_matches_naive_on_generated_grids`: generované mřížky 3, 5, 7, 9, 15, 41
@@ -177,7 +177,7 @@ Na platné liché čtvercové mřížce se shodují (testy). Liší se na neplat
 
 ### Výsledek
 
-Na našem vstupu světlo `<answer>` (zatím neodesláno).
+Na našem vstupu světlo `<answer>` (přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -376,4 +376,4 @@ parserů (duplicitní drát, mezery) platí stejně jako v části 1.
 
 ### Výsledek
 
-Na našem vstupu světlo `2026` leží na `<answer>` (zatím neodesláno).
+Na našem vstupu světlo `2026` leží na `<answer>` (přijato na adventofcode.com 8. 12. 2026).

@@ -88,7 +88,7 @@ Proč a co jsme se naučili:
 
 ### Výsledek
 
-Na našem vstupu `<answer>` čtverců (zatím neodesláno).
+Na našem vstupu `<answer>` čtverců (přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -242,4 +242,4 @@ Oproti části 1 (4 536 B, 2 alokace) přibyly jen dvě kopie mapy navíc.
 
 ### Výsledek
 
-Na našem vstupu `<answer>` čtverců (zatím neodesláno).
+Na našem vstupu `<answer>` čtverců (přijato na adventofcode.com 8. 12. 2026).

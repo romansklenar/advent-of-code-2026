@@ -131,7 +131,8 @@ Proč a co jsme se naučili:
   - **Fx hasher (krok 4):** výchozí `HashMap` používá SipHash, odolný proti útokům
     („hash flooding“), ale pomalý na krátké klíče. Fx (podle `FxHasher` z rustc) je na každých
     8 bajtů jedna rotace, xor a násobení. Napsali jsme ho sami (~20 řádků), protože do
-    `Cargo.toml` jsme nechtěli přidávat závislost. Zisk ~15 % (viz ablace; v tabulce kroků
+    `Cargo.toml` jsme nechtěli přidávat závislost. Teď je v knihovně (`src/fx.rs`,
+    `advent_of_code::fx::FxHashMap`) a sdílí ho i den 5. Zisk ~15 % (viz ablace; v tabulce kroků
     je většina rozdílu 150 → 115 µs způsobena tím, že se stroj mezi běhy uvolnil).
   - **Parser po slovech (krok 5):** `split_once(" is ")` hledá 4bajtový vzor (obecný algoritmus
     hledání podřetězce s režií na rozjezd). Nová verze dělí řádek na slova podle mezery
@@ -163,7 +164,7 @@ Zamítnuté / nezkoušené pokusy:
 
 ### Testy
 
-`cargo test --bin 07` (8 testů):
+`cargo test --bin 07` (8 testů části 1; s částí 2 celkem 16, viz níže):
 - `test_part_one`: příklad ze zadání, obě verze;
 - `test_intermediate_locations`: mezivýsledky příkladu (`B`, `D`, `C`) a že `G` zůstane
   neznámé (odkazuje na nedefinované `H`);
@@ -173,12 +174,21 @@ Zamítnuté / nezkoušené pokusy:
   „neznámý“, `SHOVEL` se určí jiným pravidlem;
 - `test_parser_edge_cases`: `\r\n`, prázdné řádky, mezery okolo, znaménko `+`,
   `between X and X`, odkaz sám na sebe, jméno delší než 8 bajtů; chybné řádky → `None`;
-- `test_optimised_matches_naive_on_random_inputs`: 2 000 náhodných vstupů (vlastní generátor
-  xorshift, bez závislosti `rand`). Vstupy vznikají ze „skutečné“ polohy každého bodu, takže
+- `test_part_one_overflow_is_none`: řetěz 11 posunů po 9·10¹⁷ přeteče `i64` → `None` v obou
+  verzích (i když na něm `SHOVEL` nezávisí, stejně jako v části 2; dřív pád v debug buildu
+  a tiché přetečení v release). Střed dvou bodů blízko `i64::MAX`, jejichž součet přeteče,
+  dá `None` v obou částech a všech verzích; menší střed stejného tvaru projde;
+- `test_optimised_matches_naive_on_random_inputs`: 2 000 náhodných vstupů (generátor
+  xorshift sdílený v knihovně, `advent_of_code::rng::XorShift`, bez závislosti `rand`). Vstupy vznikají ze „skutečné“ polohy každého bodu, takže
   alternativní pravidla souhlasí; přidává se nedefinované jméno, cyklus, občas úmyslný
   rozpor nebo lichý střed a řádky se zamíchají. Porovnává se poloha **každého** jména (ne jen
   `SHOVEL`) mezi `resolve_all`, `resolve_passes` a `resolve` a test hlídá, že nastaly oba
   výsledky (`Some` i `None`) aspoň 100×, aby neprošel naprázdno.
+
+**Přetečení `i64` (oprava po code review):** posun `x + dx` i součet `a + b` u středu se
+počítají přes `checked_add`. Přetečení kdekoli dá `None` pro celou odpověď (`evaluate`
+a `evaluate_op` vrací `Option<Option<Point>>`: vnější `None` = přetečení, `Some(None)` =
+neznámé), stejně jako v části 2. Dřív kód v debug buildu spadl a v release tiše přetekl.
 
 ### Benchmark a profilování
 
@@ -214,8 +224,8 @@ Zamítnuté / nezkoušené pokusy:
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (ověřeno i nezávisle v Pythonu přesnými zlomky; zatím
-neodesláno).
+Na našem vstupu `<answer>` (ověřeno i nezávisle v Pythonu přesnými zlomky;
+přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -452,8 +462,9 @@ Zamítnuté / nezkoušené pokusy:
 - `cargo bench --bench day07`: navíc `solve_linear_naive`, `part_two_naive`,
   `solve_linear_ids`, `solve_linear`, `part_two`. Před měřením ověří, že `part_two` ==
   `part_two_naive` a že všechny tři řešiče dávají stejnou polohu pro každé jméno. Bez
-  skutečného vstupu (gitignorovaný) měří náš příklad `07-2.txt`, protože příklad z části 1
-  neobsahuje `X` a kontrola by selhala.
+  skutečného vstupu (gitignorovaný) měří část 1 příklad ze zadání `07.txt` a část 2 náš
+  příklad `07-2.txt`, protože `07.txt` neobsahuje `X` a kontrola by selhala
+  (`advent_of_code::bench_input(7, None)` / `bench_input(7, Some(2))`).
 - `cargo solve 7 --dhat` (report `dhat-heap-07-part2.json`; naivní verzi jsme změřili dočasným
   přepnutím `part_two` na `part_two_naive`):
 
@@ -501,4 +512,26 @@ Rust (naivní i finální verze) a Python dávají stejnou odpověď.
 ### Výsledek
 
 Na našem vstupu `<answer>` (naivní == finální; nezávisle ověřeno v Pythonu přesnými
-zlomky; **zatím neodesláno**).
+zlomky; **přijato na adventofcode.com 8. 12. 2026**).
+
+## Sdílený kód a oprava přetečení (code review, 2026-12-08)
+
+- Fx hasher je v knihovně (`src/fx.rs`, sdílený se dnem 5), generátor xorshift pro testy
+  taky (`advent_of_code::rng::XorShift`), benchmark čte vstup přes `advent_of_code::bench_input`.
+- Kontrolované sčítání v části 1 (viz „Přetečení `i64`“ výše): `evaluate_op` vrací
+  `Option<Option<Point>>`. Bez `#[inline(always)]` na `evaluate`, `evaluate_op`, `offset`
+  a `midpoint` se mezikrok `resolve_passes` zpomalil 17,5 → 32,3 µs (hypotéza: kompilátor
+  funkci přestal vkládat; strojový kód jsme nekontrolovali); s ním je rychlejší než dřív.
+- Criterion, původní a nový kód střídavě hned po sobě (2 kola, µs):
+
+  | Měření | před | po |
+  |---|---|---|
+  | `parse` | 50,4 / 50,0 | 50,5 / 51,1 |
+  | `resolve` (finální) | 5,80 / 5,82 | 5,73 / 5,72 |
+  | `resolve_passes` | 17,5 / 17,6 | 15,3 / 15,3 |
+  | `resolve_naive` | 353 / 351 | 402 / 402 |
+  | `part_one` | 56,9 / 56,7 | 57,0 / 57,8 |
+  | `part_two` | 107,6 / 106,7 | 107,5 / 108,3 |
+
+  Finální `part_one` a `part_two` jsou v rámci šumu (±1–2 %). Naivní `resolve_naive` je
+  o ~14 % pomalejší (kontrola přetečení a `?` v hashmapové smyčce); je to jen reference.
