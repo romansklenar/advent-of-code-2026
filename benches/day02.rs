@@ -1,12 +1,9 @@
 //! Criterion benchmarks for day 2. Run with `cargo bench --bench day02`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use std::hint::black_box;
 
-#[path = "../src/bin/02.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day02;
+advent_of_code::include_solution!(day02 = "../src/bin/02.rs");
 
 fn bench_day02(c: &mut Criterion) {
     let input = advent_of_code::bench_input(2, None);
@@ -18,27 +15,17 @@ fn bench_day02(c: &mut Criterion) {
     assert_eq!(day02::part_two(&input), expected_two);
 
     let mut group = c.benchmark_group("day02");
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day02::part_one_naive(black_box(&input)))
-    });
-    group.bench_function("part_one", |b| {
-        b.iter(|| day02::part_one(black_box(&input)))
-    });
-    group.bench_function("part_two_naive", |b| {
-        b.iter(|| day02::part_two_naive(black_box(&input)))
-    });
-    group.bench_function("part_two_counts", |b| {
-        b.iter(|| day02::part_two_counts(black_box(&input)))
-    });
-    group.bench_function("color_counts", |b| {
-        b.iter(|| day02::color_counts(black_box(&input)))
-    });
-    group.bench_function("part_two_histogram", |b| {
-        b.iter(|| day02::part_two_histogram(black_box(&input)))
-    });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day02::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(
+        group,
+        &input,
+        day02::part_one_naive,
+        day02::part_one,
+        day02::part_two_naive,
+        day02::part_two_counts,
+        day02::color_counts,
+        day02::part_two_histogram,
+        day02::part_two,
+    );
     group.finish();
 }
 

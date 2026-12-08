@@ -35,6 +35,19 @@ const DISTANCE: [[u8; COLORS]; COLORS] = {
     table
 };
 
+/// The colour index (r=0 … v=5) of every byte that is not ASCII whitespace (skipped), or `None`
+/// for any other byte; the callers stop there. One table lookup per byte; the whitespace check
+/// only runs for bytes that are not a colour.
+fn colors(input: &str) -> impl Iterator<Item = Option<u8>> + '_ {
+    input
+        .bytes()
+        .filter_map(|byte| match COLOR_INDEX[byte as usize] {
+            INVALID if byte.is_ascii_whitespace() => None,
+            INVALID => Some(None),
+            color => Some(Some(color)),
+        })
+}
+
 /// Straightforward version: `match` per letter and `%` per step. Kept for tests and benchmarks.
 /// Skips ASCII whitespace only, exactly like the optimised version.
 pub fn part_one_naive(input: &str) -> Option<u64> {
@@ -61,44 +74,24 @@ pub fn part_one_naive(input: &str) -> Option<u64> {
 pub fn part_one(input: &str) -> Option<u64> {
     let mut position = 0usize; // red
     let mut total = 0u64;
-    for &byte in input.as_bytes() {
-        let target = COLOR_INDEX[byte as usize];
-        if target == INVALID {
-            if byte.is_ascii_whitespace() {
-                continue;
-            }
-            return None;
-        }
-        total += u64::from(DISTANCE[position][target as usize]);
-        position = target as usize;
+    for target in colors(input) {
+        let target = usize::from(target?);
+        total += u64::from(DISTANCE[position][target]);
+        position = target;
     }
     Some(total)
 }
 
 /// Parses the program into colour indices (r=0 … v=5), skipping whitespace like part one.
 fn parse_colors(input: &str) -> Option<Vec<usize>> {
-    input
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .map(|byte| match COLOR_INDEX[byte as usize] {
-            INVALID => None,
-            color => Some(color as usize),
-        })
-        .collect()
+    colors(input).map(|color| color.map(usize::from)).collect()
 }
 
 /// Counts how many instructions of each colour the program has; `None` on an unknown letter.
 pub fn color_counts(input: &str) -> Option<[u64; COLORS]> {
     let mut counts = [0u64; COLORS];
-    for &byte in input.as_bytes() {
-        let color = COLOR_INDEX[byte as usize];
-        if color == INVALID {
-            if byte.is_ascii_whitespace() {
-                continue;
-            }
-            return None;
-        }
-        counts[color as usize] += 1;
+    for color in colors(input) {
+        counts[usize::from(color?)] += 1;
     }
     Some(counts)
 }
@@ -163,15 +156,8 @@ pub fn part_two_histogram(input: &str) -> Option<u64> {
 pub fn part_two(input: &str) -> Option<u64> {
     let mut seen = 0u32;
     let mut total = 0u64;
-    for &byte in input.as_bytes() {
-        let color = COLOR_INDEX[byte as usize];
-        if color == INVALID {
-            if byte.is_ascii_whitespace() {
-                continue;
-            }
-            return None;
-        }
-        seen |= 1 << color;
+    for color in colors(input) {
+        seen |= 1 << color?;
         total += 1;
     }
     let non_red = seen >> 1;
@@ -242,19 +228,19 @@ mod tests {
         assert_eq!(DISTANCE[5], [1, 2, 3, 4, 5, 6]); // from violet
     }
 
-    /// All three part-two versions must give `expected`.
+    type Solver = fn(&str) -> Option<u64>;
+
+    /// All four part-two versions must give `expected`.
     fn assert_part_two(program: &str, expected: Option<u64>) {
-        assert_eq!(part_two(program), expected, "program {program:?}");
-        assert_eq!(
-            part_two_counts(program),
-            expected,
-            "counts, program {program:?}"
-        );
-        assert_eq!(
-            part_two_naive(program),
-            expected,
-            "naive, program {program:?}"
-        );
+        let versions: [(&str, Solver); 4] = [
+            ("optimised", part_two),
+            ("histogram", part_two_histogram),
+            ("counts", part_two_counts),
+            ("naive", part_two_naive),
+        ];
+        for (name, solve) in versions {
+            assert_eq!(solve(program), expected, "{name}, program {program:?}");
+        }
     }
 
     #[test]
@@ -300,28 +286,19 @@ mod tests {
                     code /= 6;
                 }
                 let program = std::str::from_utf8(&program).unwrap();
-                let expected = part_two_naive(program);
-                assert_eq!(part_two(program), expected, "program {program:?}");
-                assert_eq!(part_two_histogram(program), expected, "program {program:?}");
-                assert_eq!(part_two_counts(program), expected, "program {program:?}");
+                assert_part_two(program, part_two_naive(program));
             }
         }
     }
 
     #[test]
     fn test_part_two_matches_naive_on_long_program() {
-        // Deterministic pseudo-random program (linear congruential generator), 2 000 letters.
-        let mut state: u32 = 12_345;
+        // Deterministic pseudo-random program, 2 000 letters.
+        let mut rng = advent_of_code::rng::XorShift(12_345);
         let program: String = (0..2_000)
-            .map(|_| {
-                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                b"roygbv"[(state >> 16) as usize % 6] as char
-            })
+            .map(|_| b"roygbv"[rng.below(6)] as char)
             .collect();
-        let expected = part_two_naive(&program);
-        assert_eq!(part_two(&program), expected);
-        assert_eq!(part_two_histogram(&program), expected);
-        assert_eq!(part_two_counts(&program), expected);
+        assert_part_two(&program, part_two_naive(&program));
     }
 
     #[test]
