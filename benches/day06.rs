@@ -1,12 +1,10 @@
 //! Criterion benchmarks for day 6. Run with `cargo bench --bench day06`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-#[path = "../src/bin/06.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day06;
+advent_of_code::include_solution!(day06 = "../src/bin/06.rs");
 
 fn bench_day06(c: &mut Criterion) {
     let input = advent_of_code::bench_input(6, None);
@@ -25,16 +23,9 @@ fn bench_day06(c: &mut Criterion) {
     group.bench_function("parse", |b| {
         b.iter(|| day06::Grid::parse(black_box(&input)))
     });
-    group.bench_function("middle_naive", |b| {
-        b.iter(|| day06::middle_naive(black_box(&lights)))
-    });
-    group.bench_function("middle", |b| b.iter(|| day06::middle(black_box(&grid))));
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day06::part_one_naive(black_box(&input)))
-    });
-    group.bench_function("part_one", |b| {
-        b.iter(|| day06::part_one(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &lights, day06::middle_naive);
+    advent_of_code::bench_fns!(group, &grid, day06::middle);
+    advent_of_code::bench_fns!(group, &input, day06::part_one_naive, day06::part_one,);
 
     // Part two (only on the real input: the example does not fit the real anchors).
     if day06::part_two_naive(&input).is_some() {
@@ -50,12 +41,7 @@ fn bench_day06(c: &mut Criterion) {
         group.bench_function("locate", |b| {
             b.iter(|| day06::locate(black_box(&grid), anchors, target))
         });
-        group.bench_function("part_two_naive", |b| {
-            b.iter(|| day06::part_two_naive(black_box(&input)))
-        });
-        group.bench_function("part_two", |b| {
-            b.iter(|| day06::part_two(black_box(&input)))
-        });
+        advent_of_code::bench_fns!(group, &input, day06::part_two_naive, day06::part_two,);
     }
     group.finish();
 }
