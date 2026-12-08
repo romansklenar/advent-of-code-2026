@@ -48,6 +48,10 @@ znaků (< 1 ns na znak) by se to neprojevilo.
 - `test_part_one_more_examples`: `roygbv` → 11, `vbgyor` → 30, `vvvvvv` → 35, prázdný program → 0;
   vždy pro obě verze (naivní slouží jako referenční implementace);
 - `test_part_one_rejects_unknown_letters`: neznámé písmeno → `None`;
+- `test_whitespace_matches_naive`: obě verze (a obě části) přeskakují jen ASCII bílé znaky;
+  vertikální tabulátor `\x0b` nebo nezlomitelná mezera jsou neplatné písmeno → `None`. Dřív
+  naivní verze přes `char::is_whitespace` přeskočila i Unicode mezery; po code review je stejně
+  přísná jako optimalizovaná (`is_ascii_whitespace`);
 - `test_distance_table`: kontrola řádků tabulky `DISTANCE`.
 
 ### Benchmark a profilování
@@ -142,7 +146,7 @@ maska (krok 4). Zůstal v kódu jako mezikrok pro benchmark.
 
 ### Testy
 
-`cargo test --bin 02` (10 testů, z toho 6 pro část 2). Testy části 2 kromě posledního ověřují
+`cargo test --bin 02` (11 testů, z toho 6 pro část 2). Testy části 2 kromě posledního ověřují
 všechny čtyři verze (`part_two`, `part_two_histogram`, `part_two_counts`, `part_two_naive`):
 - `test_part_two`: příklad ze zadání v `data/examples/02-2.txt` (čte se přes
   `read_file_part("examples", DAY, 2)`) → 32;
@@ -185,4 +189,4 @@ všechny čtyři verze (`part_two`, `part_two_histogram`, `part_two_counts`, `pa
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (zatím neodesláno).
+Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).

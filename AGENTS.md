@@ -34,20 +34,34 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 ## Conventions (from the existing code)
 
 - `part_one` / `part_two` take `&str` and return `Option<T>` for any `T: Display`: `u64` by default
-  (the scaffold template), `String` when the answer is not a number (days 7 and 8).
-- Multiple examples: `data/examples/NN-2.txt` + `read_file_part("examples", DAY, 2)`.
+  (the scaffold template), `String` when the answer is not a number (day 6 part two, days 7 and 8).
+- Multiple examples: either files `data/examples/NN-2.txt` read with `read_file_part("examples", DAY, 2)`
+  (days 2, 4, 7), and/or constants inside the test module when there are many small ones (days 2, 3).
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
+  Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`;
+  days 5 and 7), `advent_of_code::rng::XorShift` (deterministic xorshift64 for randomised
+  tests: `next`, `below`, `shuffle`; days 5–8) and `advent_of_code::bench_input(day,
+  example_part)` (every `benches/dayNN.rs`: the real input, or `data/examples/NN.txt` /
+  `NN-P.txt` when it is missing, e.g. in CI).
 - Don't edit `src/template/**` except for deliberate, documented local changes. Current ones:
-  `runner.rs` writes one DHAT report per day and part (`dhat-heap-NN-partP.json`).
+  - `runner.rs` writes one DHAT report per day and part (`dhat-heap-NN-partP.json`);
+  - `runner.rs`, `commands/download.rs`, `commands/read.rs`: the aoc-cli install hint pins
+    `--version 0.12.0 --locked`;
+  - `day.rs`: the doc example imports `advent_of_code::template::Day`.
 - aoc-cli 0.12.0 is installed globally in `~/.cargo/bin` (`cargo install aoc-cli --version 0.12.0 --locked`);
   that directory must be on `PATH` (the template runs plain `aoc`).
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it).
 - aoc-cli needs to run outside the Bash sandbox (the sandbox proxy causes a TLS "certificate was not trusted" error).
 - Always ask the user before `--submit`.
+- Accepted answers go to `data/answers.txt` (`NN P answer`, gitignored like the inputs).
+  `tests/answers.rs` (part of `cargo test`) re-runs every part on the real input and fails if an
+  answer changes, so refactoring cannot silently break a solved day. Wire each new day into
+  its `days!` list and `solve` match, and add its `[[bench]]` entry to `Cargo.toml`.
 - `cargo scaffold NN` stops with an error if `src/bin/NN.rs` exists; with `--overwrite` it also empties
   `data/inputs/NN.txt` and `data/examples/NN.txt`, so never use `--overwrite` on a day in progress.
 - `data/inputs/` and `data/puzzles/` are gitignored: AoC asks people not to publish inputs. Examples are committed.
 - `cargo solve NN` builds the solution in debug; add `--release` for an optimized run (the alias only builds the runner in release).
-- Before a commit: `cargo fmt`, `cargo clippy`, `cargo test`. While several agents edit the project in
+- Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test` and
+  `cargo test --lib --features test_lib` (the template's own tests only compile with that feature). While several agents edit the project in
   parallel, `cargo fmt` would also reformat their unfinished files: format only your own files with
   `rustfmt --edition 2024 <files>` and run `cargo fmt --check` once everyone is done.

@@ -33,7 +33,8 @@ Finální verze (`part_one` → `parse_ops` + `sum_reachable`):
 
 1. **Parsování** rovnou do výčtu `Op` (bez mezikroku přes řetězce): `[A]` si pamatuje číslo A
    a `10^délka(A)`, takže připsání je `hodnota · 10^délka + A` (zachová i úvodní nuly, např.
-   `3` a `[05]` → 305). `[/0]` nikdy nic nevyrobí, parser ho vynechá.
+   `3` a `[05]` → 305). `[/0]` nikdy nic nevyrobí, parser ho vynechá. Parser selže jen na
+   neznámém nebo poškozeném tlačítku, nikdy kvůli velikosti čísla (viz pravidlo níže).
 2. **Stisk** (`apply`) je čistá aritmetika na `u64` s kontrolou přetečení (`checked_*`):
    - `[oct]` (`octal_as_decimal`): po 3 bitech (`value & 7`, `value >> 3`) skládá cifry
      s řády 1, 10, 100, …;
@@ -84,7 +85,10 @@ Proč a co jsme se naučili:
 - **Hasher (krok 3, −48 %)**: nejvýraznější krok. Výchozí `HashSet` v Rustu používá SipHash,
   který je navržený tak, aby útočník nemohl podstrčit klíče se stejným hashem (HashDoS).
   Pro naše vlastní čísla to nepotřebujeme; Fx hash (z překladače `rustc`) je pár instrukcí.
-  Externí crate (`rustc-hash`, `ahash`) jsme nepřidávali, Fx hasher má 15 řádků v řešení.
+  Externí crate (`rustc-hash`, `ahash`) jsme nepřidávali; Fx hasher je pár řádků v knihovně
+  (`src/fx.rs`, `advent_of_code::fx::FxHashSet`), sdílený se dnem 7. Při přesunu do knihovny
+  dostal konstantu ze dne 7 (`0xf135…`, dřív `0x517c…`) a `#[inline]`; čas se nezměnil (viz
+  „Sdílený kód“ níže).
 - **Předalokace (4b, 6)**: tabulka hash setu i `Vec` při růstu alokují nové místo a kopírují.
   Hash set předalokovaný na 256 prvků ušetřil ~0,8 µs; `reserve` pro další úroveň
   (horní mez = velikost úrovně × počet tlačítek) ~0,25 µs a 6 alokací.
@@ -104,40 +108,48 @@ Proč a co jsme se naučili:
 | `Vec` s lineárním hledáním (`contains`) | 2,21 | 94 hodnot se lineárně prohledá rychle (porazí Fx bez předalokace, 2,57), ale bitmapa je rychlejší |
 | bitmapa pro hodnoty pod 2^16 (8 kB) | 1,43 vs. 1,38 | rozdíl v rámci šumu; zvolili jsme menší 2^12 (512 B), méně paměti k vynulování |
 
-### Rozdíly proti naivní verzi (mimo náš vstup)
+### Velká čísla: jedno pravidlo pro obě části i obě verze
 
-Obě verze dávají stejný výsledek na všech testovaných vstupech. Liší se jen u extrémních čísel:
-- naivní verze počítá v `u128` a hodnotu, která se nevejde, tiše zahodí; optimalizovaná
-  vrátí `None` (odpověď nejde spočítat), jakmile se kterákoli hodnota nevejde do `u64`.
-  Když se hodnota nevejde do `u64`, ale do `u128` ano, vrátí `None` obě (součet se nevejde).
-- `[*A]` a `[A]` s číslem nad `u64::MAX` optimalizovaný parser odmítne (naivní je přijme).
-- `[/A]` s A nad `u64::MAX` dá vždy 0, parser ho proto převede na `[*0]`.
-
-> **Pozor na část 2.** Optimalizovaná verze počítá jen v `u64` (horní mez ≈ 1,8 × 10¹⁹).
-> V části 1 to nevadí, největší dosažitelná hodnota je 999. Pokud ale část 2 přidá víc
-> stisků nebo větší čísla a `cargo solve 5` vypíše `✖` místo odpovědi, příčinou je
-> nejspíš přetečení `u64` (`apply` vrátí `None`), ne chyba jinde. Pak ověřit přes
-> `part_one_naive` (`u128`), nebo optimalizovanou verzi převést zpět na `u128`
-> (podle měření ~15 % pomalejší, viz krok 2). Naivní verze ale také není bezpečná:
-> hodnoty nad `u128` tiše zahodí a když se součet nevejde do `u64`, vrátí `None` taky.
+Zadání přetečení neřeší, zvolili jsme (po code review) jedno pravidlo stejné jako „nevejde se
+na displej“ v části 2: **stisk, jehož přesný výsledek je větší než `u64::MAX`, nic neudělá**
+(hodnota se nezmění). Naivní verze počítá v `u128`, ale stejnou mez `u64` uplatní přímo
+v `press`, takže porovnávací testy obou verzí mají smysl. Důsledky:
+- `part_one` vrátí `None` jen tehdy, když se do `u64` nevejde **součet** (naivní totéž přes
+  `u64::try_from`); jednotlivá velká hodnota odpověď nezruší.
+- Parsování nikdy neselže kvůli velikosti čísla (rozliší se `IntErrorKind::PosOverflow`):
+  - `[A]` s 20+ ciframi dá na displeji 0 hodnotu A bez úvodních nul, pokud se vejde,
+    jinak nic; na nenulovém displeji se nevejde nikdy (`append_long`: `scale = u64::MAX`,
+    tlačítko, které nikdy nic neudělá, parser vynechá);
+  - `[*A]` s A > `u64::MAX` dá na 0 nulu a jinde se nevejde, tedy nic nemění, parser ho
+    vynechá (naivní parser A nad `u128::MAX` uloží jako `u128::MAX`, výsledek je stejný);
+  - `[/A]` s A > `u64::MAX` dá vždy 0, optimalizovaný parser ho proto převede na `[*0]`;
+  - `[/0]` nedělá nic: naivní `press` vrátí `None` (`checked_div`), optimalizovaný parser
+    tlačítko vynechá. Obě verze se shodují.
+- Příklady z review: `[00000000000000000001] [*99999999999999999999]` dá v části 2
+  (i 1) `1`; `[1] [1->` + 41 jedniček + `]` dá v části 1 `1 + 11 + 111` v obou verzích
+  (dřív optimalizovaná vrátila `None`). Na našem vstupu (největší hodnota 999) se nic nemění.
 
 ### Testy
 
-`cargo test --bin 05` (10 testů pro část 1; s částí 2 celkem 16, viz níže):
+`cargo test --bin 05` (11 testů pro část 1; s částí 2 celkem 17, viz níže):
 - `test_part_one`: příklad ze zadání (`4268`) pro obě verze;
 - `test_reachable_example_values`: všech 22 hodnot příkladu (naivní BFS);
-- `test_optimised_matches_naive_on_random_buttons`: 500 náhodných sad 1–8 tlačítek z 24
-  (všechny druhy, víceciferné vzory, úvodní nuly, `[/0]`, dělitel nad `u64::MAX`), plus všech
-  24 najednou se 3 i 4 stisky (4 stisky dají hodnoty nad 4 096, takže se otestuje i Fx set).
-  Náhodná čísla dává vlastní mini generátor xorshift, bez crate `rand`;
+- `test_optimised_matches_naive_on_random_buttons`: 500 náhodných sad 1–8 tlačítek z 30
+  (všechny druhy, víceciferné vzory, úvodní nuly, `[/0]`, dělitel nad `u64::MAX`, čísla nad
+  `u64::MAX` i `u128::MAX`), plus všech 30 najednou se 3 i 4 stisky (4 stisky dají hodnoty
+  nad 4 096, takže se otestuje i Fx set). Náhodná čísla dává sdílený mini generátor
+  xorshift z knihovny (`advent_of_code::rng::XorShift`), bez crate `rand`;
 - `test_apply_matches_press`: každé tlačítko na hodnotách 0–2 999 a blízko `u64::MAX` dává
-  totéž co řetězcová verze `press`;
+  totéž co řetězcová verze `press`; tlačítko, které parser vynechá, nesmí nic měnit;
+- `test_numbers_too_large_for_u64`: pravidlo pro velká čísla výše (`[A]` s 20+ ciframi
+  včetně 40+ úvodních nul, `[*A]` a `[/A]` nad `u64::MAX` i `u128::MAX`), oba příklady
+  z review a odmítnutí `[*]`, `[*x]`, `[/]`, `[/1x]`;
 - `test_replace_digits_matches_string_replace`: proti `to_string().replace().parse()` pro
   11 × 11 vzorů (`0`, `00`, `007`, `45`, …) a hodnoty 0–1 999 i u `u64::MAX`;
 - `test_octal_as_decimal_matches_format`: proti `format!("{:o}")` pro 0–99 999, mocniny dvou
   a hraniční případy (19 osmičkových sedmiček se ještě vejde, 20 už ne);
 - `test_edge_cases_from_statement`: `[0->8]` na 0, `[1->0]` na 10, `[05]`, `[bksp]` na 0,
-  přetečení `u64` → `None`;
+  přetečení `u64` při stisku = nic (obě verze), přetečení součtu → `None`;
 - `test_seen_bitmap_and_hash_set`: vkládání pod prahem, na prahu i nad ním;
 - `test_press_examples_from_statement`, `test_parse_rejects_unknown_buttons` (obě verze parseru).
 
@@ -178,7 +190,7 @@ Odkud se alokace berou:
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (zatím neodesláno).
+Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -210,9 +222,9 @@ Náš vstup: z 10 000 hodnot jde dosáhnout **8 652**, nejvzdálenější potře
 
 **Přetečení:** varování z části 1 (`u64`) tu neplatí. Každá uložená hodnota je ≤ 9 999
 a součet nejvýš 0 + 1 + … + 9 999 = 49 995 000, takže `Option<u64>` stačí s obrovskou
-rezervou. Když `apply` vrátí `None` (výsledek se nevejde do `u64`), je to v části 2 prostě
-další „tlačítko nic neudělá“: co se nevejde do `u64`, je určitě větší než 9 999. Proto se
-tu `None` **nešíří** otazníkem (`?`) jako v `sum_reachable_with`, ale jen se přeskočí.
+rezervou. Když `apply` vrátí `None` (výsledek se nevejde do `u64`), je to prostě další
+„tlačítko nic neudělá“: co se nevejde do `u64`, je určitě větší než 9 999. Stejně (přeskočením)
+to od opravy po code review dělá i část 1, viz „Velká čísla“ výše.
 
 ### Algoritmus
 
@@ -297,24 +309,22 @@ Neměřili jsme (otevřené): BFS po úrovních místo DFS a menší kapacitu z�
 
 ### Rozdíly proti naivní verzi
 
-Obě verze dávají stejný výsledek na všech testovaných vstupech. Rozdíl je jen v parseru:
-`[A]` s 20+ ciframi nebo `[*A]` s A mezi `u64::MAX` a `u128::MAX` optimalizovaný parser odmítne, takže
-`part_two` vrátí `None`, kdežto naivní verze takové tlačítko jen nikdy nestiskne (výsledek by
-se na displej nevešel). Test to dokumentuje. Na našem vstupu (jen jednociferná čísla) to
-nehraje roli.
+Žádné. Dřívější rozdíl v parseru (`[A]` s 20+ ciframi nebo `[*A]` nad `u64::MAX`
+optimalizovaný parser odmítl a `part_two` vrátil `None`) odstranilo pravidlo pro velká čísla
+výše: teď obě verze takové tlačítko zpracují stejně.
 
 ### Testy
 
-`cargo test --bin 05`: 16 testů, z toho pro část 2:
+`cargo test --bin 05`: 17 testů, z toho pro část 2:
 - `test_part_two`: příklad ze zadání (stejná tlačítka jako v části 1) pro obě verze;
 - `test_part_two_display_limit_from_statement`: zdvojení 4 096 → 8 192 → nic; `[1] [*2]`
   proti množině spočítané jednoduchým výčtem přímo v testu;
 - `test_part_two_edge_cases`: tlačítka, která z 0 nic nevyrobí (`[bksp]`, `[*5] [/3]`,
   `[/0] [0->0]`), všech deset cifer (dosažitelné je všech 0–9 999), tlačítka větší než
   displej (`[12345]`, `[*10^14]`, hodnota z nezávislého Python skriptu), přetečení `u64`
-  uvnitř `apply` (= nic nedělá) a zdokumentovaný rozdíl parseru u `[A]` s 21 ciframi;
+  uvnitř `apply` (= nic nedělá) a `[A]` s 21 ciframi (obě verze ho nikdy nestisknou);
 - `test_part_two_optimised_matches_naive_on_random_buttons`: 200 náhodných sad 1–6 tlačítek
-  z 24 (stejný `POOL` jako v části 1) a všech 24 najednou;
+  z 30 (stejný `POOL` jako v části 1) a všech 30 najednou;
 - `test_part_two_bounded_search_with_other_bounds`: jiné meze displeje (0, 1, 9, 63, 64, 99,
   999, 4 095, 4 096, 12 345), hlídá okraje bitmapy;
 - `test_replace_digit_fast_path_matches_general`: rychlá cesta proti obecné verzi pro všech
@@ -353,9 +363,35 @@ Odkud se alokace berou:
 - Nejednoznačnost „víc než čtyři cifry“ u výsledků s úvodními nulami (např. `[A]` s A = `0005`):
   bereme číselnou hodnotu > 9 999. Na našem vstupu ani v příkladu žádné víceciferné číslo
   s úvodní nulou není, takže na odpověď to vliv nemá.
-- Dělení nulou (`[/0]`) zadání nepopisuje; obě verze ho berou jako „nic neudělá“.
+- Dělení nulou (`[/0]`) zadání nepopisuje; obě verze ho berou jako „nic neudělá“ (naivní
+  `press` vrátí `None`, optimalizovaný parser tlačítko vynechá).
 - Podíl samotného prohledávání na čase (~130 µs) je odhad, ne měření.
 
 ### Výsledek
 
-Na našem vstupu `<answer>` (zatím neodesláno).
+Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+
+## Sdílený kód a oprava velkých čísel (code review, 2026-12-08)
+
+- Fx hasher se přesunul do knihovny (`src/fx.rs`), sdílí ho dny 5 a 7. Generátor xorshift
+  pro náhodné testy je také v knihovně (`advent_of_code::rng::XorShift`) a vstup benchmarku
+  čte `advent_of_code::bench_input(5, None)`.
+- Pravidlo pro velká čísla viz „Velká čísla“ v části 1. V `sum_reachable_with` se stisk, který
+  se nevejde, přeskočí (`if let Some(new) = apply(..) && insert(new)`, stejný tvar jako
+  v části 2). První verze se `let … else { continue }` byla měřitelně pomalejší (`part_one`
+  1,03 → 1,10 µs, `search_bitmap` 0,75 → 0,83 µs); tvar `if let … &&` rozdíl odstranil.
+  Oba tvary dělají totéž, takže příčinou je nejspíš rozložení kódu po překladu (hypotéza,
+  strojový kód jsme neporovnávali).
+- Criterion, původní a nový kód střídavě hned po sobě, stejný stroj (2 kola, µs):
+
+  | Měření | před | po |
+  |---|---|---|
+  | `part_one` | 1,025 / 1,034 | 1,000 / 1,002 |
+  | `search_bitmap` | 0,759 / 0,746 | 0,735 / 0,741 |
+  | `part_two` | 333,6 / 332,1 | 319,7 / 318,0 |
+  | `search2_fxhash` | 544,9 / 544,3 | 528,1 / 534,7 |
+  | `search2_bitmap` | 333,1 / 333,6 | 318,3 / 318,4 |
+
+  Nic se nezpomalilo. Zrychlení části 2 o ~4 % nemá v kódu hledání příčinu (`apply`
+  i `sum_reachable_bounded_with` jsou stejné); nejspíš jiné rozložení kódu po překladu
+  (neověřeno). Fx s novou konstantou je v `search2_fxhash` o ~2 % rychlejší, na hranici šumu.

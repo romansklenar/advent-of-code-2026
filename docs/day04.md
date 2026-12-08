@@ -76,7 +76,7 @@ skutečný vstup; v repozitáři zůstala jen naivní a finální verze):
 
 | Krok | Celé `part_one` | Co se změnilo |
 |---|---|---|
-| 1. naivní (`part_one_naive`) | 111,0 | `lines()` + `trim` + kontrola znaků + `step_by` pro každé `p` |
+| 1. naivní (`part_one_naive`) | 111,0 | `lines()` + `trim` + kontrola znaků + `step_by` pro každé `p` (původní verze; od code review dělí podle `\n` a `\r` zahodí, viz Testy) |
 | 2. rychlé dělení řádků | 75,6 | `split(b'\n')` po bajtech + kontrola tabulkou `CODE`, perioda stále naivně |
 | 3. + bitové roviny | 69,3 | parse do rovin, `bad_shifts`, `find` přes `MULTIPLES` |
 | 4. + předčasný konec + tabulka | 66,9 | ≤ 1 známá barva → 1; `MIN_PERIOD[bad]` místo `find` |
@@ -113,7 +113,7 @@ a ve finální verzi zůstala jednodušší pomocná funkce `period`.
 
 Proč a co jsme se naučili:
 - **Největší díl času byl v parsování, ne v hledání periody.** Naivní `min_period_naive` samotné
-  stojí ~49 µs (ve finálním buildu), celé naivní řešení ~110 µs. Zbytek (~60 µs) je `lines()`,
+  stojí ~49 µs (ve finálním buildu), celé naivní řešení ~110 µs. Zbytek (~60 µs) byl `lines()`,
   `trim`, filtr prázdných řádků a kontrola znaků `b"roygbv?".contains(&c)` (pro každý znak
   průchod sedmi bajty). Krok 2 (jen lepší dělení a kontrola tabulkou) ušetřil ~35 µs.
 - **Bitové roviny:** parse 23 µs + perioda 14,4 µs ≈ 37 µs vs. 49 µs naivně (izolovaně, finální
@@ -163,15 +163,19 @@ horní mez je délka kódu. Nový zisk to nepřineslo.
 - `test_long_barcodes_use_fallback`: kódy delší než 64 pozic (fallback na naivní verzi, i s `\r\n`);
 - `test_input_shape`: prázdný vstup → 0, prázdné řádky, `\r\n`, chybějící koncový `\n`;
 - `test_part_one_rejects_unknown_colours`: neznámý znak (i velké písmeno) → `None`;
-- `test_whitespace_differs_from_naive`: **známý rozdíl**: naivní verze ořezává mezery (`trim`),
-  optimalizovaná je odmítne (`None`). Optimalizovaná navíc ignoruje `\r` kdekoli v řádku, naivní
-  jen na konci. Na skutečný vstup to nemá vliv;
+- `test_whitespace_matches_naive`: obě verze odmítnou mezery a tabulátory (`None`) a ignorují
+  `\r` kdekoli v řádku (`\r\n` funguje). Dřív tu byl **známý rozdíl** (naivní verze ořezávala
+  mezery přes `trim` a `\r` ignorovala jen na konci řádku); po code review je naivní verze
+  stejně přísná jako optimalizovaná (dělí podle `\n` a zahodí všechna `\r`), takže porovnávací
+  testy hlídají i tohle. Na skutečný vstup to nemá vliv;
 - `test_tables`: kontrola `MULTIPLES`, `MIN_PERIOD` a `CODE`.
 
 ### Benchmark a profilování
 
 - `cargo bench --bench day04`: měří `min_period_naive`, `planes_parse` a `planes_min_period`
-  (pomocné funkce izolovaně na všech kódech) a celé `part_one_naive` a `part_one`. Před měřením
+  (pomocné funkce izolovaně na všech kódech; `planes_min_period` jen na kódech do 64 pozic,
+  delší `Planes::parse` odmítne a benchmark je přes `filter_map` vynechá, dřív by spadl na
+  `unwrap`) a celé `part_one_naive` a `part_one`. Před měřením
   ověří, že obě verze dávají stejný výsledek. Výsledek `parse` jde přes `black_box`, jinak by
   kompilátor mohl stavbu rovin vynechat (viz výše).
 - `cargo time 4`: 44,0 µs.
@@ -179,7 +183,7 @@ horní mez je délka kódu. Nový zisk to nepřineslo.
   tabulky jsou `const` v binárce a vstup jen čteme. Alokovat by mohl jen fallback pro kódy
   delší než 64 pozic, a ty v našem vstupu nejsou. Report: `dhat-heap-04-part1.json`.
   Naivní verze přes DHAT neběží (`cargo solve` volá jen `part_one`). Podle kódu nealokuje
-  (`lines()` a `trim` vracejí výřezy vstupu), měřené to ale není.
+  (řádky jsou výřezy vstupu; jen řádek s `\r` se zkopíruje bez `\r`), měřené to ale není.
 
 ### Otevřené otázky
 
@@ -194,7 +198,7 @@ horní mez je délka kódu. Nový zisk to nepřineslo.
 
 ### Výsledek
 
-Na našem vstupu `<answer>` instrukcí (zatím neodesláno).
+Na našem vstupu `<answer>` instrukcí (přijato na adventofcode.com 8. 12. 2026).
 
 ## Sekvenční přeměření
 
@@ -381,4 +385,4 @@ srovnatelné“ popsaného u části 1; příčinu neznáme.
 
 ### Výsledek
 
-Na našem vstupu `<answer>` instrukcí (zatím neodesláno).
+Na našem vstupu `<answer>` instrukcí (přijato na adventofcode.com 8. 12. 2026).
