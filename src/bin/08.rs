@@ -9,12 +9,21 @@ pub struct Params<'a> {
     pub length: usize,
 }
 
+/// The three `key: value` lines in any order; blank lines are skipped. `None` for any other
+/// line or a missing or invalid value.
 pub fn parse(input: &str) -> Option<Params<'_>> {
     let mut seed = None;
     let mut start = None;
     let mut length = None;
     for line in input.lines() {
-        let (key, value) = line.split_once(':')?;
+        // Blank lines are skipped; checked only for lines without `:`, so the common case
+        // pays nothing for it.
+        let Some((key, value)) = line.split_once(':') else {
+            if line.trim().is_empty() {
+                continue;
+            }
+            return None;
+        };
         let value = value.trim();
         match key.trim() {
             "Seed" => seed = Some(value.as_bytes()),
@@ -302,18 +311,11 @@ mod tests {
         ("within", extend_within),
     ];
 
-    /// Tiny deterministic xorshift64 generator (the project has no `rand` dependency).
-    struct XorShift(u64);
-    impl XorShift {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
-        }
-        fn seed(&mut self, len: usize) -> Vec<u8> {
-            (0..len).map(|_| b'a' + (self.next() % 26) as u8).collect()
-        }
+    use advent_of_code::rng::XorShift;
+
+    /// A random seed of `len` lower-case letters.
+    fn random_seed(rng: &mut XorShift, len: usize) -> Vec<u8> {
+        (0..len).map(|_| b'a' + (rng.next() % 26) as u8).collect()
     }
 
     fn input(seed: &str, start: u64, length: usize) -> String {
@@ -375,8 +377,8 @@ mod tests {
         let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
         let mut seeds = vec![b"abcde".to_vec()];
         for len in 1..=8 {
-            seeds.push(rng.seed(len));
-            seeds.push(rng.seed(len));
+            seeds.push(random_seed(&mut rng, len));
+            seeds.push(random_seed(&mut rng, len));
         }
         for seed in &seeds {
             let seed = std::str::from_utf8(seed).unwrap();
@@ -398,7 +400,7 @@ mod tests {
     fn test_letter_at_matches_naive_on_long_strings() {
         let mut rng = XorShift(42);
         for len in 2..=10 {
-            let seed = rng.seed(len);
+            let seed = random_seed(&mut rng, len);
             let text = extend_within(&seed, 200_000).unwrap();
             for (pos, &letter) in text.iter().enumerate() {
                 assert_eq!(letter_at(&seed, pos as u64), Some(letter), "{len} {pos}");
@@ -484,6 +486,20 @@ mod tests {
         assert!(parse("Seed: abc\nPassword start: 1").is_none());
         assert!(parse("Seed: abc\nPassword start: 0\nPassword length: 1").is_none());
         assert!(parse("Seed: \nPassword start: 1\nPassword length: 1").is_none());
+        assert!(parse("Seed: abc\nPassword start: 1\nPassword length: 1\nx").is_none());
+    }
+
+    #[test]
+    fn test_parse_skips_blank_lines() {
+        // A trailing empty line (or one with only spaces / `\r`) is not a malformed field.
+        let example = advent_of_code::template::read_file("examples", DAY);
+        let expected = part_one(&example);
+        assert!(expected.is_some());
+        let padded = format!("\n{}\n\n  \r\n", example.trim_end()).replace('\n', "\r\n");
+        assert_eq!(part_one(&padded), expected);
+        assert_eq!(part_one_naive(&padded), expected);
+        assert_eq!(part_two(&padded), part_two(&example));
+        assert_eq!(part_two_naive(&padded), part_two(&example));
     }
 
     const READERS: [(&str, Password); 3] = [
@@ -519,7 +535,7 @@ mod tests {
         let mut rng = XorShift(7);
         let mut seeds = vec![b"abcde".to_vec()];
         for len in 2..=9 {
-            seeds.push(rng.seed(len));
+            seeds.push(random_seed(&mut rng, len));
         }
         for seed in &seeds {
             let text = extend_within(seed, 20_000).unwrap();
@@ -541,7 +557,7 @@ mod tests {
         // letters, so all three can be compared, also on windows crossing a block boundary.
         let mut rng = XorShift(11);
         for len in 2..=8 {
-            let seed = rng.seed(len);
+            let seed = random_seed(&mut rng, len);
             // T(k) blocks near 10^12: k = 1 414 213 starts a block at s + T(k).
             let boundary = len as u64 + triangle(1_414_213) as u64;
             for begin in [1_000_000_000_000, boundary - 5, OFFSET + 1_238] {

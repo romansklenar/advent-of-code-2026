@@ -615,27 +615,7 @@ mod tests {
         assert_eq!(part_one("1-2,3\n4-2,3"), None); // 2x2: no single middle light
     }
 
-    /// Small deterministic xorshift generator (no `rand` dependency in this project).
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
-        }
-
-        fn below(&mut self, n: usize) -> usize {
-            (self.next() % n as u64) as usize
-        }
-
-        fn shuffle<T>(&mut self, items: &mut [T]) {
-            for i in (1..items.len()).rev() {
-                items.swap(i, self.below(i + 1));
-            }
-        }
-    }
+    use advent_of_code::rng::XorShift as Rng;
 
     /// A `width` × `height` grid with distinct random IDs (gaps between them, all
     /// `>= min_id`), every wire listed once from a random end, lines in random order. Returns

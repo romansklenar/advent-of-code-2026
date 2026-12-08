@@ -1,6 +1,8 @@
 //! Day 5: Rhythmic Factory. Algorithm, optimisations and measurements: `docs/day05.md`.
 
+use advent_of_code::fx::FxHashSet;
 use std::collections::HashSet;
+use std::num::IntErrorKind;
 
 advent_of_code::solution!(5);
 
@@ -9,9 +11,9 @@ advent_of_code::solution!(5);
 pub enum Button {
     /// `[A]`: append the digits of A (replaces a displayed 0).
     Append(String),
-    /// `[*A]`
+    /// `[*A]`; an A above `u128::MAX` is stored as `u128::MAX` (same result on a `u64` display).
     Multiply(u128),
-    /// `[/A]`: integer division, rounded down.
+    /// `[/A]`: integer division, rounded down; A saturates like in `Multiply`.
     Divide(u128),
     /// `[A->B]`: replace every occurrence of A in the decimal digits with B.
     Replace(String, String),
@@ -21,6 +23,17 @@ pub enum Button {
     Backspace,
 }
 
+/// `s` as a number (like `str::parse`), `u128::MAX` if it is a valid number too large for `u128`.
+/// `None` if it is not a number at all. Part of the naive version.
+fn parse_saturating(s: &str) -> Option<u128> {
+    match s.parse() {
+        Ok(number) => Some(number),
+        Err(e) if *e.kind() == IntErrorKind::PosOverflow => Some(u128::MAX),
+        Err(_) => None,
+    }
+}
+
+/// `None` only for an unknown or malformed button; numbers of any size are accepted.
 pub fn parse_buttons(input: &str) -> Option<Vec<Button>> {
     input
         .split_whitespace()
@@ -30,8 +43,8 @@ pub fn parse_buttons(input: &str) -> Option<Vec<Button>> {
             Some(match inner {
                 "oct" => Button::Octal,
                 "bksp" => Button::Backspace,
-                _ if inner.starts_with('*') => Button::Multiply(inner[1..].parse().ok()?),
-                _ if inner.starts_with('/') => Button::Divide(inner[1..].parse().ok()?),
+                _ if inner.starts_with('*') => Button::Multiply(parse_saturating(&inner[1..])?),
+                _ if inner.starts_with('/') => Button::Divide(parse_saturating(&inner[1..])?),
                 _ if inner.contains("->") => {
                     let (from, to) = inner.split_once("->")?;
                     if !is_number(from) || !is_number(to) {
@@ -46,9 +59,11 @@ pub fn parse_buttons(input: &str) -> Option<Vec<Button>> {
         .collect()
 }
 
-/// The display after pressing `button`, or `None` if the result would not fit (or divide by 0).
+/// The display after pressing `button`, or `None` if the press does nothing: its exact result
+/// exceeds `u64::MAX` (the same limit as the optimised version), or it divides by 0.
+/// Results that do not even fit into `u128` fail to parse or overflow, which is `None` as well.
 pub fn press(value: u128, button: &Button) -> Option<u128> {
-    match button {
+    let result = match button {
         Button::Append(digits) if value == 0 => digits.parse().ok(),
         Button::Append(digits) => format!("{value}{digits}").parse().ok(),
         Button::Multiply(factor) => value.checked_mul(*factor),
@@ -56,7 +71,8 @@ pub fn press(value: u128, button: &Button) -> Option<u128> {
         Button::Replace(from, to) => value.to_string().replace(from.as_str(), to).parse().ok(),
         Button::Octal => format!("{value:o}").parse().ok(),
         Button::Backspace => Some(value / 10),
-    }
+    };
+    result.filter(|&new| new <= u128::from(u64::MAX))
 }
 
 /// All values reachable with at most `presses` presses from 0 (breadth-first, level by level).
@@ -99,7 +115,7 @@ pub enum Op {
         scale: u64,
     },
     Multiply(u64),
-    /// Never 0: `[/0]` never produces a value, so the parser drops it.
+    /// Never 0: `[/0]` never does anything, so the parser drops it.
     Divide(u64),
     /// `[A->B]` on the decimal digits (one digit per byte, most significant first).
     Replace {
@@ -110,8 +126,24 @@ pub enum Op {
     Backspace,
 }
 
-/// Parses the buttons straight into [`Op`]s. `None` for an unknown button or a number that does
-/// not fit in `u64` (an `[A]` with 20+ digits would overflow every non-zero display anyway).
+/// `s` as a `u64` (like `str::parse`): `Some(None)` if it is a valid number too large for `u64`,
+/// `None` if it is not a number at all.
+fn parse_u64_or_too_big(s: &str) -> Option<Option<u64>> {
+    match s.parse() {
+        Ok(number) => Some(Some(number)),
+        Err(e) if *e.kind() == IntErrorKind::PosOverflow => Some(None),
+        Err(_) => None,
+    }
+}
+
+/// Parses the buttons straight into [`Op`]s. `None` only for an unknown or malformed button:
+/// a number too large for `u64` never makes parsing fail. A press whose exact result exceeds
+/// `u64::MAX` does nothing (see [`apply`]), so such buttons become:
+/// - `[*A]`, A > `u64::MAX`: 0 stays 0 and any other display overflows, so the button never
+///   changes anything and is dropped (like `[/0]`, which never does anything either);
+/// - `[/A]`, A > `u64::MAX`: always 0, the same as `[*0]`;
+/// - `[A]` with 20+ digits (`10^len` does not fit): on display 0 it gives A without its leading
+///   zeros if that fits, and on any other display it overflows. See [`append_long`].
 pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
     let is_number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let digits = |s: &str| s.bytes().map(|b| b - b'0').collect();
@@ -122,11 +154,15 @@ pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
         ops.push(match inner {
             "oct" => Op::Octal,
             "bksp" => Op::Backspace,
-            _ if inner.starts_with('*') => Op::Multiply(inner[1..].parse().ok()?),
-            _ if inner.starts_with('/') => match inner[1..].parse::<u128>().ok()? {
-                0 => continue,
+            _ if inner.starts_with('*') => match parse_u64_or_too_big(&inner[1..])? {
+                Some(factor) => Op::Multiply(factor),
+                None => continue,
+            },
+            _ if inner.starts_with('/') => match parse_u64_or_too_big(&inner[1..])? {
+                Some(0) => continue,
+                Some(divisor) => Op::Divide(divisor),
                 // Any `u64` divided by more than `u64::MAX` is 0, the same as multiplying by 0.
-                divisor => u64::try_from(divisor).map_or(Op::Multiply(0), Op::Divide),
+                None => Op::Multiply(0),
             },
             _ if inner.contains("->") => {
                 let (from, to) = inner.split_once("->")?;
@@ -138,14 +174,37 @@ pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
                     to: digits(to),
                 }
             }
-            _ if is_number(inner) => Op::Append {
-                number: inner.parse().ok()?,
-                scale: 10u64.checked_pow(u32::try_from(inner.len()).ok()?)?,
-            },
+            _ if is_number(inner) => {
+                let number = parse_u64_or_too_big(inner)?;
+                match u32::try_from(inner.len()).map(|len| 10u64.checked_pow(len)) {
+                    Ok(Some(scale)) => Op::Append {
+                        number: number?, // fewer than 20 digits always fit
+                        scale,
+                    },
+                    _ => match append_long(number) {
+                        Some(op) => op,
+                        None => continue,
+                    },
+                }
+            }
             _ => return None,
         });
     }
     Some(ops)
+}
+
+/// `[A]` with 20+ digits, whose `10^len` does not fit into `u64`. Every non-zero display
+/// overflows, so only display 0 can change, to `number` (A without leading zeros; `None` if it
+/// does not fit). `None` means the button never does anything and is dropped: A does not fit,
+/// or A is 0 (0 stays 0). Otherwise `scale = u64::MAX` reuses the normal [`Op::Append`]:
+/// `value * u64::MAX` overflows for `value >= 2`, and `1 * u64::MAX + number` for `number >= 1`.
+fn append_long(number: Option<u64>) -> Option<Op> {
+    number
+        .filter(|&number| number != 0)
+        .map(|number| Op::Append {
+            number,
+            scale: u64::MAX,
+        })
 }
 
 /// Replaces every non-overlapping occurrence of `from` in the decimal digits of `value` by `to`,
@@ -228,7 +287,8 @@ pub fn octal_as_decimal(mut value: u64) -> Option<u64> {
     Some(result)
 }
 
-/// The display after pressing `op`. `None` means the value does not fit in `u64`.
+/// The display after pressing `op`. `None` means the exact result does not fit in `u64`, so the
+/// press does nothing (in both parts).
 pub fn apply(value: u64, op: &Op) -> Option<u64> {
     match *op {
         Op::Append { number, .. } if value == 0 => Some(number),
@@ -240,28 +300,6 @@ pub fn apply(value: u64, op: &Op) -> Option<u64> {
         Op::Backspace => Some(value / 10),
     }
 }
-
-/// Minimal Fx-style hasher (as in rustc's `FxHashMap`): one rotate, xor and multiply per `u64`.
-/// Much cheaper than the default SipHash, which is built to resist hash-flooding attacks
-/// (not a concern for our own numbers).
-#[derive(Default)]
-pub struct FxHasher(u64);
-
-impl std::hash::Hasher for FxHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.write_u64(u64::from(byte));
-        }
-    }
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-}
-
-pub type FxHashSet<T> = HashSet<T, std::hash::BuildHasherDefault<FxHasher>>;
 
 /// Set of seen values: a bitmap for values below [`Seen::SMALL`], an Fx hash set above.
 /// Small values (all of them in our input, max 999) cost one bit test, no hashing at all.
@@ -301,8 +339,8 @@ impl Default for Seen {
 
 /// Breadth-first search like the naive version, with any "seen" set given as
 /// `insert(value) -> newly inserted` (so the benchmark can compare sets). Each new value is
-/// summed as soon as it is first seen, and the two level buffers are reused.
-/// `None` if some value does not fit in `u64`.
+/// summed as soon as it is first seen, and the two level buffers are reused. A press whose
+/// result does not fit in `u64` does nothing; `None` only if the sum itself does not fit.
 pub fn sum_reachable_with(
     ops: &[Op],
     presses: usize,
@@ -318,8 +356,9 @@ pub fn sum_reachable_with(
         next.reserve(frontier.len() * ops.len());
         for &value in &frontier {
             for op in ops {
-                let new = apply(value, op)?;
-                if insert(new) {
+                if let Some(new) = apply(value, op)
+                    && insert(new)
+                {
                     sum = sum.checked_add(new)?;
                     next.push(new);
                 }
@@ -349,7 +388,7 @@ pub fn part_one(input: &str) -> Option<u64> {
 pub const DISPLAY_MAX: u64 = 9999;
 
 /// All values reachable from 0 with any number of presses, where a press whose result exceeds
-/// `max` (or overflows `u128`, or divides by 0) leaves the display unchanged. Part of the naive
+/// `max` (or does nothing anyway, see [`press`]) leaves the display unchanged. Part of the naive
 /// version: string-based `press` on `u128`, std `HashSet`, breadth-first until nothing is new.
 pub fn reachable_bounded(buttons: &[Button], max: u128) -> HashSet<u128> {
     let mut seen = HashSet::from([0]);
@@ -424,9 +463,11 @@ pub fn part_two(input: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use advent_of_code::rng::XorShift;
 
-    /// Buttons for the cross-checks: every kind, multi-digit patterns, leading zeros, `[/0]`.
-    const POOL: [&str; 24] = [
+    /// Buttons for the cross-checks: every kind, multi-digit patterns, leading zeros, `[/0]`,
+    /// and numbers too large for `u64` (and even `u128`).
+    const POOL: [&str; 30] = [
         "[0]",
         "[1]",
         "[9]",
@@ -451,14 +492,20 @@ mod tests {
         "[oct]",
         "[bksp]",
         "[/99999999999999999999999]",
+        "[00000000000000000001]",
+        "[*99999999999999999999]",
+        "[123456789012345678901]",
+        "[1->11111111111111111111111111111111111111111]",
+        "[*340282366920938463463374607431768211456]", // u128::MAX + 1
+        "[0000000000000000000000000000000000000000007]",
     ];
 
-    /// Tiny xorshift generator: deterministic "random" numbers without a `rand` dependency.
-    fn xorshift(state: &mut u64) -> u64 {
-        *state ^= *state << 13;
-        *state ^= *state >> 7;
-        *state ^= *state << 17;
-        *state
+    /// `count` random buttons from [`POOL`], separated by spaces.
+    fn random_buttons(rng: &mut XorShift, count: usize) -> String {
+        (0..count)
+            .map(|_| POOL[rng.below(POOL.len())])
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     #[test]
@@ -470,13 +517,10 @@ mod tests {
 
     #[test]
     fn test_optimised_matches_naive_on_random_buttons() {
-        let mut state = 0x2026_1205;
+        let mut rng = XorShift(0x2026_1205);
         for _ in 0..500 {
-            let count = 1 + xorshift(&mut state) as usize % 8;
-            let input = (0..count)
-                .map(|_| POOL[xorshift(&mut state) as usize % POOL.len()])
-                .collect::<Vec<_>>()
-                .join(" ");
+            let count = 1 + rng.below(8);
+            let input = random_buttons(&mut rng, count);
             assert_eq!(part_one(&input), part_one_naive(&input), "buttons: {input}");
         }
         let all = POOL.join(" ");
@@ -492,14 +536,15 @@ mod tests {
     fn test_apply_matches_press() {
         for token in POOL {
             let button = &parse_buttons(token).unwrap()[0];
-            let Some(op) = parse_ops(token).unwrap().pop() else {
-                assert_eq!(*button, Button::Divide(0)); // the only button the parser drops
-                continue;
-            };
+            let op = parse_ops(token).unwrap().pop();
             let values = (0..3000).chain([1 << 40, 98_765_432_101, u64::MAX / 3, u64::MAX]);
             for value in values {
-                let expected = press(u128::from(value), button).and_then(|r| u64::try_from(r).ok());
-                assert_eq!(apply(value, &op), expected, "{token} on {value}");
+                let expected = press(u128::from(value), button).map(|r| u64::try_from(r).unwrap());
+                match &op {
+                    Some(op) => assert_eq!(apply(value, op), expected, "{token} on {value}"),
+                    // A dropped button must never change anything.
+                    None => assert!(expected.is_none_or(|r| r == value), "{token} on {value}"),
+                }
             }
         }
     }
@@ -565,10 +610,74 @@ mod tests {
         assert_eq!(apply(0, &op("[bksp]")), Some(0));
         assert_eq!(op("[/99999999999999999999999]"), Op::Multiply(0));
         assert_eq!(parse_ops("[/0] [oct]"), Some(vec![Op::Octal]));
-        // 10^11 squared does not fit in u64: both versions give no answer.
+        // 10^11 squared does not fit in u64: that press does nothing, in both versions.
         let input = "[100000000000] [*100000000000]";
+        assert_eq!(part_one(input), Some(100_000_000_000));
+        assert_eq!(part_one_naive(input), Some(100_000_000_000));
+        // Only a sum that does not fit in u64 gives no answer.
+        let input = "[9999999999999999999] [/2] [bksp]"; // about 1.9 · 10^19
         assert_eq!(part_one(input), None);
         assert_eq!(part_one_naive(input), None);
+    }
+
+    #[test]
+    fn test_numbers_too_large_for_u64() {
+        let ops = |input: &str| parse_ops(input).unwrap();
+        // [A] with 20+ digits: display 0 shows A without leading zeros, if that fits.
+        for (token, on_zero) in [
+            ("[00000000000000000001]", Some(1)),
+            ("[0000000000000000000000000000000000000000007]", Some(7)),
+            ("[00018446744073709551615]", Some(u64::MAX)),
+            ("[18446744073709551616]", None), // u64::MAX + 1
+            ("[123456789012345678901]", None),
+            ("[00000000000000000000]", Some(0)),
+        ] {
+            let button = &parse_buttons(token).unwrap()[0];
+            assert_eq!(press(0, button).map(|r| r as u64), on_zero, "{token} on 0");
+            let op = ops(token).pop();
+            let apply_on = |value| op.as_ref().map_or(Some(value), |op| apply(value, op));
+            assert_eq!(apply_on(0), on_zero.or(Some(0)), "{token} on 0"); // None: no-op
+            for value in [1, 2, 10, u64::MAX] {
+                assert_eq!(press(u128::from(value), button), None, "{token} on {value}");
+                assert!(
+                    apply_on(value).is_none_or(|r| r == value),
+                    "{token} on {value}"
+                );
+            }
+        }
+        // [*A] with A > u64::MAX: 0 on display 0, does not fit otherwise (so it is dropped).
+        for token in [
+            "[*99999999999999999999]",
+            "[*340282366920938463463374607431768211456]",
+        ] {
+            let button = &parse_buttons(token).unwrap()[0];
+            assert_eq!(press(0, button), Some(0));
+            assert_eq!(press(1, button), None);
+            assert_eq!(ops(token), []);
+        }
+        // [/A] with A > u64::MAX: always 0.
+        for token in [
+            "[/18446744073709551616]",
+            "[/340282366920938463463374607431768211456]",
+        ] {
+            let button = &parse_buttons(token).unwrap()[0];
+            assert_eq!(press(u128::from(u64::MAX), button), Some(0));
+            assert_eq!(ops(token), [Op::Multiply(0)]);
+        }
+        // Examples from the code review.
+        let input = "[00000000000000000001] [*99999999999999999999]";
+        assert_eq!(part_two(input), Some(1));
+        assert_eq!(part_two_naive(input), Some(1));
+        assert_eq!(part_one(input), Some(1));
+        assert_eq!(part_one_naive(input), Some(1));
+        let input = "[1] [1->11111111111111111111111111111111111111111]";
+        assert_eq!(part_one(input), Some(1 + 11 + 111));
+        assert_eq!(part_one_naive(input), part_one(input));
+        // Still rejected: not a number at all.
+        for bad in ["[*]", "[*x]", "[/]", "[/1x]"] {
+            assert_eq!(parse_ops(bad), None, "{bad}");
+            assert_eq!(parse_buttons(bad), None, "{bad}");
+        }
     }
 
     #[test]
@@ -667,22 +776,18 @@ mod tests {
         let input = "[1] [*10000000000000000000]";
         assert_eq!(part_two(input), Some(1 + 11 + 111 + 1111));
         assert_eq!(part_two_naive(input), part_two(input));
-        // Known difference: an [A] with 20+ digits does not fit u64, so the optimised parser
-        // rejects the whole input, while the naive version simply never presses it.
+        // An [A] with 20+ digits that does not fit u64 never does anything (in both versions).
         let input = "[1] [123456789012345678901]";
-        assert_eq!(part_two(input), None);
+        assert_eq!(part_two(input), Some(1 + 11 + 111 + 1111));
         assert_eq!(part_two_naive(input), Some(1 + 11 + 111 + 1111));
     }
 
     #[test]
     fn test_part_two_optimised_matches_naive_on_random_buttons() {
-        let mut state = 0x2026_0502;
+        let mut rng = XorShift(0x2026_0502);
         for _ in 0..200 {
-            let count = 1 + xorshift(&mut state) as usize % 6;
-            let input = (0..count)
-                .map(|_| POOL[xorshift(&mut state) as usize % POOL.len()])
-                .collect::<Vec<_>>()
-                .join(" ");
+            let count = 1 + rng.below(6);
+            let input = random_buttons(&mut rng, count);
             assert_eq!(part_two(&input), part_two_naive(&input), "buttons: {input}");
         }
         let all = POOL.join(" ");

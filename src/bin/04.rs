@@ -25,15 +25,24 @@ pub fn min_period_naive(barcode: &[u8]) -> usize {
         .unwrap_or(1)
 }
 
-/// Straightforward version: trim and validate each line, then `min_period_naive`. Kept for tests
-/// and benchmarks.
+/// Straightforward version: split at `\n`, drop every `\r` (Windows line endings), validate each
+/// line, then `min_period_naive`. Exactly as strict as `part_one`: spaces and tabs are invalid.
+/// Kept for tests and benchmarks.
 pub fn part_one_naive(input: &str) -> Option<u64> {
     let mut total = 0;
-    for line in input.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        if !line.bytes().all(|c| b"roygbv?".contains(&c)) {
+    for line in input.split('\n') {
+        let mut line = line.as_bytes();
+        let without_cr: Vec<u8>; // allocated only for lines that contain `\r`
+        if line.contains(&b'\r') {
+            without_cr = line.iter().copied().filter(|&c| c != b'\r').collect();
+            line = &without_cr;
+        }
+        if !line.iter().all(|c| b"roygbv?".contains(c)) {
             return None;
         }
-        total += min_period_naive(line.as_bytes()) as u64;
+        if !line.is_empty() {
+            total += min_period_naive(line) as u64;
+        }
     }
     Some(total)
 }
@@ -165,8 +174,8 @@ impl Planes {
 }
 
 /// Optimised version: a single pass over the bytes builds the bit planes of the current barcode;
-/// at `\n` its period is added. Differences from `part_one_naive`: only `\r` is ignored (spaces
-/// are not trimmed), and it is ignored anywhere in a line.
+/// at `\n` its period is added. Only `\r` is ignored (anywhere in a line); spaces, tabs and any
+/// other byte are invalid, as in `part_one_naive`.
 pub fn part_one(input: &str) -> Option<u64> {
     let bytes = input.as_bytes();
     let mut total = 0;
@@ -400,13 +409,19 @@ mod tests {
     }
 
     #[test]
-    fn test_whitespace_differs_from_naive() {
-        // Known differences: the naive version trims spaces, the optimised one rejects them;
-        // the optimised one ignores `\r` anywhere, the naive one only at the end of a line.
-        assert_eq!(part_one_naive(" rg "), Some(2));
-        assert_eq!(part_one(" rg "), None);
-        assert_eq!(part_one_naive("r\rg"), None);
-        assert_eq!(part_one("r\rg"), Some(2));
+    fn test_whitespace_matches_naive() {
+        // Both versions reject spaces and tabs and ignore `\r` anywhere (CRLF line endings).
+        for (input, expected) in [
+            (" rg ", None),
+            ("rg\t", None),
+            ("rg\n \nr", None),
+            ("r\rg", Some(2)),
+            ("rg\r\nrr\r\n\r\n\r", Some(2 + 1)),
+            ("\n\nrg\n", Some(2)),
+        ] {
+            assert_eq!(part_one(input), expected, "{input:?}");
+            assert_eq!(part_one_naive(input), expected, "naive, {input:?}");
+        }
     }
 
     #[test]

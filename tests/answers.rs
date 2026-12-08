@@ -1,6 +1,7 @@
 //! Regression test: every solution must still produce the answer that adventofcode.com accepted.
 //!
-//! Answers live in `data/answers.txt` (`day part answer` per line) and inputs in `data/inputs/`.
+//! Answers live in `data/answers.txt` (`day part answer` per line; the answer is the rest of
+//! the line, so it may contain spaces) and inputs in `data/inputs/`.
 //! Both are derived from the private puzzle input and gitignored, so the check is skipped when
 //! they are missing (e.g. in CI). Run with `cargo test --test answers` (part of `cargo test`).
 //!
@@ -57,7 +58,30 @@ fn solve(day: &str, part: &str, input: &str) -> Option<String> {
     })
 }
 
+/// `day part answer`: the answer is the rest of the line (trimmed), so it may contain spaces.
+fn parse_line(line: &str) -> Option<(&str, &str, &str)> {
+    let mut fields = line.trim().splitn(3, ' ');
+    let (day, part) = (fields.next()?, fields.next()?);
+    let answer = fields.next()?.trim();
+    (!day.is_empty() && !part.is_empty() && !answer.is_empty()).then_some((day, part, answer))
+}
+
+/// Self-check of [`parse_line`] (`harness = false`, so `#[test]` functions would not run).
+fn check_parse_line() {
+    assert_eq!(
+        parse_line("07 1 10185,13797"),
+        Some(("07", "1", "10185,13797"))
+    );
+    assert_eq!(
+        parse_line("06 2 two words \r"),
+        Some(("06", "2", "two words"))
+    );
+    assert_eq!(parse_line("06 2"), None);
+    assert_eq!(parse_line("06 2  "), None);
+}
+
 fn main() {
+    check_parse_line();
     let Ok(answers) = std::fs::read_to_string("data/answers.txt") else {
         println!("answers: data/answers.txt not found, skipped");
         return;
@@ -67,9 +91,7 @@ fn main() {
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
     {
-        let mut fields = line.split_whitespace();
-        let (Some(day), Some(part), Some(expected)) = (fields.next(), fields.next(), fields.next())
-        else {
+        let Some((day, part, expected)) = parse_line(line) else {
             failed.push(format!("malformed line in data/answers.txt: {line:?}"));
             continue;
         };

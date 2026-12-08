@@ -9,16 +9,8 @@ use std::hint::black_box;
 #[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
 mod day05;
 
-/// The real input (gitignored); falls back to the example when it is missing, e.g. in CI.
-fn input() -> String {
-    std::fs::read_to_string("data/inputs/05.txt")
-        .ok()
-        .filter(|text| !text.trim().is_empty())
-        .unwrap_or_else(|| std::fs::read_to_string("data/examples/05.txt").unwrap())
-}
-
 fn bench_day05(c: &mut Criterion) {
-    let input = input();
+    let input = advent_of_code::bench_input(5, None);
     let ops = day05::parse_ops(&input).unwrap();
     // Both versions (and every "seen" set below) must agree before comparing their speed.
     let expected = day05::part_one_naive(&input);
@@ -44,7 +36,7 @@ fn bench_day05(c: &mut Criterion) {
         day05::sum_reachable_with(ops, 3, |value| seen.insert(value))
     };
     let with_fx = |ops: &[day05::Op]| {
-        let mut seen = day05::FxHashSet::default();
+        let mut seen = advent_of_code::fx::FxHashSet::default();
         day05::sum_reachable_with(ops, 3, |value| seen.insert(value))
     };
     let with_bitmap = |ops: &[day05::Op]| day05::sum_reachable(ops, 3);
@@ -58,7 +50,7 @@ fn bench_day05(c: &mut Criterion) {
 }
 
 fn bench_day05_part_two(c: &mut Criterion) {
-    let input = input();
+    let input = advent_of_code::bench_input(5, None);
     let ops = day05::parse_ops(&input).unwrap();
     let max = day05::DISPLAY_MAX;
     // Both versions (and every "seen" set below) must agree before comparing their speed.
@@ -80,7 +72,7 @@ fn bench_day05_part_two(c: &mut Criterion) {
         day05::sum_reachable_bounded_with(ops, max, |value| seen.insert(value))
     };
     let with_fx = |ops: &[day05::Op]| {
-        let mut seen = day05::FxHashSet::default();
+        let mut seen = advent_of_code::fx::FxHashSet::default();
         day05::sum_reachable_bounded_with(ops, max, |value| seen.insert(value))
     };
     let with_seen = |ops: &[day05::Op]| {

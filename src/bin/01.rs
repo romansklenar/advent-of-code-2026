@@ -101,6 +101,29 @@ fn product(ids: [u64; 3]) -> u64 {
     product.expect("product of the three selected IDs overflows u64")
 }
 
+/// First straightforward version of part one, kept as a reference for tests and the benchmark:
+/// count with a `HashMap`, sort by count (descending), then by ID (ascending), multiply the
+/// first three. Reads lines like [`parse_ids`]: digits with spaces or tabs around them.
+pub fn part_one_naive(input: &str) -> Option<u64> {
+    let mut counts: HashMap<u64, u32> = HashMap::new();
+    for line in input.lines() {
+        let line = line.trim_matches([' ', '\t', '\r']);
+        if line.is_empty() {
+            continue;
+        }
+        if !line.bytes().all(|b| b.is_ascii_digit()) {
+            return None; // `str::parse` would also accept a leading `+`
+        }
+        *counts.entry(line.parse().ok()?).or_default() += 1;
+    }
+    let mut pairs: Vec<(u64, u32)> = counts.into_iter().collect();
+    pairs.sort_unstable_by_key(|&(id, count)| (std::cmp::Reverse(count), id));
+    match pairs.as_slice() {
+        [(a, _), (b, _), (c, _), ..] => Some(product([*a, *b, *c])),
+        _ => None,
+    }
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
     let ids = parse_ids(input)?;
     top_three(count_ids(&ids)).map(product)
@@ -143,27 +166,40 @@ pub fn part_two(input: &str) -> Option<u64> {
 mod tests {
     use super::*;
 
+    type Solver = fn(&str) -> Option<u64>;
+
+    /// Both part-one implementations, so every test checks each of them.
+    const PART_ONE: [(&str, Solver); 2] = [("naive", part_one_naive), ("optimised", part_one)];
+
     #[test]
     fn test_part_one() {
-        let result = part_one(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, Some(186276));
+        let input = advent_of_code::template::read_file("examples", DAY);
+        for (name, solve) in PART_ONE {
+            assert_eq!(solve(&input), Some(186276), "{name}");
+        }
     }
 
     #[test]
     fn test_part_one_sparse_ids() {
         // IDs above DENSE_LIMIT take the hash map path; a tie for third place keeps the smaller ID.
         let input = "100000\n100000\n100000\n7\n7\n300000\n200000\n";
-        assert_eq!(part_one(input), Some(100_000 * 7 * 200_000));
+        for (name, solve) in PART_ONE {
+            assert_eq!(solve(input), Some(100_000 * 7 * 200_000), "{name}");
+        }
     }
 
     #[test]
     fn test_part_one_needs_three_ids() {
-        assert_eq!(part_one("5\n5\n6\n"), None);
-        assert_eq!(part_one("5\nx\n6\n7\n"), None);
-        assert_eq!(part_one("5\n6 7\n8\n"), None);
+        for (name, solve) in PART_ONE {
+            assert_eq!(solve("5\n5\n6\n"), None, "{name}");
+            assert_eq!(solve("5\nx\n6\n7\n"), None, "{name}");
+            assert_eq!(solve("5\n6 7\n8\n"), None, "{name}");
+            assert_eq!(solve("+5\n6\n7\n"), None, "{name}");
+            assert_eq!(solve(""), None, "{name}");
+            // Spaces, tabs, CRLF and blank lines are fine.
+            assert_eq!(solve(" 5\t\r\n\n6 \r\n7"), Some(5 * 6 * 7), "{name}");
+        }
     }
-
-    type Solver = fn(&str) -> Option<u64>;
 
     /// All part-two implementations, so every test checks each of them.
     const PART_TWO: [(&str, Solver); 3] = [
@@ -216,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn test_part_two_matches_naive_on_generated_inputs() {
+    fn test_optimised_matches_naive_on_generated_inputs() {
         let mut state = 2026;
         for round in 0..300 {
             // Small ranges force many ties; big ones take the hash map path.
@@ -232,6 +268,7 @@ mod tests {
             let expected = part_two_naive(&input);
             assert_eq!(part_two(&input), expected, "{input}");
             assert_eq!(part_two_sorted(&input), expected, "{input}");
+            assert_eq!(part_one(&input), part_one_naive(&input), "{input}");
         }
     }
 }
