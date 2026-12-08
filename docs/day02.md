@@ -72,6 +72,18 @@ jeden po druhém (load average ≈ 2,5–4,5). Medián criterionu:
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
 
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 2,458 µs / **0,850 µs** |
+| `part_two_naive` / `part_two_counts` / `part_two_histogram` | 452,97 / 5,168 / 1,404 µs |
+| `part_two` | **0,843 µs** |
+
 ## Část 2
 
 **Úloha:** písmena programu smíme libovolně přeházet (počet každé barvy zůstává). Robot má
@@ -157,7 +169,8 @@ všechny čtyři verze (`part_two`, `part_two_histogram`, `part_two_counts`, `pa
   barev (55 987 programů), rychlé verze se musí shodnout s naivní. Pokrývá to bez náhody i
   programy bez červené, s jedinou barvou nebo s chybějícími barvami;
 - `test_part_two_matches_naive_on_long_program`: deterministický pseudonáhodný program o 2 000
-  písmenech (lineární kongruenční generátor, bez další závislosti v `Cargo.toml`);
+  písmenech (sdílený generátor `advent_of_code::rng::XorShift`, bez další závislosti v
+  `Cargo.toml`);
 - `test_color_counts`: histogram a odmítnutí neznámého znaku.
 
 ### Ověření výsledku
@@ -190,3 +203,14 @@ všechny čtyři verze (`part_two`, `part_two_histogram`, `part_two_counts`, `pa
 ### Výsledek
 
 Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- Tři smyčky (`part_one`, `color_counts`, `part_two`) a `parse_colors` sdílí klasifikátor
+  `colors()`: iterátor `Option<u8>` po bajtech (bílé znaky přeskočí, neznámý znak = `None`).
+  Testy části 2 volají jednu funkci `assert_part_two`, která kontroluje všechny čtyři verze;
+  dvě ručně psané smyčky zmizely. Dlouhý náhodný program generuje `XorShift`.
+- `part_one` 0,842 → 0,846, `part_two` 0,844 → 0,844 (beze změny).
