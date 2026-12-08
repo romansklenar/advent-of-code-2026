@@ -8,14 +8,6 @@ use std::hint::black_box;
 #[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
 mod day08;
 
-/// The real input (gitignored); falls back to the example when it is missing, e.g. in CI.
-fn input() -> String {
-    std::fs::read_to_string("data/inputs/08.txt")
-        .ok()
-        .filter(|text| !text.trim().is_empty())
-        .unwrap_or_else(|| std::fs::read_to_string("data/examples/08.txt").unwrap())
-}
-
 /// Same seed, but the password starts at letter 1 000 000: shows how the versions scale.
 fn far_input(input: &str) -> String {
     let seed = day08::parse(input).unwrap().seed;
@@ -50,7 +42,7 @@ fn bench_inputs(c: &mut Criterion, group_name: &str, input: &str) {
 }
 
 fn bench_day08(c: &mut Criterion) {
-    let input = input();
+    let input = advent_of_code::bench_input(8, None);
     bench_inputs(c, "day08", &input);
     bench_inputs(c, "day08_far", &far_input(&input));
 
@@ -68,7 +60,7 @@ fn bench_day08(c: &mut Criterion) {
 /// Part two: the password 10^14 letters further. The naive version still builds ~28 MB, so it
 /// gets a smaller sample.
 fn bench_part_two(c: &mut Criterion) {
-    let input = input();
+    let input = advent_of_code::bench_input(8, None);
     let expected = day08::part_two_naive(&input);
     assert!(expected.is_some());
     assert_eq!(day08::part_two(&input), expected);

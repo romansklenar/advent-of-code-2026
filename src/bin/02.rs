@@ -36,10 +36,11 @@ const DISTANCE: [[u8; COLORS]; COLORS] = {
 };
 
 /// Straightforward version: `match` per letter and `%` per step. Kept for tests and benchmarks.
+/// Skips ASCII whitespace only, exactly like the optimised version.
 pub fn part_one_naive(input: &str) -> Option<u64> {
     let mut position = 0; // red
     let mut total = 0;
-    for letter in input.chars().filter(|c| !c.is_whitespace()) {
+    for letter in input.chars().filter(|c| !c.is_ascii_whitespace()) {
         let target = match letter {
             'r' => 0,
             'o' => 1,
@@ -208,6 +209,31 @@ mod tests {
     fn test_part_one_rejects_unknown_letters() {
         assert_eq!(part_one("rox"), None);
         assert_eq!(part_one_naive("rox"), None);
+    }
+
+    #[test]
+    fn test_whitespace_matches_naive() {
+        // Only ASCII whitespace is skipped (in both versions and both parts); a vertical tab or
+        // a no-break space is an invalid letter, although `char::is_whitespace` accepts both.
+        for (program, expected) in [
+            (" r\to\r\ny\x0c\n", Some(6 + 1 + 1)),
+            ("r\x0bo", None),
+            ("r\u{a0}o", None),
+            ("r\u{2003}o", None),
+        ] {
+            assert_eq!(part_one(program), expected, "{program:?}");
+            assert_eq!(part_one_naive(program), expected, "naive, {program:?}");
+            assert_eq!(
+                part_two(program).is_some(),
+                expected.is_some(),
+                "{program:?}"
+            );
+            assert_eq!(
+                part_two_naive(program).is_some(),
+                expected.is_some(),
+                "{program:?}"
+            );
+        }
     }
 
     #[test]

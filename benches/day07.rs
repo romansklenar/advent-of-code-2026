@@ -8,17 +8,10 @@ use std::hint::black_box;
 #[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
 mod day07;
 
-/// The real input (gitignored); falls back to our own example when it is missing, e.g. in CI.
-/// `07-2.txt`, not `07.txt`: the asserts below need both `SHOVEL` and `X`.
-fn input() -> String {
-    std::fs::read_to_string("data/inputs/07.txt")
-        .ok()
-        .filter(|text| !text.trim().is_empty())
-        .unwrap_or_else(|| std::fs::read_to_string("data/examples/07-2.txt").unwrap())
-}
-
 fn bench_day07(c: &mut Criterion) {
-    let input = input();
+    // The real input (gitignored); without it (e.g. in CI) the puzzle's example for part one
+    // and our own `07-2.txt` for part two, the only example with an `X`.
+    let input = advent_of_code::bench_input(7, None);
     // Both versions must agree before comparing their speed.
     let expected = day07::part_one_naive(&input);
     assert!(expected.is_some());
@@ -54,6 +47,9 @@ fn bench_day07(c: &mut Criterion) {
     });
 
     // Part two: the same answer from all versions, and the same location for every name.
+    let input = advent_of_code::bench_input(7, Some(2));
+    let naive_rules = day07::parse_rules(&input).unwrap();
+    let rules = day07::Rules::parse(&input).unwrap();
     let expected = day07::part_two_naive(&input);
     assert!(expected.is_some());
     assert_eq!(day07::part_two(&input), expected);

@@ -8,16 +8,8 @@ use std::hint::black_box;
 #[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
 mod day04;
 
-/// The real input (gitignored); falls back to the example when it is missing, e.g. in CI.
-fn input() -> String {
-    std::fs::read_to_string("data/inputs/04.txt")
-        .ok()
-        .filter(|text| !text.trim().is_empty())
-        .unwrap_or_else(|| std::fs::read_to_string("data/examples/04.txt").unwrap())
-}
-
 fn bench_day04(c: &mut Criterion) {
-    let input = input();
+    let input = advent_of_code::bench_input(4, None);
     // Both versions must agree before comparing their speed.
     let expected = day04::part_one_naive(&input);
     assert!(expected.is_some());
@@ -25,6 +17,7 @@ fn bench_day04(c: &mut Criterion) {
 
     // The helpers in isolation, on all barcodes of the input (pre-split, so no line search).
     // `black_box` on each parse result, or the compiler may skip building the unused planes.
+    // Only barcodes that fit the bit planes (at most 64 positions) get `Planes`.
     let barcodes: Vec<&[u8]> = input
         .lines()
         .map(str::as_bytes)
@@ -32,7 +25,7 @@ fn bench_day04(c: &mut Criterion) {
         .collect();
     let planes: Vec<day04::Planes> = barcodes
         .iter()
-        .map(|barcode| day04::Planes::parse(barcode).unwrap())
+        .filter_map(|barcode| day04::Planes::parse(barcode))
         .collect();
 
     let mut group = c.benchmark_group("day04");

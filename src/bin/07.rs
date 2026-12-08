@@ -1,7 +1,7 @@
 //! Day 7: Lava Flows. Algorithm, optimisations and measurements: `docs/day07.md`.
 
+use advent_of_code::fx::FxHashMap;
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
 advent_of_code::solution!(7);
 
@@ -47,26 +47,42 @@ pub fn parse_rules(input: &str) -> Option<Vec<(&str, Rule<'_>)>> {
     lines(input).map(parse_line).collect()
 }
 
-/// The location a rule gives, if everything it refers to is known. A midpoint that is not a
-/// whole number counts as unknown.
-fn evaluate(rule: &Rule, known: &HashMap<&str, Point>) -> Option<Point> {
-    match rule {
+/// The location a rule gives: `Some(Some(point))`, or `Some(None)` if something it refers to is
+/// unknown or a midpoint is not a whole number. `None` if a coordinate overflows `i64`, which
+/// makes the whole answer `None` (as in part two).
+#[inline(always)]
+fn evaluate(rule: &Rule, known: &HashMap<&str, Point>) -> Option<Option<Point>> {
+    Some(match rule {
         Rule::At(point) => Some(*point),
-        Rule::Offset((dx, dy), base) => known.get(base).map(|(x, y)| (x + dx, y + dy)),
-        Rule::Between(a, b) => midpoint(*known.get(a)?, *known.get(b)?),
-    }
+        Rule::Offset(delta, base) => match known.get(base) {
+            Some(&point) => Some(offset(point, *delta)?),
+            None => None,
+        },
+        Rule::Between(a, b) => match (known.get(a), known.get(b)) {
+            (Some(&a), Some(&b)) => midpoint(a, b)?,
+            _ => None,
+        },
+    })
 }
 
-/// The midpoint of `a` and `b`, or `None` if it is not a whole number.
-fn midpoint((ax, ay): Point, (bx, by): Point) -> Option<Point> {
-    let (sx, sy) = (ax + bx, ay + by);
-    (sx % 2 == 0 && sy % 2 == 0).then_some((sx / 2, sy / 2))
+/// `point + delta`, `None` if a coordinate overflows `i64`.
+#[inline(always)]
+fn offset((x, y): Point, (dx, dy): Point) -> Option<Point> {
+    Some((x.checked_add(dx)?, y.checked_add(dy)?))
+}
+
+/// The midpoint of `a` and `b`: `Some(None)` if it is not a whole number, `None` if `a + b`
+/// overflows `i64` (part two works with `2 × midpoint = a + b` and gives `None` there too).
+#[inline(always)]
+fn midpoint((ax, ay): Point, (bx, by): Point) -> Option<Option<Point>> {
+    let (sx, sy) = (ax.checked_add(bx)?, ay.checked_add(by)?);
+    Some((sx % 2 == 0 && sy % 2 == 0).then_some((sx / 2, sy / 2)))
 }
 
 /// Forward propagation to a fixed point: repeatedly apply every rule whose inputs are known,
 /// until a pass learns nothing new. Order of the lines and cycles don't matter. `None` if two
-/// rules give one name different locations. The real input needs 13 passes (12 that learn
-/// something and a final one that confirms nothing changes).
+/// rules give one name different locations, or a coordinate overflows `i64`. The real input
+/// needs 13 passes (12 that learn something and a final one that confirms nothing changes).
 pub fn resolve_all<'a>(rules: &[(&'a str, Rule<'a>)]) -> Option<HashMap<&'a str, Point>> {
     let mut known: HashMap<&str, Point> = HashMap::new();
     let mut changed = true;
@@ -76,16 +92,18 @@ pub fn resolve_all<'a>(rules: &[(&'a str, Rule<'a>)]) -> Option<HashMap<&'a str,
             if known.contains_key(name) {
                 continue;
             }
-            if let Some(point) = evaluate(rule, &known) {
+            if let Some(point) = evaluate(rule, &known)? {
                 known.insert(name, point);
                 changed = true;
             }
         }
     }
-    let consistent = rules
-        .iter()
-        .all(|(name, rule)| evaluate(rule, &known).is_none_or(|point| known[name] == point));
-    consistent.then_some(known)
+    for (name, rule) in rules {
+        if evaluate(rule, &known)?.is_some_and(|point| known[name] != point) {
+            return None;
+        }
+    }
+    Some(known)
 }
 
 /// The first, straightforward version: kept as the reference for tests and the benchmark.
@@ -147,35 +165,6 @@ fn parse_line_fast(line: &str) -> Option<(&str, Rule<'_>)> {
     };
     Some((name(target)?, rule))
 }
-
-/// A small, fast, non-cryptographic hasher (the idea of rustc's `FxHasher`): per 8 bytes one
-/// rotate, xor and multiply. The default `SipHash` resists hash flooding attacks, which this
-/// puzzle input doesn't need.
-#[derive(Default)]
-pub struct FxHasher(u64);
-
-impl Hasher for FxHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        const K: u64 = 0xf135_7aea_2e62_a9c5;
-        let (words, rest) = bytes.as_chunks::<8>();
-        for word in words {
-            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(*word)).wrapping_mul(K);
-        }
-        let mut last = [0; 8];
-        last[..rest.len()].copy_from_slice(rest);
-        self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(last)).wrapping_mul(K);
-    }
-
-    fn write_u64(&mut self, word: u64) {
-        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0xf135_7aea_2e62_a9c5);
-    }
-
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 /// A name of up to 8 bytes packed into one `u64` (zero-padded; names have no zero bytes, so
 /// different names give different keys). Hashing and comparing it is one operation each.
@@ -243,17 +232,25 @@ impl<'a> Rules<'a> {
     }
 }
 
-/// [`evaluate`] with IDs: a plain index instead of a hash lookup.
-fn evaluate_op(op: Op, known: &[Option<Point>]) -> Option<Point> {
-    match op {
+/// [`evaluate`] with IDs: a plain index instead of a hash lookup. The same result: `None` on
+/// `i64` overflow, `Some(None)` if the location is not known (yet).
+#[inline(always)]
+fn evaluate_op(op: Op, known: &[Option<Point>]) -> Option<Option<Point>> {
+    Some(match op {
         Op::At(point) => Some(point),
-        Op::Offset((dx, dy), base) => known[base as usize].map(|(x, y)| (x + dx, y + dy)),
-        Op::Between(a, b) => midpoint(known[a as usize]?, known[b as usize]?),
-    }
+        Op::Offset(delta, base) => match known[base as usize] {
+            Some(point) => Some(offset(point, delta)?),
+            None => None,
+        },
+        Op::Between(a, b) => match (known[a as usize], known[b as usize]) {
+            (Some(a), Some(b)) => midpoint(a, b)?,
+            _ => None,
+        },
+    })
 }
 
 /// Intermediate step: the same fixed-point loop as [`resolve_all`], but on interned IDs.
-/// Location of every ID (`None` = unknown), or `None` on conflicting rules.
+/// Location of every ID (`None` = unknown), or `None` on conflicting rules or `i64` overflow.
 pub fn resolve_passes(rules: &Rules) -> Option<Vec<Option<Point>>> {
     let mut known = vec![None; rules.names.len()];
     let mut changed = true;
@@ -263,16 +260,18 @@ pub fn resolve_passes(rules: &Rules) -> Option<Vec<Option<Point>>> {
             if known[name as usize].is_some() {
                 continue;
             }
-            if let Some(point) = evaluate_op(op, &known) {
+            if let Some(point) = evaluate_op(op, &known)? {
                 known[name as usize] = Some(point);
                 changed = true;
             }
         }
     }
-    let consistent = rules.rules.iter().all(|&(name, op)| {
-        evaluate_op(op, &known).is_none_or(|point| known[name as usize] == Some(point))
-    });
-    consistent.then_some(known)
+    for &(name, op) in &rules.rules {
+        if evaluate_op(op, &known)?.is_some_and(|point| known[name as usize] != Some(point)) {
+            return None;
+        }
+    }
+    Some(known)
 }
 
 /// Dependency-driven propagation (worklist): each rule counts its inputs that are still
@@ -318,10 +317,13 @@ pub fn resolve(rules: &Rules) -> Option<Vec<Option<Point>>> {
     let mut known: Vec<Option<Point>> = vec![None; n];
     // Names that became known but whose dependents were not visited yet.
     let mut stack: Vec<u32> = Vec::new();
-    // Evaluates a rule whose inputs are all known; `false` on a conflict.
+    // Evaluates a rule whose inputs are all known; `false` on a conflict or `i64` overflow.
     let fire = |r: usize, known: &mut [Option<Point>], stack: &mut Vec<u32>| {
         let (name, op) = rules.rules[r];
-        match (evaluate_op(op, known), known[name as usize]) {
+        let Some(point) = evaluate_op(op, known) else {
+            return false; // overflow
+        };
+        match (point, known[name as usize]) {
             (None, _) => true, // a midpoint that is not a whole number
             (Some(point), None) => {
                 known[name as usize] = Some(point);
@@ -935,26 +937,42 @@ mod tests {
         assert_eq!(part_one("A is at 1,1"), None); // no SHOVEL
     }
 
-    /// Tiny xorshift generator: no `rand` dependency, reproducible inputs.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
+    #[test]
+    fn test_part_one_overflow_is_none() {
+        // A chain of offsets whose sum exceeds `i64`: `None` (not a panic, not a wrapped value)
+        // in both versions, even though SHOVEL does not depend on it (as in part two).
+        let mut input = String::from("SHOVEL is at 1,1\nA0 is at 0,0");
+        for i in 1..=11 {
+            input += &format!("\nA{i} is +900000000000000000,+0 from A{}", i - 1);
         }
-
-        fn below(&mut self, n: usize) -> usize {
-            (self.next() % n as u64) as usize
-        }
+        assert_eq!(part_one(&input), None);
+        assert_eq!(part_one_naive(&input), None);
+        // Ten links still fit.
+        let fits = input.rsplit_once('\n').unwrap().0.to_string();
+        assert_eq!(part_one(&fits).as_deref(), Some("1,1"));
+        assert_eq!(part_one_naive(&fits).as_deref(), Some("1,1"));
+        // A midpoint of two coordinates near `i64::MAX` whose sum overflows: `None` in both
+        // parts and all versions (part two computes `2 × SHOVEL = A10 + B`).
+        let input = fits.replace("SHOVEL is at 1,1", "SHOVEL is between A10 and B")
+            + "\nB is +2,+0 from A10\nX is +0,+0 from SHOVEL";
+        assert_eq!(part_one(&input), None);
+        assert_eq!(part_one_naive(&input), None);
+        assert_eq!(both_part_two(&input), [None, None]);
+        // A smaller midpoint of the same shape is fine.
+        let small = "A is at 900000000000000000,0\nB is +2,+0 from A\n\
+                     SHOVEL is between A and B\nX is +0,+0 from SHOVEL";
+        let expected = Some("900000000000000001,0".to_string());
+        assert_eq!(part_one(small), expected);
+        assert_eq!(part_one_naive(small), expected);
+        assert_eq!(both_part_two(small), [expected.clone(), expected]);
     }
+
+    use advent_of_code::rng::XorShift;
 
     /// A random input built from a hidden true location of every name, so alternative rules
     /// for one name agree. A few rules are made wrong on purpose (conflicts, odd midpoints),
     /// some names are only referenced, never defined, and some rules form cycles.
-    fn random_input(rng: &mut Rng) -> String {
+    fn random_input(rng: &mut XorShift) -> String {
         let count = 3 + rng.below(30);
         let names: Vec<String> = (0..count)
             .map(|i| {
@@ -1017,7 +1035,7 @@ mod tests {
 
     #[test]
     fn test_optimised_matches_naive_on_random_inputs() {
-        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
         let (mut some, mut none) = (0, 0);
         for _ in 0..2000 {
             let input = random_input(&mut rng);
@@ -1177,7 +1195,7 @@ mod tests {
     /// A random linear system built from a hidden true location of every name: alternative
     /// rules agree, some names are hidden (only reachable backwards or by elimination), some are
     /// unrelated, and sometimes a wrong rule makes the whole input contradictory.
-    fn random_linear_input(rng: &mut Rng) -> String {
+    fn random_linear_input(rng: &mut XorShift) -> String {
         let count = 2 + rng.below(12);
         let mut names: Vec<String> = vec!["X".into()];
         names.extend((1..count).map(|i| format!("N{i}")));
@@ -1246,7 +1264,7 @@ mod tests {
 
     #[test]
     fn test_part_two_optimised_matches_naive_on_random_inputs() {
-        let mut rng = Rng(0x2545_F491_4F6C_DD1D);
+        let mut rng = XorShift(0x2545_F491_4F6C_DD1D);
         let (mut some, mut none, mut needs_more_than_forward) = (0, 0, 0);
         for _ in 0..3000 {
             let input = random_linear_input(&mut rng);
@@ -1283,7 +1301,7 @@ mod tests {
     fn test_part_two_matches_part_one_where_both_apply() {
         // Where forward propagation finds a whole-number point and no rule is contradictory,
         // the linear system must give the same point.
-        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
         for _ in 0..500 {
             let input = random_input(&mut rng);
             let rules = Rules::parse(&input).unwrap();
