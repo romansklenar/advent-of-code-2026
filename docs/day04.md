@@ -155,8 +155,8 @@ horní mez je délka kódu. Nový zisk to nepřineslo.
 - `test_part_one`: příklad ze zadání → 16, naivní i optimalizovaná verze;
 - `test_min_period_examples`: příklady ze zadání + `r?g` → 3 (past „jen posun `p`“), `rr`, `rg`;
   naivní funkce i `Planes::min_period`;
-- `test_planes_match_naive_on_generated_barcodes`: deterministický pseudonáhodný generátor (LCG,
-  bez knihovny `rand`), délky 1–64, 1/2/3/6 barev, 0–95 % `?`. Bitové roviny se musí shodnout
+- `test_planes_match_naive_on_generated_barcodes`: deterministický pseudonáhodný generátor (sdílený
+  `advent_of_code::rng::XorShift`, bez knihovny `rand`), délky 1–64, 1/2/3/6 barev, 0–95 % `?`. Bitové roviny se musí shodnout
   s naivní verzí. Pokrývá tabulku (≤ 8) i obecnou cestu (9–64);
 - `test_part_one_matches_naive_on_generated_input`: celé `part_one` vs. `part_one_naive` na
   vygenerovaném vstupu s délkami 1–100 a explicitně 63, 64, 65 (hranice `u64`);
@@ -215,6 +215,18 @@ benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, je
 | `Planes::min_period` | 14,4 µs |
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
+
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 99,77 µs / **43,94 µs** |
+| `part_two_naive` / `part_two` | 87,38 µs / **24,65 µs** |
+| `flatten` / `search_filter4` | 15,39 / 9,94 µs |
 
 ## Část 2
 
@@ -386,3 +398,12 @@ srovnatelné“ popsaného u části 1; příčinu neznáme.
 ### Výsledek
 
 Na našem vstupu `<answer>` instrukcí (přijato na adventofcode.com 8. 12. 2026).
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- Jen testy: generátor kódů `barcode` bere sdílený `XorShift` místo vlastního LCG;
+  `periodic_document` losuje délku řádku (1–8) přímo, „posouvací“ volání `barcode(seed, 1, 1, 0)`
+  zmizelo. Testy pokrývají stejné délky, barvy a podíly `?`. Kód řešení beze změny.

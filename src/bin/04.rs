@@ -298,21 +298,17 @@ pub fn part_two(input: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use advent_of_code::rng::XorShift;
 
-    /// Deterministic pseudo-random barcode (no `rand` dependency): a 64-bit LCG.
-    /// `colours` limits the alphabet (fewer colours = fewer conflicts), `unknown` is the
-    /// chance of `?` in percent.
-    fn barcode(seed: &mut u64, len: usize, colours: usize, unknown: u64) -> String {
+    /// Deterministic pseudo-random barcode. `colours` limits the alphabet (fewer colours = fewer
+    /// conflicts), `unknown` is the chance of `?` in percent.
+    fn barcode(rng: &mut XorShift, len: usize, colours: usize, unknown: usize) -> String {
         (0..len)
             .map(|_| {
-                *seed = seed
-                    .wrapping_mul(6_364_136_223_846_793_005)
-                    .wrapping_add(1_442_695_040_888_963_407);
-                let r = *seed >> 33;
-                if r % 100 < unknown {
+                if rng.below(100) < unknown {
                     '?'
                 } else {
-                    b"roygbv"[(r / 100) as usize % colours] as char
+                    b"roygbv"[rng.below(colours)] as char
                 }
             })
             .collect()
@@ -349,11 +345,11 @@ mod tests {
 
     #[test]
     fn test_planes_match_naive_on_generated_barcodes() {
-        let mut seed = 4;
+        let mut rng = XorShift(4);
         for len in 1..=MAX_LEN {
             for colours in [1, 2, 3, 6] {
                 for unknown in [0, 30, 70, 95] {
-                    let barcode = barcode(&mut seed, len, colours, unknown);
+                    let barcode = barcode(&mut rng, len, colours, unknown);
                     let planes = Planes::parse(barcode.as_bytes()).unwrap();
                     assert_eq!(
                         planes.min_period(),
@@ -368,11 +364,11 @@ mod tests {
     #[test]
     fn test_part_one_matches_naive_on_generated_input() {
         // Lengths 1..=100: across the 8-position table and the 64-position fallback.
-        let mut seed = 2026;
+        let mut rng = XorShift(2026);
         let mut input = String::new();
         for len in (1..=100).chain([63, 64, 65]) {
             for unknown in [0, 50, 90] {
-                input += &barcode(&mut seed, len, 2, unknown);
+                input += &barcode(&mut rng, len, 2, unknown);
                 input.push('\n');
             }
         }
@@ -489,11 +485,11 @@ mod tests {
     fn test_period_checks_match_reference_for_every_p() {
         // `period_fits` must be right for *every* `p`, not just the answer: in `part_two` the
         // `classes_fit` filter would hide its mistakes on wrong `p`.
-        let mut seed = 42;
+        let mut rng = XorShift(42);
         let mut slots = Vec::new();
         for len in [1, 2, 5, 31, 64, 65, 100] {
             for unknown in [0, 60, 95] {
-                let text = barcode(&mut seed, len, 3, unknown);
+                let text = barcode(&mut rng, len, 3, unknown);
                 let codes = flatten(&text).unwrap();
                 for p in 1..=len {
                     let expected = fits_reference(&codes, p);
@@ -509,11 +505,11 @@ mod tests {
 
     /// A document whose single barcode repeats a random base of `period` colours, with `?` in
     /// `unknown` percent of positions, cut into lines of 1–8 characters.
-    fn periodic_document(seed: &mut u64, len: usize, period: usize, unknown: u64) -> String {
-        let base = barcode(seed, period, 6, 0).into_bytes();
-        let mask = barcode(seed, len, 1, unknown).into_bytes();
+    fn periodic_document(rng: &mut XorShift, len: usize, period: usize, unknown: usize) -> String {
+        let base = barcode(rng, period, 6, 0).into_bytes();
+        let mask = barcode(rng, len, 1, unknown).into_bytes();
         let mut text = String::new();
-        let mut line = 0;
+        let (mut line, mut line_len) = (0, 1 + rng.below(8));
         for i in 0..len {
             text.push(if mask[i] == b'?' {
                 '?'
@@ -521,10 +517,9 @@ mod tests {
                 base[i % period] as char
             });
             line += 1;
-            if line == 1 + (*seed >> 40) as usize % 8 || i + 1 == len {
+            if line == line_len || i + 1 == len {
                 text.push('\n');
-                line = 0;
-                barcode(seed, 1, 1, 0); // advance the generator
+                (line, line_len) = (0, 1 + rng.below(8));
             }
         }
         text
@@ -532,15 +527,15 @@ mod tests {
 
     #[test]
     fn test_part_two_matches_naive_on_generated_input() {
-        let mut seed = 2026;
+        let mut rng = XorShift(2026);
         for len in [1, 7, 64, 200, 1000] {
             for unknown in [0, 50, 90, 99] {
                 // Random barcodes (answer usually close to the length) …
-                let text = barcode(&mut seed, len, 6, unknown);
+                let text = barcode(&mut rng, len, 6, unknown);
                 assert_eq!(part_two(&text), part_two_naive(&text), "{text}");
                 // … and periodic ones (answer at most `period`, often smaller with many `?`).
                 for period in [1, 3, 10, 37] {
-                    let text = periodic_document(&mut seed, len, period, unknown);
+                    let text = periodic_document(&mut rng, len, period, unknown);
                     let expected = part_two_naive(&text);
                     assert!(expected.unwrap() <= period as u64, "{text}");
                     assert_eq!(part_two(&text), expected, "{text}");
