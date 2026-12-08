@@ -79,4 +79,113 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** stejný seznam ID, tentokrát najdi tři *nejméně* častá ID (z těch, která v seznamu
+opravdu jsou) a vrať jejich součin. Na příkladu ze zadání: 55 (1×), 45 (2×), 78 (3×) → `193050`.
+
+Náš vstup: 500 různých ID. Nejméně časté jsou 208 a 527 (po 1×) a 103 (2×), další ID mají
+už 3 výskyty. Na hranici třetího místa tedy shoda nenastala a výsledek nezávisí na tom,
+jak shody řešíme.
+
+### Algoritmus
+
+Část 2 sdílí s částí 1 parsování i počítání, liší se jen výběr:
+
+1. **Parsování:** stejné `parse_ids` jako v části 1.
+2. **Počítání** (`count_ids`, nově společné pro obě části): pole `counts[id]` pro ID pod
+   `DENSE_LIMIT`, jinak `HashMap` a seřazení dvojic. Funkce vrací iterátor dvojic `(id, počet)`
+   vzestupně podle ID a **vynechává ID s počtem 0**. To je pro část 2 zásadní: v poli `counts`
+   je spousta indexů (např. 0–99), které ve vstupu nejsou, a s počtem 0 by jinak „vyhrála“
+   jako nejméně častá.
+3. **Výběr tří nejméně častých** (`bottom_three`): zrcadlo `top_three`. Tři sloty začínají
+   na `u32::MAX` („prázdno“), nový kandidát vstoupí jen s *ostře* nižším počtem a probublá
+   nahoru. Při shodě počtů tak vyhrává menší ID, stejně jako v části 1.
+4. **Součin** (`product`, společný): `checked_mul`, přetečení skončí panikou.
+
+Méně než tři různá ID → `None` (stejně jako v části 1).
+
+**Složitost:** stejná jako v části 1, O(n + m) pro pole (n = počet řádků, m = největší ID),
+O(n + k log k) pro větev s `HashMap` (k různých ID). Paměť O(n + m).
+
+**Změna v části 1:** počítání se z `part_one` přesunulo do `count_ids` a součin do `product`,
+aby je obě části sdílely. Chování je stejné (testy části 1 prochází, odpověď `<answer>`
+se nezměnila) a DHAT ukazuje stejné alokace jako předtím (20 140 B ve 2 blocích).
+
+### Optimalizace a proč
+
+Všechny tři verze jsou v kódu (`pub`), testy i benchmark ověřují, že dávají stejný výsledek.
+
+| Verze | Funkce | Co dělá |
+|---|---|---|
+| 1. naivní | `part_two_naive` | `lines()` + `trim` + `str::parse` + `HashMap` + seřazení všech dvojic podle (počet, ID) |
+| 2. zamítnutý pokus | `part_two_sorted` | `parse_ids`, seřazení všech ID, počítání úseků stejných hodnot (`chunk_by`), `bottom_three` |
+| 3. **finální** | `part_two` | `parse_ids` + pole počtů (`count_ids`) + `bottom_three` |
+
+**Měření (criterion, skutečný vstup).** Pozor: měřeno 8. 12. 2026 souběžně s dalšími sedmi
+agenty, load average 9–33 (stroj silně vytížený). Mediány téže funkce se mezi běhy lišily
+až 2,7×. Proto uvádíme rozsah mediánů z osmi běhů a zvlášť poslední dva běhy, které byly
+nejklidnější (load ≈ 9, úzké intervaly). Pořadí naivní > řadicí > finální platilo v sedmi
+bězích z osmi; jednou (load ≈ 17) vyšla finální verze pomaleji než řadicí, s nepřekrývajícími
+se intervaly, což přičítáme vytížení. Ani jeden běh tedy není plně spolehlivý.
+
+| Verze | Poslední 2 běhy (load ≈ 9) | Rozsah mediánů (8 běhů) | Poměr k finální (poslední 2 běhy) |
+|---|---|---|---|
+| `part_two_naive` | 73,4 / 70,4 µs | 70–160 µs | ≈ 4,6× |
+| `part_two_sorted` | 29,0 / 28,8 µs | 28–77 µs | ≈ 1,9× |
+| `part_two` | **15,2 / 15,9 µs** | 15–36 µs | 1× |
+
+Poměr naivní/finální se přes všechny běhy pohyboval zhruba mezi 2,7× a 9,6×. Pro představu:
+před úpravou (load ≈ 4) vyšlo `parse_ids` 12,6 µs a `part_one` 17,3 µs. `cargo time 1`
+(release, víc vzorků) dal pro obě části shodně 16,2 µs. Spolehlivá čísla dodá sekvenční přeměření.
+
+Proč (vysvětlení jsou **hypotézy**, jednotlivé kroky jsme zvlášť neměřili):
+- **Naivní → finální (≈ 4–5×):** stejné důvody jako v části 1. `lines()` + `str::parse` dělají
+  obecnou práci navíc a `HashMap` hashuje každé ID (SipHash), kdežto `counts[id] += 1` je jedno
+  sčítání v poli, které se vejde do L1 cache. Řazení 500 dvojic navíc nahrazuje jeden průchod
+  se třemi sloty. Část času naivní verze nejspíš padne i na postupné zvětšování `HashMap`
+  (realokace a přehashování), protože do ní vkládáme bez `with_capacity`.
+- **Proč zamítnuto řazení (`part_two_sorted`):** nápad byl ušetřit pole počtů, protože po
+  seřazení leží stejná ID vedle sebe a počty jsou délky úseků. Řazení 2 018 čísel je ale
+  O(n log n), zatímco pole počtů je O(n + m) s m ≈ 1 000. Parsování je v obou verzích stejné,
+  takže rozdíl ≈ 13–14 µs připisujeme řazení (samotné řazení jsme zvlášť neměřili). Výhodu by řazení mělo jen tehdy, kdyby
+  ID byla obrovská a pole nepoužitelné; na to už máme větev s `HashMap`.
+- **Sdílené `count_ids` s iterátorem `zip(...).chain(...).filter(...)`:** obě větve (pole /
+  `HashMap`) vrací stejný typ iterátoru, aniž by bylo nutné `Box<dyn Iterator>` (alokace a
+  dynamické volání). Prázdný `Vec` nealokuje, takže nepoužitá větev nic nestojí.
+  *Hypotéza:* `filter` a `chain` přidávají na prvek jednu podmínku navíc, což je u ~1 000 prvků
+  zanedbatelné. Vytížení stroje nedovolilo rozdíl v `part_one` před/po změně spolehlivě změřit
+  (17,3 µs před při load ≈ 4, 14,7–23 µs po při load 17–33).
+
+### Testy
+
+`cargo test --bin 01` (7 testů, z toho 4 pro část 2). Testy části 2 běží pro všechny tři verze:
+- `test_part_two`: příklad ze zadání → `193050` (zároveň hlídá, že ID s počtem 0 se nepočítají);
+- `test_part_two_ties_and_small_inputs`: přesně tři různá ID; shoda na třetím místě → menší ID;
+  velká ID (větev s `HashMap`) se shodou tří ID; méně než tři různá ID a prázdný vstup → `None`;
+- `test_part_two_rejects_bad_input`: písmeno, dvě čísla na řádku → `None` (jen pro finální
+  verzi, naivní `str::parse` je v něčem benevolentnější, např. přijme `+5`);
+- `test_part_two_matches_naive_on_generated_inputs`: 300 pseudonáhodných vstupů (vlastní LCG,
+  bez knihovny `rand`): malý rozsah ID (spousta shod), rozsah 100–999 jako skutečný vstup
+  a ID kolem `DENSE_LIMIT` (obě větve). Finální i „řadicí“ verze se musí shodnout s naivní.
+
+### Benchmark a profilování
+
+- `cargo bench --bench day01`: před měřením ověří, že `part_two`, `part_two_sorted`
+  a `part_two_naive` dávají na vstupu stejný výsledek, pak měří `parse_ids`, `part_one`
+  a všechny tři verze části 2. Výsledky viz tabulka výše.
+- `cargo solve 1 --dhat`: část 2 alokuje 20 140 B ve 2 blocích, na konci 0 B. Je to stejné jako v části 1:
+  vektor ID 2 018 × 8 B = 16 144 B (kapacita `input.len() / 4`) + pole počtů 999 × 4 B = 3 996 B.
+  Výběr tří nejméně častých nealokuje nic. Report: `dhat-heap-01-part2.json`.
+
+### Otevřené otázky
+
+- Zadání neříká, co při shodě počtů na hranici třetího místa. Volíme menší ID (jako v části 1);
+  na našem vstupu shoda nenastala (1, 1, 2, pak 3).
+- Zadání výslovně neříká, že se počítají jen ID ze seznamu. Bereme to jako samozřejmé, jinak
+  by úloha neměla smysl (ID s 0 výskyty je nekonečně mnoho) a příklad by nevyšel.
+
+### Výsledek
+
+Na našem vstupu `<answer>` (= <redacted>), zatím neodesláno. Ověřeno dvěma způsoby:
+naivní a finální verze (a řadicí pokus) dávají stejný výsledek a nezávislý skript
+v Pythonu (`collections.Counter`, seřazení podle (počet, ID)) dal také `<answer>`
+a na příkladu `193050`.

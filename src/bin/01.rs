@@ -50,32 +50,93 @@ fn top_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
     (best[2].1 > 0).then(|| best.map(|(id, _)| id))
 }
 
-pub fn part_one(input: &str) -> Option<u64> {
-    let ids = parse_ids(input)?;
-    let max_id = *ids.iter().max()?;
+/// Returns the three least frequent IDs from `(id, count)` pairs given in ascending ID order.
+/// Mirror image of [`top_three`]: ties keep the smaller ID, because a later entry only wins
+/// with a strictly lower count. Pairs with count 0 must be filtered out by the caller.
+fn bottom_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
+    let mut best = [(0u64, u32::MAX); 3];
+    for (id, count) in pairs {
+        if count < best[2].1 {
+            best[2] = (id, count);
+            if best[2].1 < best[1].1 {
+                best.swap(1, 2);
+                if best[1].1 < best[0].1 {
+                    best.swap(0, 1);
+                }
+            }
+        }
+    }
+    (best[2].1 < u32::MAX).then(|| best.map(|(id, _)| id))
+}
 
-    let top = if max_id < DENSE_LIMIT {
+/// Counts how often each ID occurs. Returns `(id, count)` pairs with `count > 0`
+/// in ascending ID order, so both selections can break ties by the smaller ID.
+fn count_ids(ids: &[u64]) -> impl Iterator<Item = (u64, u32)> {
+    let max_id = ids.iter().copied().max().unwrap_or(0);
+    // Exactly one of the two vectors is non-empty; an empty `Vec` does not allocate.
+    let (dense, sparse) = if max_id < DENSE_LIMIT {
         let mut counts = vec![0u32; max_id as usize + 1];
-        for &id in &ids {
+        for &id in ids {
             counts[id as usize] += 1;
         }
-        top_three((0u64..).zip(counts))?
+        (counts, Vec::new())
     } else {
         let mut counts: HashMap<u64, u32> = HashMap::new();
-        for &id in &ids {
+        for &id in ids {
             *counts.entry(id).or_default() += 1;
         }
         let mut pairs: Vec<(u64, u32)> = counts.into_iter().collect();
         pairs.sort_unstable();
-        top_three(pairs.into_iter())?
+        (Vec::new(), pairs)
     };
-
-    let product = top.iter().try_fold(1u64, |acc, &id| acc.checked_mul(id));
-    Some(product.expect("product of the three most common IDs overflows u64"))
+    (0u64..)
+        .zip(dense)
+        .chain(sparse)
+        .filter(|&(_, count)| count > 0)
 }
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+/// Multiplies the three selected IDs; an overflow is a bug in our assumptions, so it panics.
+fn product(ids: [u64; 3]) -> u64 {
+    let product = ids.iter().try_fold(1u64, |acc, &id| acc.checked_mul(id));
+    product.expect("product of the three selected IDs overflows u64")
+}
+
+pub fn part_one(input: &str) -> Option<u64> {
+    let ids = parse_ids(input)?;
+    top_three(count_ids(&ids)).map(product)
+}
+
+/// First straightforward version of part two, kept as a reference for tests and the benchmark.
+/// Deliberately independent of the optimised code: `lines()` + `str::parse` + `HashMap` + sort.
+pub fn part_two_naive(input: &str) -> Option<u64> {
+    let mut counts: HashMap<u64, u32> = HashMap::new();
+    for line in input.lines() {
+        let line = line.trim();
+        if !line.is_empty() {
+            *counts.entry(line.parse().ok()?).or_default() += 1;
+        }
+    }
+    let mut pairs: Vec<(u32, u64)> = counts.into_iter().map(|(id, count)| (count, id)).collect();
+    pairs.sort_unstable(); // by count, then by ID
+    match pairs.as_slice() {
+        [(_, a), (_, b), (_, c), ..] => Some(product([*a, *b, *c])),
+        _ => None,
+    }
+}
+
+/// Rejected attempt: sort the IDs, then count runs of equal values (no counting array).
+pub fn part_two_sorted(input: &str) -> Option<u64> {
+    let mut ids = parse_ids(input)?;
+    ids.sort_unstable();
+    let runs = ids
+        .chunk_by(|a, b| a == b)
+        .map(|run| (run[0], run.len() as u32));
+    bottom_three(runs).map(product)
+}
+
+pub fn part_two(input: &str) -> Option<u64> {
+    let ids = parse_ids(input)?;
+    bottom_three(count_ids(&ids)).map(product)
 }
 
 #[cfg(test)]
@@ -102,9 +163,75 @@ mod tests {
         assert_eq!(part_one("5\n6 7\n8\n"), None);
     }
 
+    type Solver = fn(&str) -> Option<u64>;
+
+    /// All part-two implementations, so every test checks each of them.
+    const PART_TWO: [(&str, Solver); 3] = [
+        ("naive", part_two_naive),
+        ("sorted", part_two_sorted),
+        ("optimised", part_two),
+    ];
+
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        let input = advent_of_code::template::read_file("examples", DAY);
+        for (name, solve) in PART_TWO {
+            // 55 (1x), 45 (2x), 78 (3x); IDs that never occur must not count as "least common".
+            assert_eq!(solve(&input), Some(55 * 45 * 78), "{name}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_ties_and_small_inputs() {
+        for (name, solve) in PART_TWO {
+            // Exactly three distinct IDs.
+            assert_eq!(solve("9\n9\n4\n2\n2\n2\n"), Some(9 * 4 * 2), "{name}");
+            // Tie for third place (5 and 8 both twice): the smaller ID wins.
+            assert_eq!(
+                solve("8\n8\n2\n5\n5\n3\n3\n3\n7\n"),
+                Some(2 * 7 * 5),
+                "{name}"
+            );
+            // Sparse IDs (hash map path): 200000, 300000, 400000 tie for second and third place.
+            let sparse = "400000\n300000\n300000\n100000\n7\n7\n7\n200000\n200000\n400000\n";
+            assert_eq!(solve(sparse), Some(100_000 * 200_000 * 300_000), "{name}");
+            // Fewer than three distinct IDs, or nothing at all.
+            assert_eq!(solve("5\n5\n6\n"), None, "{name}");
+            assert_eq!(solve(""), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_rejects_bad_input() {
+        assert_eq!(part_two("5\nx\n6\n7\n"), None);
+        assert_eq!(part_two("5\n6 7\n8\n9\n"), None);
+    }
+
+    /// Small deterministic pseudo-random generator (LCG), so the tests need no `rand` crate.
+    fn lcg(state: &mut u64) -> u64 {
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        *state >> 33
+    }
+
+    #[test]
+    fn test_part_two_matches_naive_on_generated_inputs() {
+        let mut state = 2026;
+        for round in 0..300 {
+            // Small ranges force many ties; big ones take the hash map path.
+            let (base, range) = match round % 3 {
+                0 => (1, 8),
+                1 => (100, 900),
+                _ => (60_000, 20_000),
+            };
+            let lines = 3 + lcg(&mut state) % 200;
+            let input: String = (0..lines)
+                .map(|_| format!("{}\n", base + lcg(&mut state) % range))
+                .collect();
+            let expected = part_two_naive(&input);
+            assert_eq!(part_two(&input), expected, "{input}");
+            assert_eq!(part_two_sorted(&input), expected, "{input}");
+        }
     }
 }
