@@ -23,6 +23,11 @@ pub enum Button {
     Backspace,
 }
 
+/// `true` for a non-empty string of ASCII digits (`str::parse` would also accept a leading `+`).
+fn is_number(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// `s` as a number (like `str::parse`), `u128::MAX` if it is a valid number too large for `u128`.
 /// `None` if it is not a number at all. Part of the naive version.
 fn parse_saturating(s: &str) -> Option<u128> {
@@ -39,7 +44,6 @@ pub fn parse_buttons(input: &str) -> Option<Vec<Button>> {
         .split_whitespace()
         .map(|token| {
             let inner = token.strip_prefix('[')?.strip_suffix(']')?;
-            let is_number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
             Some(match inner {
                 "oct" => Button::Octal,
                 "bksp" => Button::Backspace,
@@ -62,7 +66,7 @@ pub fn parse_buttons(input: &str) -> Option<Vec<Button>> {
 /// The display after pressing `button`, or `None` if the press does nothing: its exact result
 /// exceeds `u64::MAX` (the same limit as the optimised version), or it divides by 0.
 /// Results that do not even fit into `u128` fail to parse or overflow, which is `None` as well.
-pub fn press(value: u128, button: &Button) -> Option<u128> {
+fn press(value: u128, button: &Button) -> Option<u128> {
     let result = match button {
         Button::Append(digits) if value == 0 => digits.parse().ok(),
         Button::Append(digits) => format!("{value}{digits}").parse().ok(),
@@ -77,7 +81,7 @@ pub fn press(value: u128, button: &Button) -> Option<u128> {
 
 /// All values reachable with at most `presses` presses from 0 (breadth-first, level by level).
 /// Part of the naive version.
-pub fn reachable(buttons: &[Button], presses: usize) -> HashSet<u128> {
+fn reachable(buttons: &[Button], presses: usize) -> HashSet<u128> {
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
     for _ in 0..presses {
@@ -117,7 +121,10 @@ pub enum Op {
     Multiply(u64),
     /// Never 0: `[/0]` never does anything, so the parser drops it.
     Divide(u64),
-    /// `[A->B]` on the decimal digits (one digit per byte, most significant first).
+    /// `[A->B]` with a single digit on each side (all of them in our input): [`replace_digit`].
+    ReplaceDigit(u8, u8),
+    /// `[A->B]` with longer patterns, on the decimal digits (one digit per byte, most
+    /// significant first): [`replace_digits_general`].
     Replace {
         from: Vec<u8>,
         to: Vec<u8>,
@@ -145,7 +152,6 @@ fn parse_u64_or_too_big(s: &str) -> Option<Option<u64>> {
 /// - `[A]` with 20+ digits (`10^len` does not fit): on display 0 it gives A without its leading
 ///   zeros if that fits, and on any other display it overflows. See [`append_long`].
 pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
-    let is_number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let digits = |s: &str| s.bytes().map(|b| b - b'0').collect();
     // Every button takes at least 4 bytes ("[9] "), so this never reallocates.
     let mut ops = Vec::with_capacity(input.len() / 4 + 1);
@@ -169,9 +175,12 @@ pub fn parse_ops(input: &str) -> Option<Vec<Op>> {
                 if !is_number(from) || !is_number(to) {
                     return None;
                 }
-                Op::Replace {
-                    from: digits(from),
-                    to: digits(to),
+                match (from.as_bytes(), to.as_bytes()) {
+                    (&[from], &[to]) => Op::ReplaceDigit(from - b'0', to - b'0'),
+                    _ => Op::Replace {
+                        from: digits(from),
+                        to: digits(to),
+                    },
                 }
             }
             _ if is_number(inner) => {
@@ -207,21 +216,11 @@ fn append_long(number: Option<u64>) -> Option<Op> {
         })
 }
 
-/// Replaces every non-overlapping occurrence of `from` in the decimal digits of `value` by `to`,
-/// left to right like `str::replace`; leading zeros of the result disappear (10 with 1->0 is 0).
-/// `None` if the result does not fit in `u64`.
-/// Single-digit patterns (all of them in our input) take the fast path [`replace_digit`].
-pub fn replace_digits(value: u64, from: &[u8], to: &[u8]) -> Option<u64> {
-    match (from, to) {
-        (&[from], &[to]) => replace_digit(value, from, to),
-        _ => replace_digits_general(value, from, to),
-    }
-}
-
-/// [`replace_digits`] for one digit `from` and one digit `to`: no digit buffer and no pattern
-/// matching, just `% 10` and `/ 10` from the lowest digit up, swapping `from` for `to`.
+/// [`replace_digits_general`] for one digit `from` and one digit `to` ([`Op::ReplaceDigit`]):
+/// no digit buffer and no pattern matching, just `% 10` and `/ 10` from the lowest digit up,
+/// swapping `from` for `to`.
 /// A leading `to = 0` simply adds nothing, so leading zeros disappear on their own.
-pub fn replace_digit(value: u64, from: u8, to: u8) -> Option<u64> {
+fn replace_digit(value: u64, from: u8, to: u8) -> Option<u64> {
     let (from, to) = (u64::from(from), u64::from(to));
     let mut result = 0u64;
     let mut place = 1u64;
@@ -239,7 +238,10 @@ pub fn replace_digit(value: u64, from: u8, to: u8) -> Option<u64> {
     }
 }
 
-/// [`replace_digits`] for patterns of any length (and the reference for the fast path).
+/// Replaces every non-overlapping occurrence of `from` in the decimal digits of `value` by `to`,
+/// left to right like `str::replace`; leading zeros of the result disappear (10 with 1->0 is 0).
+/// `None` if the result does not fit in `u64`. Patterns of any length; the parser gives
+/// single-digit patterns the fast path [`replace_digit`] instead (this is its reference).
 pub fn replace_digits_general(value: u64, from: &[u8], to: &[u8]) -> Option<u64> {
     // Decimal digits into a stack buffer, filled from the end (u64 has at most 20 digits).
     let mut buf = [0u8; 20];
@@ -273,7 +275,7 @@ pub fn replace_digits_general(value: u64, from: &[u8], to: &[u8]) -> Option<u64>
 
 /// The octal digits of `value` read as a decimal number (123 -> "173" -> 173).
 /// Takes 3 bits at a time; `None` if the result does not fit in `u64`.
-pub fn octal_as_decimal(mut value: u64) -> Option<u64> {
+fn octal_as_decimal(mut value: u64) -> Option<u64> {
     let mut result = 0u64;
     let mut place = 1u64;
     while value != 0 {
@@ -295,10 +297,19 @@ pub fn apply(value: u64, op: &Op) -> Option<u64> {
         Op::Append { number, scale } => value.checked_mul(scale)?.checked_add(number),
         Op::Multiply(factor) => value.checked_mul(factor),
         Op::Divide(divisor) => Some(value / divisor),
-        Op::Replace { ref from, ref to } => replace_digits(value, from, to),
+        Op::ReplaceDigit(from, to) => replace_digit(value, from, to),
+        Op::Replace { ref from, ref to } => replace_digits_general(value, from, to),
         Op::Octal => octal_as_decimal(value),
         Op::Backspace => Some(value / 10),
     }
+}
+
+/// Sets bit `value` of the bitmap `bits`; `true` if it was not set yet (like `HashSet::insert`).
+fn test_and_set(bits: &mut [u64], value: u64) -> bool {
+    let (word, bit) = ((value / 64) as usize, 1 << (value % 64));
+    let new = bits[word] & bit == 0;
+    bits[word] |= bit;
+    new
 }
 
 /// Set of seen values: a bitmap for values below [`Seen::SMALL`], an Fx hash set above.
@@ -309,7 +320,7 @@ pub struct Seen {
 }
 
 impl Seen {
-    pub const SMALL: u64 = 1 << 12;
+    const SMALL: u64 = 1 << 12;
 
     pub fn new() -> Self {
         Self {
@@ -321,10 +332,7 @@ impl Seen {
     /// Adds `value`; `true` if it was not there yet (like `HashSet::insert`).
     pub fn insert(&mut self, value: u64) -> bool {
         if value < Self::SMALL {
-            let (word, bit) = ((value / 64) as usize, 1 << (value % 64));
-            let new = self.small[word] & bit == 0;
-            self.small[word] |= bit;
-            new
+            test_and_set(&mut self.small, value)
         } else {
             self.large.insert(value)
         }
@@ -390,7 +398,7 @@ pub const DISPLAY_MAX: u64 = 9999;
 /// All values reachable from 0 with any number of presses, where a press whose result exceeds
 /// `max` (or does nothing anyway, see [`press`]) leaves the display unchanged. Part of the naive
 /// version: string-based `press` on `u128`, std `HashSet`, breadth-first until nothing is new.
-pub fn reachable_bounded(buttons: &[Button], max: u128) -> HashSet<u128> {
+fn reachable_bounded(buttons: &[Button], max: u128) -> HashSet<u128> {
     let mut seen = HashSet::from([0]);
     let mut frontier = vec![0];
     while !frontier.is_empty() {
@@ -448,12 +456,7 @@ pub fn sum_reachable_bounded_with(
 /// "seen" set is a bitmap with exactly one bit per possible value (157 × u64 for 9999).
 pub fn sum_reachable_bounded(ops: &[Op], max: u64) -> u64 {
     let mut seen = vec![0u64; (max / 64 + 1) as usize];
-    sum_reachable_bounded_with(ops, max, |value| {
-        let (word, bit) = ((value / 64) as usize, 1 << (value % 64));
-        let new = seen[word] & bit == 0;
-        seen[word] |= bit;
-        new
-    })
+    sum_reachable_bounded_with(ops, max, |value| test_and_set(&mut seen, value))
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
@@ -560,10 +563,13 @@ mod tests {
             for from in patterns {
                 for to in patterns {
                     let expected = value.to_string().replace(from, to).parse::<u64>().ok();
-                    let result = replace_digits(value, &digits(from), &digits(to));
-                    assert_eq!(result, expected, "{value} with {from}->{to}");
-                    let general = replace_digits_general(value, &digits(from), &digits(to));
+                    let (from_digits, to_digits) = (digits(from), digits(to));
+                    let general = replace_digits_general(value, &from_digits, &to_digits);
                     assert_eq!(general, expected, "general: {value} with {from}->{to}");
+                    if let (&[from], &[to]) = (&from_digits[..], &to_digits[..]) {
+                        let fast = replace_digit(value, from, to);
+                        assert_eq!(fast, expected, "{value} with {from}->{to}");
+                    }
                 }
             }
         }
