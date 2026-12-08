@@ -1,12 +1,10 @@
 //! Criterion benchmarks for day 7. Run with `cargo bench --bench day07`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-#[path = "../src/bin/07.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day07;
+advent_of_code::include_solution!(day07 = "../src/bin/07.rs");
 
 fn bench_day07(c: &mut Criterion) {
     // The real input (gitignored); without it (e.g. in CI) the puzzle's example for part one
@@ -32,19 +30,12 @@ fn bench_day07(c: &mut Criterion) {
     group.bench_function("resolve_naive", |b| {
         b.iter(|| day07::resolve_all(black_box(&naive_rules)))
     });
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day07::part_one_naive(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day07::part_one_naive);
     group.bench_function("parse", |b| {
         b.iter(|| day07::Rules::parse(black_box(&input)))
     });
-    group.bench_function("resolve_passes", |b| {
-        b.iter(|| day07::resolve_passes(black_box(&rules)))
-    });
-    group.bench_function("resolve", |b| b.iter(|| day07::resolve(black_box(&rules))));
-    group.bench_function("part_one", |b| {
-        b.iter(|| day07::part_one(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &rules, day07::resolve_passes, day07::resolve,);
+    advent_of_code::bench_fns!(group, &input, day07::part_one);
 
     // Part two: the same answer from all versions, and the same location for every name.
     let input = advent_of_code::bench_input(7, Some(2));
@@ -60,21 +51,10 @@ fn bench_day07(c: &mut Criterion) {
     for (name, value) in rules.names.iter().zip(&exact) {
         assert_eq!(naive_exact.get(name), value.as_ref(), "{name}");
     }
-    group.bench_function("solve_linear_naive", |b| {
-        b.iter(|| day07::solve_linear_naive(black_box(&naive_rules)))
-    });
-    group.bench_function("part_two_naive", |b| {
-        b.iter(|| day07::part_two_naive(black_box(&input)))
-    });
-    group.bench_function("solve_linear_ids", |b| {
-        b.iter(|| day07::solve_linear_ids(black_box(&rules)))
-    });
-    group.bench_function("solve_linear", |b| {
-        b.iter(|| day07::solve_linear(black_box(&rules)))
-    });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day07::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &naive_rules, day07::solve_linear_naive);
+    advent_of_code::bench_fns!(group, &input, day07::part_two_naive);
+    advent_of_code::bench_fns!(group, &rules, day07::solve_linear_ids, day07::solve_linear,);
+    advent_of_code::bench_fns!(group, &input, day07::part_two);
     group.finish();
 }
 
