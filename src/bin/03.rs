@@ -65,10 +65,6 @@ impl Forest {
         Some(forest)
     }
 
-    fn height(&self) -> usize {
-        self.height
-    }
-
     /// Writes the tree columns of `row` into `out` (ascending), visiting set bits only:
     /// take the lowest set bit (`trailing_zeros`), then clear it (`rest & (rest - 1)`).
     fn trees_in_row(&self, row: usize, out: &mut Vec<usize>) {
@@ -94,7 +90,7 @@ impl Forest {
 /// Straightforward version: every tree is a candidate top-left corner, try every side length
 /// and look up the other three corners one by one. O(trees × size).
 pub fn count_squares_naive(forest: &Forest) -> u64 {
-    let (height, width) = (forest.height(), forest.width);
+    let (height, width) = (forest.height, forest.width);
     let mut squares = 0;
     for row in 0..height {
         for col in 0..width {
@@ -119,7 +115,7 @@ pub fn count_squares_naive(forest: &Forest) -> u64 {
 /// when bits `c` and `c + side` are both set, so the count is `popcount(both & (both >> side))`.
 /// 64 columns are checked per instruction. O(height² × width / 64).
 pub fn count_squares(forest: &Forest) -> u64 {
-    let height = forest.height();
+    let height = forest.height;
     let words = forest.words_per_row;
     let mut both = vec![0u64; words];
     let mut squares = 0u64;
@@ -130,17 +126,9 @@ pub fn count_squares(forest: &Forest) -> u64 {
             for ((both, &a), &b) in both.iter_mut().zip(top_row).zip(bottom_row) {
                 *both = a & b;
             }
-            let (word_shift, bit_shift) = (side / 64, side % 64);
-            for i in 0..words {
-                // Bit c of `shifted` = bit (c + side) of `both`, across word boundaries.
-                let low = both.get(i + word_shift).copied().unwrap_or(0);
-                let high = both.get(i + word_shift + 1).copied().unwrap_or(0);
-                let shifted = if bit_shift == 0 {
-                    low
-                } else {
-                    low >> bit_shift | high << (64 - bit_shift)
-                };
-                squares += u64::from((both[i] & shifted).count_ones());
+            for (i, &word) in both.iter().enumerate() {
+                // Bit c of the window = bit (c + side) of `both`, across word boundaries.
+                squares += u64::from((word & window(&both, i * 64 + side)).count_ones());
             }
         }
     }
@@ -152,7 +140,7 @@ pub fn count_squares(forest: &Forest) -> u64 {
 /// `c1` and `c2`. The work is proportional to the number of tree pairs per row, which is small
 /// for a sparse map. O(Σ trees_in_row²).
 pub fn count_squares_pairs(forest: &Forest) -> u64 {
-    let height = forest.height();
+    let height = forest.height;
     let mut trees = Vec::with_capacity(forest.width); // one buffer, reused for every row
     let mut squares = 0;
     for top in 0..height {
@@ -182,7 +170,7 @@ pub fn part_one(input: &str) -> Option<u64> {
 /// every square exactly once: corners `p`, `p + (a, b)`, `p + (−b, a)` and `p + (a − b, a + b)`
 /// (as column, row offsets). O(trees × size²).
 pub fn count_rotated_naive(forest: &Forest) -> u64 {
-    let (height, width) = (forest.height(), forest.width);
+    let (height, width) = (forest.height, forest.width);
     let mut squares = 0;
     for row in 0..height {
         for col in 0..width {
@@ -211,7 +199,7 @@ pub fn count_rotated_naive(forest: &Forest) -> u64 {
 /// as the square would leave the map, and each candidate needs two bit lookups. The work is
 /// proportional to the number of such tree pairs, not to the map area. O(trees²) at worst.
 pub fn count_rotated_pairs(forest: &Forest) -> u64 {
-    let height = forest.height();
+    let height = forest.height;
     let mut trees = Vec::with_capacity(forest.width); // one buffer, reused for every row
     let mut squares = 0;
     for row in 0..height {
@@ -259,6 +247,14 @@ fn window(bits: &[u64], start: usize) -> u64 {
     low >> shift | high << (64 - shift)
 }
 
+/// [`window`] for a line with a zero word after its last bit (`start` below its real bits):
+/// two words always exist, so one 128-bit shift replaces the bounds checks and the branch.
+fn padded_window(bits: &[u64], start: usize) -> u64 {
+    let word = start / 64;
+    let pair = u128::from(bits[word + 1]) << 64 | u128::from(bits[word]);
+    (pair >> (start % 64)) as u64
+}
+
 /// Bitmask version of part two. For a tree `p` = (`row`, `col`) and a row offset `b`, let `a`
 /// run over 1, 2, …: the three other corners then walk along straight lines,
 /// - `(row + b, col + a)` along row `row + b`,
@@ -269,8 +265,10 @@ fn window(bits: &[u64], start: usize) -> u64 {
 /// string), 64 values of `a` are checked at once: `popcount(row & column & diagonal)`.
 /// O(trees × height × ⌈size / 64⌉) plus building the column and diagonal masks.
 pub fn count_rotated_masks(forest: &Forest) -> u64 {
-    let (height, width) = (forest.height(), forest.width);
-    let words = height.div_ceil(64); // per column and per diagonal, bit = row
+    let (height, width) = (forest.height, forest.width);
+    // Per column and per diagonal, bit = row, plus one zero word at the end of each line, so
+    // `padded_window` can always read two words.
+    let words = height.div_ceil(64) + 1;
     let mut columns = vec![0u64; width * words];
     // Diagonal `row − col + width − 1` (0 ..= height + width − 2) holds the cells with that
     // `row − col`.
@@ -297,9 +295,14 @@ pub fn count_rotated_masks(forest: &Forest) -> u64 {
                 // Bit `k` of each window stands for `a = 1 + offset + k`.
                 let mut offset = 0;
                 while offset + 1 < a_end {
-                    let candidates = window(along_row, col + 1 + offset)
-                        & window(column, row + 1 + offset)
-                        & window(diagonal, row + b + 1 + offset);
+                    let in_row = window(along_row, col + 1 + offset);
+                    if in_row == 0 {
+                        offset += 64;
+                        continue; // no tree in this stretch of the row: nothing to check
+                    }
+                    let candidates = in_row
+                        & padded_window(column, row + 1 + offset)
+                        & padded_window(diagonal, row + b + 1 + offset);
                     let valid = a_end - 1 - offset; // how many `a` are left
                     let keep = if valid >= 64 {
                         u64::MAX

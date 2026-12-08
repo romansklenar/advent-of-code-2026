@@ -1,12 +1,10 @@
 //! Criterion benchmarks for day 3. Run with `cargo bench --bench day03`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-#[path = "../src/bin/03.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day03;
+advent_of_code::include_solution!(day03 = "../src/bin/03.rs");
 
 fn bench_day03(c: &mut Criterion) {
     let input = advent_of_code::bench_input(3, None);
@@ -23,30 +21,22 @@ fn bench_day03(c: &mut Criterion) {
     group.bench_function("parse", |b| {
         b.iter(|| day03::Forest::parse(black_box(&input)))
     });
-    group.bench_function("count_squares_naive", |b| {
-        b.iter(|| day03::count_squares_naive(black_box(&forest)))
-    });
-    group.bench_function("count_squares", |b| {
-        b.iter(|| day03::count_squares(black_box(&forest)))
-    });
-    group.bench_function("count_squares_pairs", |b| {
-        b.iter(|| day03::count_squares_pairs(black_box(&forest)))
-    });
-    group.bench_function("part_one", |b| {
-        b.iter(|| day03::part_one(black_box(&input)))
-    });
-    group.bench_function("count_rotated_naive", |b| {
-        b.iter(|| day03::count_rotated_naive(black_box(&forest)))
-    });
-    group.bench_function("count_rotated_pairs", |b| {
-        b.iter(|| day03::count_rotated_pairs(black_box(&forest)))
-    });
-    group.bench_function("count_rotated_masks", |b| {
-        b.iter(|| day03::count_rotated_masks(black_box(&forest)))
-    });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day03::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(
+        group,
+        &forest,
+        day03::count_squares_naive,
+        day03::count_squares,
+        day03::count_squares_pairs,
+    );
+    advent_of_code::bench_fns!(group, &input, day03::part_one);
+    advent_of_code::bench_fns!(
+        group,
+        &forest,
+        day03::count_rotated_naive,
+        day03::count_rotated_pairs,
+        day03::count_rotated_masks,
+    );
+    advent_of_code::bench_fns!(group, &input, day03::part_two);
     group.finish();
 }
 

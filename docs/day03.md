@@ -105,6 +105,20 @@ jeden po druhém (load average ≈ 2,5–4,5). Medián criterionu:
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
 
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `Forest::parse` | 9,65 µs |
+| `count_squares_naive` / bitset / `pairs` | 60,9 / 63,2 / 8,87 µs |
+| `part_one` | **18,84 µs** |
+| `count_rotated_naive` / `pairs` / `masks` | 3 285 / 733 / 302 µs |
+| `part_two` | **312,9 µs** |
+
 ## Část 2
 
 **Úloha:** stejná mapa, ale teď se počítají čtverce v *libovolném natočení*: stačí, aby
@@ -243,3 +257,22 @@ Oproti části 1 (4 536 B, 2 alokace) přibyly jen dvě kopie mapy navíc.
 ### Výsledek
 
 Na našem vstupu `<answer>` čtverců (přijato na adventofcode.com 8. 12. 2026).
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- `count_squares` (bitset) používá `window()` místo vlastního posunu dvou slov; zrušen getter
+  `height()`. `count_squares` 60,2 → 62,1 (+3 %, varianta jen pro srovnání, ne `part_one`);
+  `part_one` 18,65 → 17,62 (šum mezi běhy).
+- `count_rotated_masks`, tři pokusy měřené zvlášť:
+  1. **přijato:** spočítat nejdřív okno řádku a při nule `continue` (žádný strom v úseku
+     řádku → není co kontrolovat): 352,1 → 344,4 (−3 %);
+  2. **zamítnuto:** pozice stromů posbírat jednou místo dvou průchodů `trees_in_row`:
+     344,4 → 345,2 (bez zisku, navíc alokace);
+  3. **přijato:** jedno nulové slovo navíc na konci každého sloupce a diagonály a okno
+     `padded_window` jako jeden 128bitový posun (`u128` z dvou slov `>> start % 64`) bez
+     `get().unwrap_or(0)` a bez větve: 344,4 → 300,0 (−13 %). Řádky okno bez paddingu
+     (`window`) dál potřebují (bity za šířkou řádku odřízne maska).
+  Celkem `part_two` 362,8 → 309,7 µs (−14,7 %).
