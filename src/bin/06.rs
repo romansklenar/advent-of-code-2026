@@ -304,8 +304,283 @@ pub fn part_one(input: &str) -> Option<u64> {
     middle(&Grid::parse(input)?)
 }
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+/// A position: (column, row) in the unfolded grid, or (x, y) where a light must end up.
+pub type Point = (i64, i64);
+
+/// A light that must end up at a given position: (light ID, position).
+pub type Anchor = (u64, Point);
+
+/// Lights `1`, `2` and `3` fix the orientation of the grid (from the puzzle text).
+pub const ANCHORS: [Anchor; 3] = [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
+
+/// The light whose position part two asks for.
+pub const TARGET: u64 = 2026;
+
+/// The eight ways to rotate or flip a grid: `[[a, b], [c, d]]` maps (x, y) to
+/// (a·x + b·y, c·x + d·y).
+pub const ORIENTATIONS: [[[i64; 2]; 2]; 8] = [
+    [[1, 0], [0, 1]],
+    [[0, -1], [1, 0]],
+    [[-1, 0], [0, -1]],
+    [[0, 1], [-1, 0]],
+    [[1, 0], [0, -1]],
+    [[-1, 0], [0, 1]],
+    [[0, 1], [1, 0]],
+    [[0, -1], [-1, 0]],
+];
+
+/// `true` when the three points lie on one line. Such anchors need not fix the orientation (a
+/// grid flipped along that line fits them too), so both versions reject them.
+fn collinear([a, b, c]: [Point; 3]) -> bool {
+    (b.0 - a.0) * (c.1 - a.1) == (b.1 - a.1) * (c.0 - a.0)
+}
+
+impl Lights {
+    /// Grid positions of all lights from two breadth-first searches: from a corner `c` and
+    /// from a corner `c2` on the same side (the nearest other corner, `side` wires away). For
+    /// a light at column `x`, row `y` (corner `c` at the origin, `c2` at `(side, 0)`) the
+    /// distances are `x + y` and `side - x + y`, so `x` and `y` follow from their sum and
+    /// difference.
+    fn coordinates(&self) -> Option<Vec<Point>> {
+        let corners: Vec<usize> = (0..self.ids.len())
+            .filter(|&n| self.neighbours[n].len() == 2)
+            .collect();
+        if corners.len() != 4 {
+            return None;
+        }
+        let from_c = self.distances(corners[0]);
+        let c2 = *corners[1..].iter().min_by_key(|&&c| from_c[c])?;
+        let side = i64::try_from(from_c[c2]).ok()?;
+        let from_c2 = self.distances(c2);
+        from_c
+            .iter()
+            .zip(&from_c2)
+            .map(|(&d1, &d2)| {
+                let (d1, d2) = (i64::try_from(d1).ok()?, i64::try_from(d2).ok()?);
+                Some(((d1 - d2 + side) / 2, (d1 + d2 - side) / 2))
+            })
+            .collect()
+    }
+}
+
+/// First, straightforward version of part two (reference for tests and the benchmark).
+pub fn part_two_naive(input: &str) -> Option<String> {
+    let (x, y) = locate_naive(&Lights::parse(input)?, &ANCHORS, TARGET)?;
+    Some(format!("{x},{y}"))
+}
+
+/// Unfolds the grid with [`Lights::coordinates`], then tries all eight orientations: the
+/// shift is fixed by the first anchor, the other two must fit. Exactly one orientation must
+/// fit; it then gives the position of `target`.
+pub fn locate_naive(lights: &Lights, anchors: &[Anchor; 3], target: u64) -> Option<Point> {
+    let coords = lights.coordinates()?;
+    let point = |id: u64| Some(coords[lights.ids.iter().position(|&i| i == id)?]);
+    let grid = [
+        point(anchors[0].0)?,
+        point(anchors[1].0)?,
+        point(anchors[2].0)?,
+    ];
+    if collinear(grid) {
+        return None;
+    }
+    // Turn by `m`, then shift so that the first anchor lands where it should.
+    let place = |m: &[[i64; 2]; 2], (x, y): Point| {
+        let (g, w) = (grid[0], anchors[0].1);
+        let turn = |(x, y): Point| (m[0][0] * x + m[0][1] * y, m[1][0] * x + m[1][1] * y);
+        let (turned, first) = (turn((x, y)), turn(g));
+        (turned.0 - first.0 + w.0, turned.1 - first.1 + w.1)
+    };
+    let mut fits = ORIENTATIONS
+        .iter()
+        .filter(|m| (1..3).all(|k| place(m, grid[k]) == anchors[k].1));
+    let m = fits.next()?;
+    if fits.next().is_some() {
+        return None;
+    }
+    Some(place(m, point(target)?))
+}
+
+/// Positions of all lights in a grid laid out by [`Grid::unfold`].
+pub struct Unfolded {
+    width: usize,
+    /// `pos[node]` = `row * width + column`.
+    pos: Vec<u32>,
+}
+
+impl Unfolded {
+    fn point(&self, node: u32) -> Point {
+        let pos = self.pos[node as usize] as usize;
+        ((pos % self.width) as i64, (pos / self.width) as i64)
+    }
+}
+
+impl Grid {
+    /// The nodes of the given light IDs, in one pass over all lights.
+    fn nodes_of<const K: usize>(&self, ids: [u64; K]) -> Option<[u32; K]> {
+        let mut nodes = [NONE; K];
+        for (node, id) in self.ids.iter().enumerate() {
+            for (slot, wanted) in nodes.iter_mut().zip(&ids) {
+                if id == wanted {
+                    *slot = node as u32;
+                }
+            }
+        }
+        nodes.iter().all(|&n| n != NONE).then_some(nodes)
+    }
+
+    /// Lays the grid out row by row, starting at a corner. `None` if the lights do not form a
+    /// complete rectangular grid (at least 2 × 2).
+    ///
+    /// 1. Rows 0 and 1 are built together, column by column, like a zipper: the corner's two
+    ///    neighbours start row 0 and row 1; the light below `top[x]` is the only unplaced
+    ///    common neighbour of `top[x]` and `bottom[x - 1]`; the next light of row 0 is the only
+    ///    unplaced neighbour of `top[x]`. Row 0 ends at a light with no unplaced neighbour.
+    /// 2. Every further row: the light below is the only unplaced neighbour of the light above.
+    /// 3. Check: every light is placed, has the wires to its left and upper neighbours and
+    ///    exactly as many wires as its position in the grid allows. Then the wires are exactly
+    ///    those of the grid, so the layout is right whatever was picked in steps 1 and 2.
+    pub fn unfold(&self) -> Option<Unfolded> {
+        let count = self.ids.len();
+        let corner = (0..count).find(|&n| self.degree[n] == 2)? as u32;
+        // During the build `pos` only marks placed lights (0); real positions come at the end.
+        let mut pos = vec![NONE; count];
+        let place = |node: u32, pos: &mut Vec<u32>| pos[node as usize] = 0;
+        let unplaced = |node: &&u32, pos: &Vec<u32>| pos[**node as usize] == NONE;
+
+        let (right, down) = (self.wires(corner)[0], self.wires(corner)[1]);
+        // `top` becomes the whole layout (each light is placed once, so at most `count`);
+        // `bottom` holds one row, guessed as for a square grid.
+        let mut top = Vec::with_capacity(count);
+        top.push(corner);
+        let mut bottom = Vec::with_capacity(count.isqrt() + 1);
+        bottom.push(down);
+        place(corner, &mut pos);
+        place(down, &mut pos);
+        place(right, &mut pos);
+        let mut here = right;
+        loop {
+            let left_below = self.wires(*bottom.last()?);
+            let below = *self
+                .wires(here)
+                .iter()
+                .find(|n| unplaced(n, &pos) && left_below.contains(n))?;
+            place(below, &mut pos);
+            top.push(here);
+            bottom.push(below);
+            match self.wires(here).iter().find(|n| unplaced(n, &pos)) {
+                Some(&next) => {
+                    place(next, &mut pos);
+                    here = next;
+                }
+                None => break,
+            }
+        }
+
+        let width = top.len();
+        let mut order = top;
+        order.append(&mut bottom);
+        'rows: loop {
+            let above = order.len() - width;
+            for column in 0..width {
+                match self
+                    .wires(order[above + column])
+                    .iter()
+                    .find(|n| unplaced(n, &pos))
+                {
+                    Some(&next) => {
+                        place(next, &mut pos);
+                        order.push(next);
+                    }
+                    None if column == 0 => break 'rows,
+                    None => return None,
+                }
+            }
+        }
+
+        if order.len() != count {
+            return None;
+        }
+        let height = count / width;
+        for (i, &node) in order.iter().enumerate() {
+            let (x, y) = (i % width, i / width);
+            let wires = self.wires(node);
+            let expected = 4
+                - usize::from(x == 0)
+                - usize::from(x == width - 1)
+                - usize::from(y == 0)
+                - usize::from(y == height - 1);
+            if wires.len() != expected
+                || (x > 0 && !wires.contains(&order[i - 1]))
+                || (y > 0 && !wires.contains(&order[i - width]))
+            {
+                return None;
+            }
+            pos[node as usize] = i as u32;
+        }
+        Some(Unfolded { width, pos })
+    }
+}
+
+/// Maps grid positions onto required positions: the rotation/flip `M` with `M·d = t` for the
+/// differences `d` (grid) and `t` (required) from the first anchor to the other two, solved as
+/// `M = T · D⁻¹ = T · adj(D) / det(D)`. `None` if the anchors are collinear in the grid or if
+/// `M` is not one of the eight rotations/flips (a different scale, a skewed grid, or
+/// positions that cannot be reached by any orientation).
+fn transform(grid: [Point; 3], anchors: &[Anchor; 3], target: Point) -> Option<Point> {
+    let to_i128 = |(x, y): Point| (i128::from(x), i128::from(y));
+    let (g0, g1, g2) = (to_i128(grid[0]), to_i128(grid[1]), to_i128(grid[2]));
+    let (w0, w1, w2) = (
+        to_i128(anchors[0].1),
+        to_i128(anchors[1].1),
+        to_i128(anchors[2].1),
+    );
+    let (d1, d2) = ((g1.0 - g0.0, g1.1 - g0.1), (g2.0 - g0.0, g2.1 - g0.1));
+    let (t1, t2) = ((w1.0 - w0.0, w1.1 - w0.1), (w2.0 - w0.0, w2.1 - w0.1));
+    let det = d1.0 * d2.1 - d1.1 * d2.0;
+    if det == 0 {
+        return None;
+    }
+    // T · adj(D), where adj([[d1.0, d2.0], [d1.1, d2.1]]) = [[d2.1, -d2.0], [-d1.1, d1.0]].
+    let scaled = [
+        [t1.0 * d2.1 - t2.0 * d1.1, t2.0 * d1.0 - t1.0 * d2.0],
+        [t1.1 * d2.1 - t2.1 * d1.1, t2.1 * d1.0 - t1.1 * d2.0],
+    ];
+    let mut m = [[0i128; 2]; 2];
+    for (row, scaled_row) in m.iter_mut().zip(&scaled) {
+        for (entry, &value) in row.iter_mut().zip(scaled_row) {
+            if value % det != 0 {
+                return None;
+            }
+            *entry = value / det;
+        }
+    }
+    // A rotation or flip of the grid: entries 0 or ±1, columns of length 1 and perpendicular.
+    let unit = |a: i128, b: i128| a * a + b * b == 1;
+    if !unit(m[0][0], m[1][0])
+        || !unit(m[0][1], m[1][1])
+        || m[0][0] * m[0][1] + m[1][0] * m[1][1] != 0
+    {
+        return None;
+    }
+    let d = (i128::from(target.0) - g0.0, i128::from(target.1) - g0.1);
+    let x = w0.0 + m[0][0] * d.0 + m[0][1] * d.1;
+    let y = w0.1 + m[1][0] * d.0 + m[1][1] * d.1;
+    Some((i64::try_from(x).ok()?, i64::try_from(y).ok()?))
+}
+
+/// Unfolds the grid row by row ([`Grid::unfold`]) and solves the orientation from the anchors
+/// directly ([`transform`]) instead of trying all eight.
+pub fn locate(grid: &Grid, anchors: &[Anchor; 3], target: u64) -> Option<Point> {
+    let nodes = grid.nodes_of([anchors[0].0, anchors[1].0, anchors[2].0, target])?;
+    let unfolded = grid.unfold()?;
+    let [a, b, c, t] = nodes.map(|node| unfolded.point(node));
+    transform([a, b, c], anchors, t)
+}
+
+/// Byte-level parser into a flat grid (as in part one), unfold, solve the orientation.
+pub fn part_two(input: &str) -> Option<String> {
+    let (x, y) = locate(&Grid::parse(input)?, &ANCHORS, TARGET)?;
+    Some(format!("{x},{y}"))
 }
 
 #[cfg(test)]
@@ -366,7 +641,17 @@ mod tests {
     /// `>= min_id`), every wire listed once from a random end, lines in random order. Returns
     /// the input and the ID of the light in the middle (row `height / 2`, column `width / 2`).
     fn generate(width: usize, height: usize, min_id: u64, seed: u64) -> (String, u64) {
-        let mut rng = Rng(seed);
+        let (input, ids) = generate_layout(width, height, min_id, &mut Rng(seed));
+        (input, ids[(height / 2) * width + width / 2])
+    }
+
+    /// Like [`generate`], but returns the IDs row by row (`ids[row * width + column]`).
+    fn generate_layout(
+        width: usize,
+        height: usize,
+        min_id: u64,
+        rng: &mut Rng,
+    ) -> (String, Vec<u64>) {
         let mut ids: Vec<u64> = (0..width * height)
             .map(|i| min_id + 3 * i as u64 + rng.next() % 3)
             .collect();
@@ -400,7 +685,7 @@ mod tests {
             .collect();
         lines.sort(); // `HashMap` order differs between runs; sort first to stay deterministic
         rng.shuffle(&mut lines);
-        (lines.join("\n"), id(height / 2, width / 2))
+        (lines.join("\n"), ids)
     }
 
     #[test]
@@ -475,9 +760,143 @@ mod tests {
         assert_eq!(part_one(&repeated), None);
     }
 
+    /// The part-two example: the example grid with lights 1, 2, 3 at these positions.
+    const EXAMPLE_ANCHORS: [Anchor; 3] = [(1, (11, 20)), (2, (10, 22)), (3, (12, 20))];
+
+    /// Both versions of part two on one input.
+    fn locate_both(input: &str, anchors: &[Anchor; 3], target: u64) -> [Option<Point>; 2] {
+        [
+            Lights::parse(input).and_then(|l| locate_naive(&l, anchors, target)),
+            Grid::parse(input).and_then(|g| locate(&g, anchors, target)),
+        ]
+    }
+
+    #[test]
+    fn test_part_two_example() {
+        let example = advent_of_code::template::read_file("examples", DAY);
+        assert_eq!(
+            locate_both(&example, &EXAMPLE_ANCHORS, 7),
+            [Some((12, 22)); 2]
+        );
+        // Every light of the example (worked out by hand from the picture in the puzzle).
+        for (id, expected) in [
+            (4, (10, 20)),
+            (9, (10, 21)),
+            (2, (10, 22)),
+            (1, (11, 20)),
+            (6, (11, 21)),
+            (5, (11, 22)),
+            (3, (12, 20)),
+            (8, (12, 21)),
+            (7, (12, 22)),
+        ] {
+            let both = locate_both(&example, &EXAMPLE_ANCHORS, id);
+            assert_eq!(both, [Some(expected); 2], "light {id}");
+        }
+    }
+
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        // The real anchors do not fit the 3 × 3 example (lights 1 and 3 would be too far
+        // apart), so there is no answer.
+        let example = advent_of_code::template::read_file("examples", DAY);
+        assert_eq!(part_two(&example), None);
+        assert_eq!(part_two_naive(&example), None);
+    }
+
+    #[test]
+    fn test_part_two_edge_cases() {
+        let example = advent_of_code::template::read_file("examples", DAY);
+        let with_anchor = |id: u64, at: Point| [(1, (11, 20)), (2, (10, 22)), (id, at)];
+        for (anchors, target, expected, why) in [
+            (EXAMPLE_ANCHORS, 1, Some((11, 20)), "target is an anchor"),
+            (EXAMPLE_ANCHORS, 10, None, "target is not a light"),
+            (with_anchor(10, (12, 20)), 7, None, "anchor is not a light"),
+            // 4, 1, 3 form the left column: collinear, the orientation is not fixed.
+            (
+                [(4, (0, 0)), (1, (0, 1)), (3, (0, 2))],
+                7,
+                None,
+                "collinear anchors",
+            ),
+            (
+                [(1, (0, 0)), (1, (0, 0)), (3, (1, 0))],
+                7,
+                None,
+                "repeated anchor",
+            ),
+            (with_anchor(3, (13, 20)), 7, None, "twice the distance"),
+            (with_anchor(3, (12, 21)), 7, None, "skewed grid"),
+        ] {
+            assert_eq!(
+                locate_both(&example, &anchors, target),
+                [expected; 2],
+                "{why}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_part_two_rejects_broken_grids() {
+        let example = advent_of_code::template::read_file("examples", DAY);
+        let fast = |input: &str| Grid::parse(input).and_then(|g| locate(&g, &EXAMPLE_ANCHORS, 7));
+        for input in [
+            "",
+            "1-2,x",
+            "1-2,3,4,5,6",
+            &format!("{}\n4-6", example.trim()), // extra diagonal wire
+            // Wires the parser accepts (nobody gets a fifth wire); only the layout check in
+            // `unfold` catches them.
+            &format!("{}\n4-2", example.trim()), // two corners joined
+            &format!("{}\n1-5", example.trim()), // across the middle row
+            &example.replace("7-8", "7-"),       // missing wire
+            &format!("{}\n10-11", example.trim()), // a second, separate piece
+            "1-2\n2-3\n3-1",                     // a triangle
+            "1-2\n2-3",                          // a path (no corner with two wires at an end)
+        ] {
+            assert_eq!(fast(input), None, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_matches_naive_on_generated_grids() {
+        let mut rng = Rng(42);
+        let sizes = [
+            (2, 2),
+            (3, 3),
+            (2, 5),
+            (5, 2),
+            (4, 7),
+            (10, 3),
+            (9, 9),
+            (41, 41),
+        ];
+        for (width, height) in sizes {
+            for min_id in [1, DENSE_LIMIT, 1 << 40] {
+                for (k, m) in ORIENTATIONS.iter().enumerate() {
+                    let (input, ids) = generate_layout(width, height, min_id, &mut rng);
+                    let at = |i: usize| ((i % width) as i64, (i / width) as i64);
+                    // Random anchors that are not on one line, a random target and shift.
+                    let mut picks = [0; 3];
+                    while {
+                        picks = picks.map(|_| rng.below(ids.len()));
+                        collinear(picks.map(at))
+                    } {}
+                    let target = rng.below(ids.len());
+                    let shift = (rng.below(2001) as i64 - 1000, rng.below(2001) as i64 - 1000);
+                    let world = |i: usize| {
+                        let (x, y) = at(i);
+                        (
+                            m[0][0] * x + m[0][1] * y + shift.0,
+                            m[1][0] * x + m[1][1] * y + shift.1,
+                        )
+                    };
+                    let anchors = picks.map(|i| (ids[i], world(i)));
+                    let both = locate_both(&input, &anchors, ids[target]);
+                    let what = format!("{width}x{height}, min ID {min_id}, orientation {k}");
+                    assert_eq!(both, [Some(world(target)); 2], "{what}");
+                }
+            }
+        }
     }
 }
