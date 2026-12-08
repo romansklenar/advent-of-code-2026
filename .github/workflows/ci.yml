@@ -27,6 +27,10 @@ jobs:
               run: cargo test
             - name: cargo test (template library)
               run: cargo test --lib --features test_lib
+            # Runs every criterion benchmark once (no timing). Each bench first asserts that the
+            # naive and optimised versions agree; in CI it uses the examples (inputs are not committed).
+            - name: cargo test --benches (naive == optimised)
+              run: cargo test --benches
             # uncomment to enable clippy linter
             # - name: cargo clippy
             #   run: cargo clippy -- -D warnings
