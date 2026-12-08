@@ -194,6 +194,19 @@ benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, je
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
 
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `part_one` | 276,3 µs / **41,97 µs** |
+| parse: naivní / finální | 228,2 / 40,9 µs |
+| `part_two_naive` / `part_two` | 255,9 µs / **54,65 µs** |
+| `locate_naive` / `unfold` / `locate` | 29,0 / 13,65 / 13,89 µs |
+
 ## Část 2
 
 **Úloha:** mřížku je potřeba správně natočit. Sousední světla jsou od sebe stejně daleko
@@ -245,7 +258,8 @@ v mřížce na jedné přímce obě verze odmítnou (`None`): natočení pak nem
 nás to netýká.
 
 **Složitost:** parsování O(délka vstupu) (stejné jako v části 1), rozložení O(počet světel)
-× nejvýš 4 dráty, hledání 4 ID jedním průchodem O(počet světel), natočení O(1).
+× nejvýš 4 dráty, hledání 4 ID O(1) (od 8. 12. 2026 přes index ID → uzel, který si `Grid` ponechá z parsování;
+předtím jeden průchod O(počet světel)), natočení O(1).
 Paměť: O(počet světel), 8 alokací (viz DHAT).
 
 **Naivní verze** (`part_two_naive` = `Lights::parse` + `locate_naive`): souřadnice z **dvou BFS**:
@@ -377,3 +391,15 @@ parserů (duplicitní drát, mezery) platí stejně jako v části 1.
 ### Výsledek
 
 Na našem vstupu světlo `2026` leží na `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- `Lights::corners()` sdílí `middle_naive` i `coordinates`; `turn(m, p)` (generická, `i64`
+  i `i128`) nahrazuje tři ručně rozepsané vzorce otočení (naivní verze, `transform`, test).
+  Záloha pro velká ID je `FxHashMap` místo std `HashMap`.
+- **Přijato:** `Grid` si z parsování ponechá index ID → uzel (`DenseIndex` nebo `FxHashMap`),
+  takže `nodes_of` hledá 4 ID za O(1) místo průchodu všemi světly. `locate` 15,21 → 13,80 µs
+  (−10 %), `part_two` 58,2 → 57,8 µs; `parse` 42,5 → 42,3 a `part_one` 45,0 → 43,5 µs (šum).

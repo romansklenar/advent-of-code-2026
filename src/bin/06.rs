@@ -1,6 +1,8 @@
 //! Day 6: Obscured Airfield. Algorithm, optimisations and measurements: `docs/day06.md`.
 
+use advent_of_code::fx::FxHashMap;
 use std::collections::{HashMap, VecDeque};
+use std::ops::{Add, Mul};
 
 advent_of_code::solution!(6);
 
@@ -39,6 +41,15 @@ impl Lights {
         Some(lights)
     }
 
+    /// The four corners of a grid (the only lights with two wires), in node order; `None`
+    /// unless there are exactly four.
+    fn corners(&self) -> Option<[usize; 4]> {
+        let corners: Vec<usize> = (0..self.ids.len())
+            .filter(|&n| self.neighbours[n].len() == 2)
+            .collect();
+        corners.try_into().ok()
+    }
+
     /// Breadth-first distances (in wires) from `start` to every node.
     fn distances(&self, start: usize) -> Vec<usize> {
         let mut dist = vec![usize::MAX; self.ids.len()];
@@ -64,13 +75,7 @@ pub fn part_one_naive(input: &str) -> Option<u64> {
 /// In a square grid the four corners are the only lights with two wires. The middle light is
 /// the one node at the same distance from all four corners (for an odd side length).
 pub fn middle_naive(lights: &Lights) -> Option<u64> {
-    let corners: Vec<usize> = (0..lights.ids.len())
-        .filter(|&n| lights.neighbours[n].len() == 2)
-        .collect();
-    if corners.len() != 4 {
-        return None;
-    }
-    let from_corners: Vec<Vec<usize>> = corners.iter().map(|&c| lights.distances(c)).collect();
+    let from_corners = lights.corners()?.map(|c| lights.distances(c));
     let mut middle = (0..lights.ids.len()).filter(|&n| {
         let d = from_corners[0][n];
         d != usize::MAX && from_corners.iter().all(|dist| dist[n] == d)
@@ -83,14 +88,14 @@ pub fn middle_naive(lights: &Lights) -> Option<u64> {
 /// Marks "no light": a free slot in [`DenseIndex`], an unused wire slot, no previous light.
 const NONE: u32 = u32::MAX;
 
-/// Largest ID that [`DenseIndex`] stores in a plain `Vec`; a larger one switches to a `HashMap`.
+/// Largest ID that [`DenseIndex`] stores in a plain `Vec`; a larger one switches to a hash map.
 const DENSE_LIMIT: u64 = 1 << 20;
 
 /// Why [`Grid::parse_with`] gave up.
 enum ParseError {
     /// Not a list of lights, or not a grid (a light with more than four wires, a wire to itself).
     Invalid,
-    /// An ID too large for [`DenseIndex`]: retry with a `HashMap`.
+    /// An ID too large for [`DenseIndex`]: retry with a hash map.
     TooLarge,
 }
 
@@ -100,6 +105,8 @@ trait NodeIndex {
     fn node(&mut self, id: u64, fresh: u32) -> Result<u32, ParseError>;
     /// Room for about `lights` lights.
     fn reserve(&mut self, lights: usize);
+    /// The node of `id`, if it is a light.
+    fn get(&self, id: u64) -> Option<u32>;
 }
 
 /// IDs are small numbers (here 1..=2026 for 1681 lights), so `index[id]` is a direct lookup
@@ -126,16 +133,52 @@ impl NodeIndex for DenseIndex {
     fn reserve(&mut self, lights: usize) {
         self.0.resize(lights, NONE);
     }
+
+    fn get(&self, id: u64) -> Option<u32> {
+        let slot = *self.0.get(usize::try_from(id).ok()?)?;
+        (slot != NONE).then_some(slot)
+    }
 }
 
 /// Fallback for arbitrary IDs.
-impl NodeIndex for HashMap<u64, u32> {
+impl NodeIndex for FxHashMap<u64, u32> {
     fn node(&mut self, id: u64, fresh: u32) -> Result<u32, ParseError> {
         Ok(*self.entry(id).or_insert(fresh))
     }
 
     fn reserve(&mut self, lights: usize) {
         HashMap::reserve(self, lights);
+    }
+
+    fn get(&self, id: u64) -> Option<u32> {
+        HashMap::get(self, &id).copied()
+    }
+}
+
+/// The index a [`Grid`] keeps from parsing, so [`Grid::nodes_of`] needs no scan.
+enum Index {
+    Dense(DenseIndex),
+    Sparse(FxHashMap<u64, u32>),
+}
+
+impl Index {
+    fn get(&self, id: u64) -> Option<u32> {
+        match self {
+            Index::Dense(index) => NodeIndex::get(index, id),
+            Index::Sparse(index) => NodeIndex::get(index, id),
+        }
+    }
+}
+
+impl From<DenseIndex> for Index {
+    fn from(index: DenseIndex) -> Self {
+        Index::Dense(index)
+    }
+}
+
+impl From<FxHashMap<u64, u32>> for Index {
+    fn from(index: FxHashMap<u64, u32>) -> Self {
+        Index::Sparse(index)
     }
 }
 
@@ -167,22 +210,27 @@ pub struct Grid {
     ids: Vec<u64>,
     neighbours: Vec<[u32; 4]>,
     degree: Vec<u8>,
+    /// Light ID → node.
+    index: Index,
 }
 
 impl Grid {
     /// Parses the same format as [`Lights::parse`], byte by byte. `None` also when a light has
     /// more than four wires (not a grid). Unlike [`Lights::parse`] it does not skip a repeated
     /// wire (each wire is listed once in the input) and does not accept spaces around IDs.
-    /// Small IDs use [`DenseIndex`], larger ones a `HashMap`.
+    /// Small IDs use [`DenseIndex`], larger ones an `FxHashMap`.
     pub fn parse(input: &str) -> Option<Self> {
         match Self::parse_with(input, DenseIndex::default()) {
             Ok(grid) => Some(grid),
-            Err(ParseError::TooLarge) => Self::parse_with(input, HashMap::new()).ok(),
+            Err(ParseError::TooLarge) => Self::parse_with(input, FxHashMap::default()).ok(),
             Err(ParseError::Invalid) => None,
         }
     }
 
-    fn parse_with(input: &str, mut index: impl NodeIndex) -> Result<Self, ParseError> {
+    fn parse_with<I: NodeIndex + Into<Index>>(
+        input: &str,
+        mut index: I,
+    ) -> Result<Self, ParseError> {
         let bytes = input.as_bytes();
         // About 12 input bytes per light (ID, dash, wire IDs and commas, newline).
         let estimate = bytes.len() / 12 + 1;
@@ -190,6 +238,7 @@ impl Grid {
             ids: Vec::with_capacity(estimate),
             neighbours: Vec::with_capacity(estimate),
             degree: Vec::with_capacity(estimate),
+            index: Index::Dense(DenseIndex::default()), // replaced at the end
         };
         index.reserve(2 * estimate);
         let mut pos = 0;
@@ -219,6 +268,7 @@ impl Grid {
                 }
             }
         }
+        grid.index = index.into();
         Ok(grid)
     }
 
@@ -318,7 +368,7 @@ pub const TARGET: u64 = 2026;
 
 /// The eight ways to rotate or flip a grid: `[[a, b], [c, d]]` maps (x, y) to
 /// (a·x + b·y, c·x + d·y).
-pub const ORIENTATIONS: [[[i64; 2]; 2]; 8] = [
+const ORIENTATIONS: [[[i64; 2]; 2]; 8] = [
     [[1, 0], [0, 1]],
     [[0, -1], [1, 0]],
     [[-1, 0], [0, -1]],
@@ -328,6 +378,12 @@ pub const ORIENTATIONS: [[[i64; 2]; 2]; 8] = [
     [[0, 1], [1, 0]],
     [[0, -1], [-1, 0]],
 ];
+
+/// `m · (x, y)` = (a·x + b·y, c·x + d·y): turns or flips a point by one of the
+/// [`ORIENTATIONS`]. Generic, because [`transform`] does the same in `i128`.
+fn turn<T: Copy + Add<Output = T> + Mul<Output = T>>(m: &[[T; 2]; 2], (x, y): (T, T)) -> (T, T) {
+    (m[0][0] * x + m[0][1] * y, m[1][0] * x + m[1][1] * y)
+}
 
 /// `true` when the three points lie on one line. Such anchors need not fix the orientation (a
 /// grid flipped along that line fits them too), so both versions reject them.
@@ -342,12 +398,7 @@ impl Lights {
     /// distances are `x + y` and `side - x + y`, so `x` and `y` follow from their sum and
     /// difference.
     fn coordinates(&self) -> Option<Vec<Point>> {
-        let corners: Vec<usize> = (0..self.ids.len())
-            .filter(|&n| self.neighbours[n].len() == 2)
-            .collect();
-        if corners.len() != 4 {
-            return None;
-        }
+        let corners = self.corners()?;
         let from_c = self.distances(corners[0]);
         let c2 = *corners[1..].iter().min_by_key(|&&c| from_c[c])?;
         let side = i64::try_from(from_c[c2]).ok()?;
@@ -384,10 +435,8 @@ pub fn locate_naive(lights: &Lights, anchors: &[Anchor; 3], target: u64) -> Opti
         return None;
     }
     // Turn by `m`, then shift so that the first anchor lands where it should.
-    let place = |m: &[[i64; 2]; 2], (x, y): Point| {
-        let (g, w) = (grid[0], anchors[0].1);
-        let turn = |(x, y): Point| (m[0][0] * x + m[0][1] * y, m[1][0] * x + m[1][1] * y);
-        let (turned, first) = (turn((x, y)), turn(g));
+    let place = |m: &[[i64; 2]; 2], p: Point| {
+        let (turned, first, w) = (turn(m, p), turn(m, grid[0]), anchors[0].1);
         (turned.0 - first.0 + w.0, turned.1 - first.1 + w.1)
     };
     let mut fits = ORIENTATIONS
@@ -415,17 +464,13 @@ impl Unfolded {
 }
 
 impl Grid {
-    /// The nodes of the given light IDs, in one pass over all lights.
+    /// The nodes of the given light IDs (one index lookup each); `None` if one is not a light.
     fn nodes_of<const K: usize>(&self, ids: [u64; K]) -> Option<[u32; K]> {
         let mut nodes = [NONE; K];
-        for (node, id) in self.ids.iter().enumerate() {
-            for (slot, wanted) in nodes.iter_mut().zip(&ids) {
-                if id == wanted {
-                    *slot = node as u32;
-                }
-            }
+        for (node, id) in nodes.iter_mut().zip(ids) {
+            *node = self.index.get(id)?;
         }
-        nodes.iter().all(|&n| n != NONE).then_some(nodes)
+        Some(nodes)
     }
 
     /// Lays the grid out row by row, starting at a corner. `None` if the lights do not form a
@@ -562,10 +607,11 @@ fn transform(grid: [Point; 3], anchors: &[Anchor; 3], target: Point) -> Option<P
     {
         return None;
     }
-    let d = (i128::from(target.0) - g0.0, i128::from(target.1) - g0.1);
-    let x = w0.0 + m[0][0] * d.0 + m[0][1] * d.1;
-    let y = w0.1 + m[1][0] * d.0 + m[1][1] * d.1;
-    Some((i64::try_from(x).ok()?, i64::try_from(y).ok()?))
+    let (x, y) = turn(
+        &m,
+        (i128::from(target.0) - g0.0, i128::from(target.1) - g0.1),
+    );
+    Some((i64::try_from(w0.0 + x).ok()?, i64::try_from(w0.1 + y).ok()?))
 }
 
 /// Unfolds the grid row by row ([`Grid::unfold`]) and solves the orientation from the anchors
@@ -865,11 +911,8 @@ mod tests {
                     let target = rng.below(ids.len());
                     let shift = (rng.below(2001) as i64 - 1000, rng.below(2001) as i64 - 1000);
                     let world = |i: usize| {
-                        let (x, y) = at(i);
-                        (
-                            m[0][0] * x + m[0][1] * y + shift.0,
-                            m[1][0] * x + m[1][1] * y + shift.1,
-                        )
+                        let (x, y) = turn(m, at(i));
+                        (x + shift.0, y + shift.1)
                     };
                     let anchors = picks.map(|i| (ids[i], world(i)));
                     let both = locate_both(&input, &anchors, ids[target]);
