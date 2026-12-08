@@ -6,17 +6,34 @@
 //! they are missing (e.g. in CI). Run with `cargo test --test answers` (part of `cargo test`).
 //!
 //! `harness = false` (see Cargo.toml): this file has its own `main`, so the solutions' own
-//! `#[cfg(test)]` modules, included below via `#[path]`, are not compiled and run a second time.
+//! `#[cfg(test)]` modules, included below via `include_solution!`, are not compiled and run a
+//! second time.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
+/// `days!(day01 = "../src/bin/01.rs", …)`: includes every listed solution as a module and
+/// generates `solve`, which finds the day by the module name (`dayNN` for day `NN`) and runs
+/// both parts.
+/// Adding a day means adding one entry. (The path has to be spelled out: `#[path]` takes only
+/// a plain literal, see `include_solution!` in `src/lib.rs`.)
 macro_rules! days {
-    ($($module:ident = $file:literal),* $(,)?) => {
-        $(
-            #[path = $file]
-            #[allow(dead_code, unused_imports)] // `main`, `DAY` and unused helpers
-            mod $module;
-        )*
+    ($($module:ident = $path:literal),* $(,)?) => {
+        $(advent_of_code::include_solution!($module = $path);)*
+
+        /// Runs one part of one day on its real input; `None` if the day or part is unknown.
+        fn solve(day: &str, part: &str, input: &str) -> Option<String> {
+            $(
+                if stringify!($module).strip_prefix("day") == Some(day) {
+                    return match part {
+                        "1" => Some(render($module::part_one(input))),
+                        "2" => Some(render($module::part_two(input))),
+                        _ => None,
+                    };
+                }
+            )*
+            None
+        }
     };
 }
 
@@ -33,29 +50,6 @@ days!(
 
 fn render<T: Display>(answer: Option<T>) -> String {
     answer.map_or_else(|| "None".to_string(), |value| value.to_string())
-}
-
-/// Runs one part of one day on its real input.
-fn solve(day: &str, part: &str, input: &str) -> Option<String> {
-    Some(match (day, part) {
-        ("01", "1") => render(day01::part_one(input)),
-        ("01", "2") => render(day01::part_two(input)),
-        ("02", "1") => render(day02::part_one(input)),
-        ("02", "2") => render(day02::part_two(input)),
-        ("03", "1") => render(day03::part_one(input)),
-        ("03", "2") => render(day03::part_two(input)),
-        ("04", "1") => render(day04::part_one(input)),
-        ("04", "2") => render(day04::part_two(input)),
-        ("05", "1") => render(day05::part_one(input)),
-        ("05", "2") => render(day05::part_two(input)),
-        ("06", "1") => render(day06::part_one(input)),
-        ("06", "2") => render(day06::part_two(input)),
-        ("07", "1") => render(day07::part_one(input)),
-        ("07", "2") => render(day07::part_two(input)),
-        ("08", "1") => render(day08::part_one(input)),
-        ("08", "2") => render(day08::part_two(input)),
-        _ => return None,
-    })
 }
 
 /// `day part answer`: the answer is the rest of the line (trimmed), so it may contain spaces.
@@ -87,6 +81,8 @@ fn main() {
         return;
     };
     let (mut checked, mut skipped, mut failed) = (0, 0, Vec::new());
+    // Each day's input is read once, for both parts (`None`: missing).
+    let mut inputs: HashMap<&str, Option<String>> = HashMap::new();
     for line in answers
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
@@ -95,17 +91,20 @@ fn main() {
             failed.push(format!("malformed line in data/answers.txt: {line:?}"));
             continue;
         };
-        let Ok(input) = std::fs::read_to_string(format!("data/inputs/{day}.txt")) else {
+        let input = inputs
+            .entry(day)
+            .or_insert_with(|| std::fs::read_to_string(format!("data/inputs/{day}.txt")).ok());
+        let Some(input) = input else {
             skipped += 1;
             continue;
         };
-        match solve(day, part, &input) {
+        match solve(day, part, input) {
             Some(actual) if actual == expected => checked += 1,
             Some(actual) => failed.push(format!(
                 "day {day} part {part}: expected {expected}, got {actual}"
             )),
             None => failed.push(format!(
-                "day {day} part {part}: not wired up in tests/answers.rs"
+                "day {day} part {part}: not listed in `days!` in tests/answers.rs"
             )),
         }
     }
