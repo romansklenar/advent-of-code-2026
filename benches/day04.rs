@@ -1,12 +1,10 @@
 //! Criterion benchmarks for day 4. Run with `cargo bench --bench day04`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-#[path = "../src/bin/04.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day04;
+advent_of_code::include_solution!(day04 = "../src/bin/04.rs");
 
 fn bench_day04(c: &mut Criterion) {
     let input = advent_of_code::bench_input(4, None);
@@ -53,12 +51,7 @@ fn bench_day04(c: &mut Criterion) {
                 .sum::<usize>()
         })
     });
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day04::part_one_naive(black_box(&input)))
-    });
-    group.bench_function("part_one", |b| {
-        b.iter(|| day04::part_one(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day04::part_one_naive, day04::part_one,);
     group.finish();
 
     // Part two: the whole document is one barcode. Both versions must agree first.
@@ -74,10 +67,8 @@ fn bench_day04(c: &mut Criterion) {
         .collect();
 
     let mut group = c.benchmark_group("day04_part2");
-    group.bench_function("flatten", |b| b.iter(|| day04::flatten(black_box(&input))));
-    group.bench_function("min_period_naive", |b| {
-        b.iter(|| day04::min_period_naive(black_box(&raw)))
-    });
+    advent_of_code::bench_fns!(group, &input, day04::flatten);
+    advent_of_code::bench_fns!(group, &raw, day04::min_period_naive);
     // Checking only the answer: the strided walk (`classes_fit` over all classes) vs. chunks.
     group.bench_function("answer_strided", |b| {
         b.iter(|| day04::classes_fit(black_box(&codes), answer, answer))
@@ -110,12 +101,7 @@ fn bench_day04(c: &mut Criterion) {
                 .unwrap()
         })
     });
-    group.bench_function("part_two_naive", |b| {
-        b.iter(|| day04::part_two_naive(black_box(&input)))
-    });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day04::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day04::part_two_naive, day04::part_two,);
     group.finish();
 }
 
