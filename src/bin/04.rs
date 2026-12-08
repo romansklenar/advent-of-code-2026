@@ -205,8 +205,85 @@ fn period(planes: &Planes, line: &[u8]) -> usize {
     }
 }
 
-pub fn part_two(_input: &str) -> Option<u64> {
-    None
+/// Straightforward version of part two: drop the line breaks, validate the colours, then
+/// `min_period_naive` on the one long barcode. An empty document needs 0 instructions.
+pub fn part_two_naive(input: &str) -> Option<u64> {
+    let barcode: Vec<u8> = input
+        .bytes()
+        .filter(|&c| c != b'\n' && c != b'\r')
+        .collect();
+    if !barcode.iter().all(|c| b"roygbv?".contains(c)) {
+        return None;
+    }
+    if barcode.is_empty() {
+        return Some(0);
+    }
+    Some(min_period_naive(&barcode) as u64)
+}
+
+/// Colour codes of the whole document as one barcode (`?` = 0), line breaks dropped; `None` for
+/// an unknown byte. One `CODE` lookup per byte, as in `part_one`.
+pub fn flatten(input: &str) -> Option<Vec<u8>> {
+    let mut codes = Vec::with_capacity(input.len());
+    for &c in input.as_bytes() {
+        let code = CODE[c as usize];
+        if code <= MAX_COLOUR {
+            codes.push(code);
+        } else if code == INVALID {
+            return None;
+        }
+    }
+    Some(codes)
+}
+
+/// How many residue classes `classes_fit` tries before the full check (chosen by benchmark).
+const PREFIX_CLASSES: usize = 4;
+
+/// Cheap rejection: `true` when the first `classes` residue classes of period `p` each hold at
+/// most one colour. Walks one class at a time (stride `p`) and stops at the first conflict;
+/// for a wrong `p` that is usually within a few positions of class 0.
+pub fn classes_fit(codes: &[u8], p: usize, classes: usize) -> bool {
+    (0..p.min(classes)).all(|start| {
+        let mut colour = 0;
+        codes[start..].iter().step_by(p).all(|&c| {
+            if colour == 0 {
+                colour = c;
+            }
+            c == 0 || c == colour
+        })
+    })
+}
+
+/// Full check of period `p`: walk the barcode in chunks of `p` positions, so position `j` of every
+/// chunk is class `j`. `slots[j]` holds the colour of class `j` so far (0 = none yet; reused buffer,
+/// no allocation per call once it is large enough). The inner loop has no branches, so the
+/// compiler can vectorise it; the only branch is the early exit after each chunk.
+pub fn period_fits(codes: &[u8], p: usize, slots: &mut Vec<u8>) -> bool {
+    let (first, rest) = codes.split_at(p.min(codes.len()));
+    slots.clear();
+    slots.extend_from_slice(first);
+    rest.chunks(p).all(|chunk| {
+        let mut conflict = false;
+        for (slot, &c) in slots.iter_mut().zip(chunk) {
+            conflict |= (c != 0) & (*slot != 0) & (c != *slot);
+            *slot = if *slot == 0 { c } else { *slot };
+        }
+        !conflict
+    })
+}
+
+/// Optimised version of part two: flatten once, then try `p = 1, 2, …`; each candidate first
+/// passes the cheap `classes_fit` filter, only the survivors get the full `period_fits` check.
+pub fn part_two(input: &str) -> Option<u64> {
+    let codes = flatten(input)?;
+    if codes.is_empty() {
+        return Some(0);
+    }
+    let mut slots = Vec::new();
+    let p = (1..=codes.len())
+        .find(|&p| classes_fit(&codes, p, PREFIX_CLASSES) && period_fits(&codes, p, &mut slots))
+        .unwrap_or(1);
+    Some(p as u64)
 }
 
 #[cfg(test)]
@@ -349,7 +426,111 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        let input = advent_of_code::template::read_file_part("examples", DAY, 2);
+        assert_eq!(part_two_naive(&input), Some(16));
+        assert_eq!(part_two(&input), Some(16));
+        // Part one of the same file: the lines as separate barcodes.
+        assert_eq!(part_one(&input), part_one_naive(&input));
+    }
+
+    /// Asserts that both versions of part two give `expected`.
+    fn check_part_two(input: &str, expected: Option<u64>) {
+        assert_eq!(part_two_naive(input), expected, "naive: {input:?}");
+        assert_eq!(part_two(input), expected, "optimised: {input:?}");
+    }
+
+    #[test]
+    fn test_part_two_edge_cases() {
+        check_part_two("", Some(0));
+        check_part_two("\n\n", Some(0));
+        check_part_two("???\n??", Some(1)); // all illegible
+        check_part_two("r", Some(1));
+        check_part_two("rr\nr\n?r", Some(1)); // one colour only
+        check_part_two("rg\nrg\nr", Some(2)); // the period runs across line breaks
+        check_part_two("r?\n?g", Some(2)); // only shift 3 conflicts: p = 1 fails, p = 2 works
+        check_part_two("rg\r\nrg\r\n", Some(2)); // Windows line endings
+        check_part_two("rgb\nrx", None); // unknown colour
+        check_part_two("rg b", None); // a space is not a line break
+        // Only the first and the last position are known: shift 99 is the only bad one,
+        // so every divisor of 99 fails and 2 (no multiple equals 99) is the answer.
+        check_part_two(&format!("r{}g", "?".repeat(98)), Some(2));
+        // Every residue class mod 7 has a different colour or `?`: the answer is the period.
+        check_part_two(&"rgbyov?".repeat(30), Some(7));
+    }
+
+    /// Straightforward reference: does period `p` fit? (No early exit, no filter.)
+    fn fits_reference(codes: &[u8], p: usize) -> bool {
+        let mut slots = vec![0; p];
+        codes.iter().enumerate().all(|(i, &c)| {
+            let slot = &mut slots[i % p];
+            if *slot == 0 {
+                *slot = c;
+            }
+            c == 0 || c == *slot
+        })
+    }
+
+    #[test]
+    fn test_period_checks_match_reference_for_every_p() {
+        // `period_fits` must be right for *every* `p`, not just the answer: in `part_two` the
+        // `classes_fit` filter would hide its mistakes on wrong `p`.
+        let mut seed = 42;
+        let mut slots = Vec::new();
+        for len in [1, 2, 5, 31, 64, 65, 100] {
+            for unknown in [0, 60, 95] {
+                let text = barcode(&mut seed, len, 3, unknown);
+                let codes = flatten(&text).unwrap();
+                for p in 1..=len {
+                    let expected = fits_reference(&codes, p);
+                    assert_eq!(period_fits(&codes, p, &mut slots), expected, "{text} p={p}");
+                    if expected {
+                        assert!(classes_fit(&codes, p, PREFIX_CLASSES), "{text} p={p}");
+                    }
+                    assert_eq!(classes_fit(&codes, p, p), expected, "{text} p={p}");
+                }
+            }
+        }
+    }
+
+    /// A document whose single barcode repeats a random base of `period` colours, with `?` in
+    /// `unknown` percent of positions, cut into lines of 1–8 characters.
+    fn periodic_document(seed: &mut u64, len: usize, period: usize, unknown: u64) -> String {
+        let base = barcode(seed, period, 6, 0).into_bytes();
+        let mask = barcode(seed, len, 1, unknown).into_bytes();
+        let mut text = String::new();
+        let mut line = 0;
+        for i in 0..len {
+            text.push(if mask[i] == b'?' {
+                '?'
+            } else {
+                base[i % period] as char
+            });
+            line += 1;
+            if line == 1 + (*seed >> 40) as usize % 8 || i + 1 == len {
+                text.push('\n');
+                line = 0;
+                barcode(seed, 1, 1, 0); // advance the generator
+            }
+        }
+        text
+    }
+
+    #[test]
+    fn test_part_two_matches_naive_on_generated_input() {
+        let mut seed = 2026;
+        for len in [1, 7, 64, 200, 1000] {
+            for unknown in [0, 50, 90, 99] {
+                // Random barcodes (answer usually close to the length) …
+                let text = barcode(&mut seed, len, 6, unknown);
+                assert_eq!(part_two(&text), part_two_naive(&text), "{text}");
+                // … and periodic ones (answer at most `period`, often smaller with many `?`).
+                for period in [1, 3, 10, 37] {
+                    let text = periodic_document(&mut seed, len, period, unknown);
+                    let expected = part_two_naive(&text);
+                    assert!(expected.unwrap() <= period as u64, "{text}");
+                    assert_eq!(part_two(&text), expected, "{text}");
+                }
+            }
+        }
     }
 }
