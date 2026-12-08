@@ -65,5 +65,45 @@ fn bench_day08(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, bench_day08);
+/// Part two: the password 10^14 letters further. The naive version still builds ~28 MB, so it
+/// gets a smaller sample.
+fn bench_part_two(c: &mut Criterion) {
+    let input = input();
+    let expected = day08::part_two_naive(&input);
+    assert!(expected.is_some());
+    assert_eq!(day08::part_two(&input), expected);
+    let per_letter = day08::shifted_password(&input, day08::OFFSET, day08::password);
+    assert_eq!(per_letter, expected);
+
+    let mut group = c.benchmark_group("day08_part2");
+    group.bench_function("part_two_per_letter", |b| {
+        b.iter(|| day08::shifted_password(black_box(&input), day08::OFFSET, day08::password))
+    });
+    group.bench_function("part_two", |b| {
+        b.iter(|| day08::part_two(black_box(&input)))
+    });
+    group.sample_size(10);
+    group.bench_function("part_two_naive", |b| {
+        b.iter(|| day08::part_two_naive(black_box(&input)))
+    });
+    group.finish();
+
+    // A long password (10 000 letters at 10^14): how both readers scale with the length.
+    let seed = day08::parse(&input).unwrap().seed;
+    let begin = day08::OFFSET + 1_238;
+    assert_eq!(
+        day08::password(seed, begin, 10_000),
+        day08::password_runs(seed, begin, 10_000)
+    );
+    let mut group = c.benchmark_group("day08_part2_long");
+    group.bench_function("per_letter", |b| {
+        b.iter(|| day08::password(black_box(seed), black_box(begin), 10_000))
+    });
+    group.bench_function("runs", |b| {
+        b.iter(|| day08::password_runs(black_box(seed), black_box(begin), 10_000))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, bench_day08, bench_part_two);
 criterion_main!(benches);

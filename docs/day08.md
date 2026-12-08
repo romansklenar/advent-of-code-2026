@@ -201,4 +201,167 @@ Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách
 
 ## Část 2
 
-Odemkne se až po odeslání správné odpovědi na část 1.
+**Úloha:** stejný seed, stejný algoritmus prodlužování i délka hesla, jen začátek hesla se posune
+o 10¹⁴ (sto bilionů) písmen dál. Příklad ze zadání: seed `abcde`, začátek 60 + 10¹⁴, 8 písmen →
+`edebcaac`.
+
+Naivní stavění řetězce tu nepřipadá v úvahu: řetězec by musel mít ~10¹⁴ bajtů, tj. **100 TB**,
+a to i pro příklad. Zpětné mapování z části 1 (`letter_at`) ale s pozicí nemá problém: počet
+skoků roste jen jako `log log p`. Část 2 je tedy hlavně o tom, jak výsledek **nezávisle ověřit**,
+a o jedné optimalizaci, kterou v části 1 nemělo smysl dělat.
+
+### Přetečení a typy
+
+- Pozice 10¹⁴ + 1 238 se vejde do `u64` s obrovskou rezervou (`u64::MAX ≈ 1,8 · 10¹⁹`).
+  `full_steps` stejně počítá `8q + 1` v `u128`, takže i tady je přesná.
+- Posun se přičítá přes `checked_add` (`shifted_password`): `parse` přijme start až do
+  `u64::MAX` a obyčejné `+` by v debug buildu zpanikařilo. Takový vstup vrátí `None` (test
+  `test_part_two_edge_cases`).
+- Návratový typ je `Option<String>` jako v části 1 (heslo jsou písmena, ne číslo).
+
+### Algoritmus 1: jeden skok + postavený začátek (`part_two_naive`, `password_naive`)
+
+Nejjednodušší věc, která ještě jde spočítat. Odvození:
+
+1. Písmeno na pozici `p ≥ s` je kopií písmene na pozici `2k − j` (viz část 1), kde `k` je blok
+   a `j` offset v něm.
+2. Pro `p ≈ 10¹⁴` je `k ≈ √(2p) ≈ 1,41 · 10⁷`, takže `2k − j ≤ 2k ≈ 2,83 · 10⁷`.
+3. Stačí tedy **jeden** skok zpět a pak číst z řetězce postaveného naivně (`extend_naive`) do
+   délky ~2,8 · 10⁷ písmen, tj. ~28 MB. To se dá.
+4. Blok `k` hledáme bez odmocniny: procházíme kroky jeden po druhém (`block_start += k + 1`), dokud
+   pozice neleží v bloku. Pro další písmena hesla pokračujeme od nalezeného bloku.
+
+**Složitost:** čas i paměť O(`√begin + length`): ~1,4 · 10⁷ iterací hledání bloku a ~2,8 · 10⁷
+bajtů řetězce. Na skutečném vstupu ~29 ms (release). Je to „naivní“ referenční verze: jiná cesta
+k bloku (lineární procházka místo `isqrt`) a písmena se čtou ze skutečně postaveného řetězce.
+
+### Algoritmus 2: zpětné mapování po písmenech (`password` z části 1)
+
+`shifted_password(input, OFFSET, password)`: totéž co `part_one`, jen se start posune. Cesty
+(pozice od 0, `s = 8`):
+
+| Pozice | Cesta | Skoků |
+|---|---|---|
+| 10¹⁴ + 1 238 (začátek našeho hesla) | → 26 533 220 → 13 326 → 209 → 27 → 6 | 5 |
+| 10¹⁴ + 59 (začátek hesla v příkladu, `s = 5`) | → 26 534 396 → 12 147 → 258 → 44 → 13 → 4 | 6 |
+
+Každé písmeno tedy stojí 5–6 skoků a v každém je `u128::isqrt`. Spočítáno skriptem (replika
+algoritmu v Pythonu): pro našich 16 písmen je to **89 odmocnin**, pro 8 písmen příkladu 50.
+
+**Složitost:** čas O(`length · log log begin`), paměť jen výsledných `length` bajtů.
+
+### Algoritmus 3 (finální): mapování celých úseků (`part_two`, `password_runs`)
+
+Tohle byla otevřená otázka z části 1. Pozorování: uvnitř jednoho bloku jdou sousední pozice na
+sousední pozice **pozpátku** (offset `j` → `2k − j`, offset `j + 1` → `2k − j − 1`). Úsek hesla,
+který leží v bloku `k` na offsetech `j … j + n − 1`, je tedy otočená kopie úseku
+`2k − j − (n − 1) … 2k − j`. Funkce `fill_runs`:
+
+1. Část okna, která leží v seedu, zkopíruje přímo.
+2. Jinak spočítá `k` a `j` pro první pozici (jedna `isqrt`), vezme `n` = kolik písmen okna ještě
+   zbývá do konce bloku (`k − j + 1`, nejvýš zbytek okna).
+3. Ten úsek naplní **rekurzivně** z cílového úseku a pak ho otočí na místě (`reverse`).
+4. Pokračuje zbytkem okna (další blok).
+
+Na úrovni 10¹⁴ mají bloky ~1,4 · 10⁷ písmen (z našeho začátku zbývá do konce bloku
+12 391 086 písmen), takže 16písmenné okno se celé vejde do jednoho bloku a místo 16 odmocnin se
+počítá jedna. Okno se dělí, až když narazí na hranici bloku. Spočítáno replikou `fill_runs`
+v Pythonu pro náš začátek: na úrovních 10¹⁴, ~2,7 · 10⁷ a ~13 000 zůstává okno celé (1 odmocnina
+na úroveň), rozpadne se až na úrovni ~200 (kusy 4 + 12 písmen) a níž; celkem **15 odmocnin**
+místo 89. Pro příklad také 15 místo 50. Rekurze má hloubku jako počet skoků (~5–6); na každé úrovni
+se okno délky `L` rozpadne nejvýš na `⌈L / délka bloku⌉ + 1` kusů.
+
+**Složitost:** O(`počet úseků · log log begin + length`), pro krátké heslo prakticky
+O(`log log begin + length`); paměť jen výsledných `length` bajtů (rekurze pracuje přímo
+v podřezech výsledku, nic dalšího nealokuje).
+
+### Optimalizace a proč
+
+Časy z criterionu, jedna sada `cargo bench --bench day08 -- day08_part2`. **Pozor:** stroj byl
+silně vytížený (load average ≈ 22, sedm dalších agentů souběžně kompilovalo a měřilo), absolutní
+čísla jsou proto zašuměná; porovnávat má smysl jen verze v tomtéž běhu. Lead to později přeměří
+postupně.
+
+| Verze | `day08_part2` (16 písmen od 10¹⁴ + 1 239) | `day08_part2_long` (10 000 písmen) | DHAT | Co se změnilo |
+|---|---|---|---|---|
+| `part_two_naive` | 28,7 ms | – | neměřeno (odhad níže) | 1 skok + 28 MB řetězce |
+| `part_two_per_letter` (`password`) | 1,51 µs | 1,01 ms | – | zpětné mapování po písmenech |
+| **`part_two`** (`password_runs`) | **437 ns** | **117 µs** | **16 B / 1 alokace** | mapování celých úseků |
+
+První (zahozená) sada měření, rovněž pod zátěží: 1,55 µs → 518 ns a 1,02 ms → 132 µs; poměry
+sedí. `cargo solve 8 --release` (jedno studené spuštění): část 2 1,7 µs (s `password` 2,5 µs).
+`cargo time 8`: část 2 400 ns (průměr přes ~2 mil. opakování), část 1 501 ns.
+
+Proč a co jsme se naučili:
+- **Zpětné mapování po písmenech je ~19 000× rychlejší než naivní verze** (28,7 ms → 1,51 µs)
+  a nepotřebuje 28 MB paměti. Naivní verze utratí čas hlavně stavěním 28 MB řetězce po bajtech
+  a lineárním hledáním bloku (1,4 · 10⁷ iterací); to je **hypotéza** z počtu operací,
+  neprofilovali jsme, která z těch dvou částí převažuje.
+- Proti části 1 (0,42 µs) je `part_two_per_letter` ~3,5× pomalejší: 5 skoků místo 3–4 a odmocnina
+  z větších čísel. Že `u128::isqrt` je pro větší čísla dražší, je **hypotéza**
+  (`day08_letter_at` v části 1 to naznačuje: 16 ns na pozici 1 238, 87 ns na 10¹⁸).
+- **Mapování úseků je ~3,5× rychlejší na 16 písmenech** (1,51 µs → 437 ns) a ~8,7× na 10 000
+  písmenech (1,01 ms → 117 µs). Místo 89 odmocnin (16 písmen × 5–6 skoků) jich je 15: jedna
+  na každý úsek na každé úrovni (spočítáno, viz výše). Že právě úspora odmocnin vysvětluje
+  zrychlení, je **hypotéza** (sedí řádově, neprofilovali jsme). Přibyla jen `reverse` krátkých úseků, která je levná. Na
+  10 000 písmenech vychází ~12 ns na písmeno; zbytek času jsou **pravděpodobně** (neměřeno)
+  nízké úrovně, kde jsou bloky krátké a okno se rozpadá na mnoho kusů.
+- Část 1 jsme na `password_runs` nepřepínali: zadání bylo neměnit její chování, a s 3–4 skoky by
+  zisk byl menší (neměřeno).
+
+### Zamítnuté pokusy
+
+- **Postavit celý řetězec** (`part_one_naive` s posunutým startem): 10¹⁴ bajtů ≈ 100 TB, nejde
+  ani pro příklad. Proto `part_two_naive` dělá jeden skok.
+- **`u64::isqrt` místo `u128`** (pro `q < 2⁶⁰`, zde `q ≈ 10¹⁴`): v části 1 vyšla nejednoznačně
+  a po přechodu na mapování úseků se počítá jen 15 odmocnin, takže by ušetřila nanejvýš desítky
+  ns (odhad). Neměřili jsme ji znovu (otevřená otázka).
+
+### Nezávislé ověření výsledku
+
+1. `part_two_naive` == `part_two` == `password` na skutečném vstupu (benchmark to před měřením
+   ověřuje `assert_eq!`) a na příkladu, kde zadání odpověď přímo uvádí (`edebcaac`, test
+   `test_part_two`). Příklad je jediná kontrola z primárního zdroje, která by chytila záměnu
+   indexování od 0 a od 1 v tomto měřítku.
+2. Krátký skript v Pythonu (mimo repozitář, `python3 -I`, celá čísla s libovolnou přesností):
+   řetězec staví simulací přes řezy `bytearray`, blok hledá **binárním vyhledáváním** přes
+   `T(k)` (žádná odmocnina) a kontroluje `T(k) ≤ q < T(k + 1)`, pak udělá jeden skok a čte
+   z postaveného řetězce. Sám sebe ověří na příkladu (část 1 `dceacbed`, část 2 `edebcaac`) a na
+   našem vstupu dá pro část 1 přijatou odpověď a pro část 2 totéž co Rust.
+
+### Testy
+
+`cargo test --bin 08` má teď **15 testů** (11 z části 1 + 4 nové, `test_part_two` je přepsaný):
+- `test_part_two`: příklad ze zadání (`edebcaac`) pro všechny tři verze;
+- `test_offset_zero_is_part_one`: s posunem 0 dají všechny tři čtecí funkce výsledek části 1;
+- `test_readers_match_built_string`: všechny tři čtecí funkce proti naivně postavenému řetězci
+  (20 000 písmen) pro 9 seedů, začátky 0–399 (i uvnitř seedu) a kolem 19 000, délky 0–300, takže
+  okna přecházejí přes hranice bloků i přes konec seedu;
+- `test_readers_agree_far_away`: pozice 10¹², okno přes hranici bloku těsně u 10¹² a 10¹⁴ + 1 238
+  pro 7 náhodných seedů; tam se řetězec postavit nedá, ale `password_naive` staví jen ~√pozice;
+- `test_part_two_edge_cases`: seed délky 1 (`None` pro 10¹⁴, `xx`, `None` pro 3 písmena), start
+  u `u64::MAX` (posun přeteče → `None`, žádná panika), prázdné okno.
+
+### Benchmark a profilování
+
+- `cargo bench --bench day08`: nové skupiny `day08_part2` (naivní / po písmenech / úseky na
+  skutečném vstupu; naivní má `sample_size(10)`, protože jedna iterace trvá desítky ms)
+  a `day08_part2_long` (10 000 písmen od 10¹⁴ + 1 238). Před měřením se ověří, že verze dávají
+  stejný výsledek.
+- `cargo solve 8 --dhat` → `dhat-heap-08-part2.json`: **16 B v 1 alokaci**, špička i konec
+  16 B. Je to jen výsledné heslo: `vec![0; length]` v `password_runs`, které `String::from_utf8`
+  převezme bez kopírování. Rekurze nic nealokuje.
+- Naivní verzi DHATem neměříme (`cargo solve --dhat` profiluje jen `part_two`). **Odhad**
+  (nespočítáno nástrojem): `Vec` cílů 16 × 8 = 128 B a řetězec ~2,8 · 10⁷ B, který při
+  zdvojování kapacity skončí na 2²⁵ B ≈ 33,5 MB; celkem alokováno ~67 MB.
+
+### Otevřené otázky
+
+- Zrychlila by `u64::isqrt` (nebo odhad `k` z předchozí úrovně) ještě `password_runs`? Odmocnin
+  je teď 15, takže zisk by byl malý.
+- Na dlouhých heslech (10 000 písmen) je ~12 ns na písmeno. Kde přesně ten čas je (nízké úrovně
+  s krátkými bloky?) jsme neprofilovali.
+
+### Výsledek
+
+Na našem vstupu `<answer>` (zatím neodesláno).
