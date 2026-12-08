@@ -5,7 +5,7 @@ use crate::template::{Day, aoc_cli};
 pub fn handle(day: Day) {
     if aoc_cli::check().is_err() {
         eprintln!(
-            "command \"aoc\" not found or not callable. Try running \"cargo install aoc-cli\" to install it."
+            "command \"aoc\" not found or not callable. Try running \"cargo install aoc-cli --version 0.12.0 --locked\" to install it."
         );
         process::exit(1);
     }

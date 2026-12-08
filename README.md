@@ -49,10 +49,16 @@ cargo scaffold <day>
 
 Individual solutions live in the `./src/bin/` directory as separate binaries. _Inputs_ and _examples_ live in the the `./data` directory.
 
-Every [solution](https://github.com/fspoettel/advent-of-code-rust/blob/main/src/template.txt) has _tests_ referencing its _example_ file in `./data/examples`. Use these tests to develop and debug your solutions against the example input. In VS Code, `rust-analyzer` will display buttons for running / debugging these unit tests above the unit test blocks.
+Every [solution](./src/template.txt) has _tests_ referencing its _example_ file in `./data/examples`. Use these tests to develop and debug your solutions against the example input. In VS Code, `rust-analyzer` will display buttons for running / debugging these unit tests above the unit test blocks.
+
+The last day of the event (day 12 since 2025, day 25 before) has no part two, so `scaffold` creates it from [`src/template_last_day.txt`](./src/template_last_day.txt) with `part_one` only.
+
+If the solution file already exists, `scaffold` stops with an error and changes nothing. To replace it with a fresh template, pass `--overwrite`: `cargo scaffold 1 --overwrite`. This also recreates the input and example files empty, so a downloaded input is lost.
 
 > [!TIP]
 > If a day has multiple example inputs, you can use the `read_file_part()` helper in your tests instead of `read_file()`. If this e.g. applies to day 1, you can create a second example file `01-2.txt` and invoke the helper like `let result = part_two(&advent_of_code::template::read_file_part("examples", DAY, 2));`. This supports an arbitrary number of example files.
+
+<a name="download-input-for-a-day"></a>
 
 ### ➡️ Download input for a day
 
@@ -171,7 +177,7 @@ cargo read <day>
 > [!IMPORTANT]
 > This command requires [installing the aoc-cli crate](#configure-aoc-cli-integration).
 
-During december, the `today` shorthand command can be used to:
+Between December 1st and the last day of the event (the 12th since 2025, the 25th before), the `today` shorthand command can be used to:
 
 - scaffold a solution for the current day
 - download its input
@@ -217,10 +223,10 @@ cargo clippy
 
 ### Configure aoc-cli integration
 
-1. Install [`aoc-cli`](https://github.com/scarvalhojr/aoc-cli/) via cargo: `cargo install aoc-cli --version 0.12.0`
+1. Install [`aoc-cli`](https://github.com/scarvalhojr/aoc-cli/) via cargo: `cargo install aoc-cli --version 0.12.0 --locked`
 2. Create the file `<home_directory>/.adventofcode.session` and paste your session cookie into it. To retrieve the session cookie, press F12 anywhere on the Advent of Code website to open your browser developer tools. Look in _Cookies_ under the _Application_ or _Storage_ tab, and copy out the `session` cookie value. [^1]
 
-Once installed, you can use the [download command](#download-input--description-for-a-day), the read command, and automatically submit solutions via the [`--submit` flag](#submitting-solutions).
+Once installed, you can use the [download command](#download-input-for-a-day), the read command, and automatically submit solutions via the [`--submit` flag](#submitting-solutions).
 
 ### Automatically track ⭐️ progress in the readme
 
@@ -258,24 +264,17 @@ If you are not only interested in the runtime of your solution, but also its mem
 cargo solve 1 --dhat
 
 # output:
-#     Running `target/dhat/1`
+#     Running `target/dhat/01`
 # dhat: Total:     276 bytes in 3 blocks
 # dhat: At t-gmax: 232 bytes in 2 blocks
 # dhat: At t-end:  0 bytes in 0 blocks
-# dhat: The data has been saved to dhat-heap.json, and is viewable with dhat/dh_view.html
+# dhat: The data has been saved to dhat-heap-01-part1.json, and is viewable with dhat/dh_view.html
 # Part 1: 9001 (4.1ms)
 ```
 
-The command will output some basic stats to the command-line and generate a `dhat-heap.json` report in the repo root directory.
+The command will output some basic stats to the command-line and generate one report per day and part (e.g. `dhat-heap-01-part1.json`, `dhat-heap-01-part2.json`) in the repo root directory.
 
 You can pass the report a tool like [dh-view](https://nnethercote.github.io/dh_view/dh_view.html) to view a detailed breakdown of heap allocations.
-
-### Use VS Code to debug your code
-
-1.  Install [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) and [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb).
-2.  Set breakpoints in your code. [^3]
-3.  Click _Debug_ next to the unit test or the _main_ function. [^4]
-4.  The debugger will halt your program at the specific line and allow you to inspect the local stack. [^5]
 
 ## Useful crates
 
@@ -291,12 +290,3 @@ Do you have aoc-specific crate recommendations? [Share them!](https://github.com
 [^1]: The session cookie might expire after a while (~1 month) which causes the downloads to fail. To fix this issue, refresh the `.adventofcode.session` file.
 
 [^2]: The session cookie might expire after a while (~1 month) which causes the automated workflow to fail. To fix this issue, refresh the AOC_SESSION secret.
-
-[^3]:
-    <img src="https://user-images.githubusercontent.com/1682504/198838369-453dc22c-c645-4803-afe0-fc50d5a3f00c.png" alt="Set a breakpoint" width="450" />
-
-[^4]:
-    <img alt="Run debugger" src="https://user-images.githubusercontent.com/1682504/198838372-c89369f6-0d05-462e-a4c7-8cd97b0912e6.png" width="450" />
-
-[^5]:
-    <img alt="Inspect debugger state" src="https://user-images.githubusercontent.com/1682504/198838373-36df6996-23bf-4757-9335-0bc4c1db0276.png" width="450" />

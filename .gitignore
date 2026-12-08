@@ -21,9 +21,11 @@ data/inputs/*
 !data/inputs/.keep
 data/puzzles/*
 !data/puzzles/.keep
+# Accepted answers, derived from the private inputs (used by tests/answers.rs)
+data/answers.txt
 
 # Dhat
-dhat-heap.json
+dhat-heap*.json
 
 # Benchmarks
 

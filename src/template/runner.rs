@@ -12,8 +12,9 @@ use crate::template::{ANSI_ITALIC, ANSI_RESET, Day, aoc_cli};
 pub fn run_part<I: Copy, T: Display>(func: fn(I) -> Option<T>, input: I, day: Day, part: u8) {
     let part_str = format!("Part {part}");
 
-    let (result, duration, samples) =
-        run_timed(func, input, |result| print_result(result, &part_str, ""));
+    let (result, duration, samples) = run_timed(func, input, day, part, |result| {
+        print_result(result, &part_str, "")
+    });
 
     print_result(&result, &part_str, &format_duration(&duration, samples));
 
@@ -25,11 +26,20 @@ pub fn run_part<I: Copy, T: Display>(func: fn(I) -> Option<T>, input: I, day: Da
 /// Run a solution part. The behavior differs depending on whether the `--time` flag is passed:
 ///  1. without it, the function is executed once.
 ///  2. with `--time`, the function is benched (approx. 1 second of execution time or 10 samples, whatever takes longer.)
-fn run_timed<I: Copy, T>(func: fn(I) -> T, input: I, hook: impl Fn(&T)) -> (T, Duration, u128) {
+fn run_timed<I: Copy, T>(
+    func: fn(I) -> T,
+    input: I,
+    #[cfg_attr(not(feature = "dhat-heap"), allow(unused_variables))] day: Day,
+    #[cfg_attr(not(feature = "dhat-heap"), allow(unused_variables))] part: u8,
+    hook: impl Fn(&T),
+) -> (T, Duration, u128) {
     let timer = Instant::now();
     let result = {
+        // One report per day and part, so profiling one run does not overwrite another.
         #[cfg(feature = "dhat-heap")]
-        let _profiler = dhat::Profiler::new_heap();
+        let _profiler = dhat::Profiler::builder()
+            .file_name(format!("dhat-heap-{day}-part{part}.json"))
+            .build();
 
         func(input)
     };
@@ -162,7 +172,7 @@ fn submit_result<T: Display>(
 
     if aoc_cli::check().is_err() {
         eprintln!(
-            "command \"aoc\" not found or not callable. Try running \"cargo install aoc-cli\" to install it."
+            "command \"aoc\" not found or not callable. Try running \"cargo install aoc-cli --version 0.12.0 --locked\" to install it."
         );
         process::exit(1);
     }
