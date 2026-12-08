@@ -20,8 +20,9 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 5. Tests, benchmark and profiling for every day (the user is learning how this is done in Rust):
    - unit tests in `src/bin/NN.rs`: the example plus edge cases (`cargo test --bin NN`);
    - criterion benchmark `benches/dayNN.rs` + a `[[bench]]` entry in `Cargo.toml`
-     (`cargo bench --bench dayNN`); the bench includes the solution via `#[path]`, so helpers it
-     measures must be `pub`;
+     (`cargo bench --bench dayNN`); the bench includes the solution with
+     `advent_of_code::include_solution!(dayNN = "../src/bin/NN.rs")` (a `#[path]` module), so helpers it
+     measures must be `pub`; `advent_of_code::bench_fns!` adds one benchmark per listed function;
    - keep the first straightforward version as `*_naive` (pub): tests and the benchmark check
      that the optimised version gives the same result, and the benchmark compares their speed;
    - quick timing: `cargo time NN`; heap profiling: `cargo solve NN --dhat` (writes `dhat-heap-NN-part1.json` and
@@ -36,13 +37,15 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - `part_one` / `part_two` take `&str` and return `Option<T>` for any `T: Display`: `u64` by default
   (the scaffold template), `String` when the answer is not a number (day 6 part two, days 7 and 8).
 - Multiple examples: either files `data/examples/NN-2.txt` read with `read_file_part("examples", DAY, 2)`
-  (days 2, 4, 7), and/or constants inside the test module when there are many small ones (days 2, 3).
+  (days 2, 4, 7), and/or small examples inside the test module: a `const` array when several
+  tests share them (day 3), otherwise an inline array in the test (e.g. days 2, 4, 7).
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
   Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`;
-  days 5 and 7), `advent_of_code::rng::XorShift` (deterministic xorshift64 for randomised
-  tests: `next`, `below`, `shuffle`; days 5–8) and `advent_of_code::bench_input(day,
-  example_part)` (every `benches/dayNN.rs`: the real input, or `data/examples/NN.txt` /
-  `NN-P.txt` when it is missing, e.g. in CI).
+  days 5 and 7, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
+  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–8),
+  `advent_of_code::bench_input(day, example_part)` (every `benches/dayNN.rs`: the real input,
+  or `data/examples/NN.txt` / `NN-P.txt` when it is missing, e.g. in CI) and the macros
+  `include_solution!` / `bench_fns!` (benches and `tests/answers.rs`).
 - Don't edit `src/template/**` except for deliberate, documented local changes. Current ones:
   - `runner.rs` writes one DHAT report per day and part (`dhat-heap-NN-partP.json`);
   - `runner.rs`, `commands/download.rs`, `commands/read.rs`: the aoc-cli install hint pins
@@ -55,8 +58,9 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - Always ask the user before `--submit`.
 - Accepted answers go to `data/answers.txt` (`NN P answer`, gitignored like the inputs).
   `tests/answers.rs` (part of `cargo test`) re-runs every part on the real input and fails if an
-  answer changes, so refactoring cannot silently break a solved day. Wire each new day into
-  its `days!` list and `solve` match, and add its `[[bench]]` entry to `Cargo.toml`.
+  answer changes, so refactoring cannot silently break a solved day. Wire each new day in with
+  one `dayNN = "../src/bin/NN.rs"` entry in its `days!` list (it includes the solution and runs both parts),
+  and add its `[[bench]]` entry to `Cargo.toml`.
 - `cargo scaffold NN` stops with an error if `src/bin/NN.rs` exists; with `--overwrite` it also empties
   `data/inputs/NN.txt` and `data/examples/NN.txt`, so never use `--overwrite` on a day in progress.
 - `data/inputs/` and `data/puzzles/` are gitignored: AoC asks people not to publish inputs. Examples are committed.
