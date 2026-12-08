@@ -139,7 +139,7 @@ Proč a co jsme se naučili:
 - `test_prealloc_is_exact`: `final_len` = skutečná konečná délka naivní verze a `Vec` nikdy
   nerealokuje (`capacity == len`);
 - `test_all_windows_match_naive`: každé okno (start 1–90, délka 0–12) přes příklad a 16
-  náhodných seedů délky 1–8 (vlastní mini generátor xorshift, projekt nemá `rand`); všechny
+  náhodných seedů délky 1–8 (sdílený generátor `advent_of_code::rng::XorShift`, projekt nemá `rand`); všechny
   čtyři verze musí dát totéž, včetně `None`;
 - `test_letter_at_matches_naive_on_long_strings`: 200 000 písmen pro 9 náhodných seedů,
   písmeno po písmenu proti postavenému řetězci;
@@ -181,9 +181,10 @@ Proč a co jsme se naučili:
 
 - Zrychlila by se `full_steps` jiným výpočtem odmocniny (např. `u64::isqrt` nebo odhad z
   předchozího skoku)? Měření pod zátěží bylo nejednoznačné, viz zamítnuté pokusy.
-- Sousední písmena hesla leží většinou ve stejném bloku a mapují se na sousední pozice
-  pozpátku, takže by šlo mapovat celé úseky naráz místo písmeno po písmenu. Při 16 písmenech
-  a ~16 ns na písmeno to nemá smysl; pro dlouhá hesla možná ano (neověřeno).
+- ~~Sousední písmena hesla leží většinou ve stejném bloku a mapují se na sousední pozice
+  pozpátku, takže by šlo mapovat celé úseky naráz místo písmeno po písmenu.~~ Vyřešeno v části 2:
+  `password_runs` / `fill_runs` (viz „Algoritmus 3“ níže) mapuje celé úseky a je dnes finální
+  verzí části 2. Část 1 zůstala u `password` po písmenech (16 písmen, rozdíl zanedbatelný).
 
 ### Výsledek
 
@@ -204,6 +205,19 @@ benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, je
 | `letter_at` na pozici 1238 / 10⁶ / 10¹⁸ | 15,6 / 29,5 / 81,9 ns |
 
 Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
+
+### Po zjednodušení (8. 12. 2026)
+
+Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
+≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
+criterionu; tabulka výše zůstává jako historie.
+
+| Měření | Čas |
+|---|---|
+| `part_one_naive` / `prealloc` / `within` | 1,199 µs / 840 / 636 ns |
+| `part_one` | **400 ns** |
+| `part_two_naive` / po písmenech / `part_two` | 21,08 ms / 1,25 µs / **340 ns** |
+| dlouhé heslo (10 000 písmen): po písmenech / úseky | 734 / 71,5 µs |
 
 ## Část 2
 
@@ -372,3 +386,14 @@ a `test_parse_skips_blank_lines` z code review):
 ### Výsledek
 
 Na našem vstupu `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+
+## Zjednodušení (8. 12. 2026)
+
+Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
+z téhož dne (medián, µs, nic jiného neběželo).
+
+- `extend_naive` a `extend_prealloc` sdílí smyčku `extend_from`; `part_one_naive` je
+  `part_one_with(input, extend_naive)`; `block(q) -> (k, j)` sdílí `letter_at` a `fill_runs`.
+  Testy berou `rng.below(26)`.
+- Střídavě měřeno (staré / nové, ns): `part_one` 402 / 403 / 400 / 402, `part_two`
+  345 / 340 / 335 / 340: v šumu.
