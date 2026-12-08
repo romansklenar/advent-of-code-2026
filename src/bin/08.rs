@@ -42,10 +42,9 @@ pub fn parse(input: &str) -> Option<Params<'_>> {
 
 // --- Naive version: build the whole string -------------------------------------------------
 
-/// Extends the seed until it has at least `min_len` letters. Step `n` (1-based) appends the
-/// `n` letters starting at the `n`-th letter, reversed.
-pub fn extend_naive(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
-    let mut text = seed.to_vec();
+/// Extends `text` (the seed) until it has at least `min_len` letters. Step `n` (1-based)
+/// appends the `n` letters starting at the `n`-th letter, reversed, one `push` at a time.
+fn extend_from(mut text: Vec<u8>, min_len: usize) -> Option<Vec<u8>> {
     let mut step = 1;
     while text.len() < min_len {
         let from = step - 1;
@@ -61,13 +60,15 @@ pub fn extend_naive(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
     Some(text)
 }
 
+/// Extends the seed until it has at least `min_len` letters ([`extend_from`] on a copy of the
+/// seed, so the `Vec` grows as needed).
+pub fn extend_naive(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
+    extend_from(seed.to_vec(), min_len)
+}
+
 /// The first, straightforward solution (kept as the reference for tests and the benchmark).
 pub fn part_one_naive(input: &str) -> Option<String> {
-    let params = parse(input)?;
-    let begin = usize::try_from(params.start - 1).ok()?;
-    let end = begin.checked_add(params.length)?;
-    let text = extend_naive(params.seed, end)?;
-    String::from_utf8(text[begin..end].to_vec()).ok()
+    part_one_with(input, extend_naive)
 }
 
 // --- Building the string, faster -------------------------------------------------------------
@@ -81,7 +82,7 @@ fn triangle(k: u64) -> u128 {
 /// The largest `k` with `T(k) <= q`, i.e. how many whole steps fit into `q` appended letters.
 /// Exact integer maths: `T(k) <= q  ⇔  (2k + 1)² <= 8q + 1`, so `k = (⌊√(8q + 1)⌋ − 1) / 2`.
 /// `8q + 1` does not fit into `u64` for `q` near `u64::MAX`, hence `u128`.
-pub fn full_steps(q: u64) -> u64 {
+fn full_steps(q: u64) -> u64 {
     let root = (8 * u128::from(q) + 1).isqrt();
     ((root - 1) / 2) as u64
 }
@@ -104,19 +105,7 @@ fn final_len(seed_len: usize, min_len: usize) -> usize {
 pub fn extend_prealloc(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
     let mut text = Vec::with_capacity(final_len(seed.len(), min_len));
     text.extend_from_slice(seed);
-    let mut step = 1;
-    while text.len() < min_len {
-        let from = step - 1;
-        let to = from + step;
-        if to > text.len() {
-            return None;
-        }
-        for i in (from..to).rev() {
-            text.push(text[i]);
-        }
-        step += 1;
-    }
-    Some(text)
+    extend_from(text, min_len)
 }
 
 /// Like [`extend_prealloc`], but each step copies the whole block with `extend_from_within`
@@ -139,7 +128,8 @@ pub fn extend_within(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
     Some(text)
 }
 
-/// `part_one_naive` with a different string builder (only for the benchmark).
+/// Part one by building the string with `extend` (the naive version and the benchmark's
+/// variants).
 pub fn part_one_with(input: &str, extend: fn(&[u8], usize) -> Option<Vec<u8>>) -> Option<String> {
     let params = parse(input)?;
     let begin = usize::try_from(params.start - 1).ok()?;
@@ -149,6 +139,13 @@ pub fn part_one_with(input: &str, extend: fn(&[u8], usize) -> Option<Vec<u8>>) -
 }
 
 // --- Without building the string: map each position back into the seed ----------------------
+
+/// The block that holds appended letter number `q` (0-based, `q = pos − seed length`): step
+/// `k + 1` with `k = full_steps(q)`, and the offset `j = q − T(k)` inside it (`0 ..= k`).
+fn block(q: u64) -> (u64, u64) {
+    let k = full_steps(q);
+    (k, q - triangle(k) as u64)
+}
 
 /// The letter at 0-based position `pos` of the (infinitely) extended string.
 ///
@@ -166,9 +163,7 @@ pub fn letter_at(seed: &[u8], mut pos: u64) -> Option<u8> {
         return None;
     }
     while pos >= s {
-        let q = pos - s;
-        let k = full_steps(q);
-        let j = q - triangle(k) as u64;
+        let (k, j) = block(pos - s);
         pos = 2 * k - j;
     }
     Some(seed[pos as usize])
@@ -265,9 +260,7 @@ fn fill_runs(seed: &[u8], begin: u64, out: &mut [u8]) {
             (pos, rest) = (pos + n as u64, tail);
             continue;
         }
-        let q = pos - s;
-        let k = full_steps(q);
-        let j = q - triangle(k) as u64;
+        let (k, j) = block(pos - s);
         // Letters left in this block: offsets j ..= k.
         let n = rest.len().min((k - j + 1) as usize);
         let (head, tail) = rest.split_at_mut(n);
@@ -315,7 +308,7 @@ mod tests {
 
     /// A random seed of `len` lower-case letters.
     fn random_seed(rng: &mut XorShift, len: usize) -> Vec<u8> {
-        (0..len).map(|_| b'a' + (rng.next() % 26) as u8).collect()
+        (0..len).map(|_| b'a' + rng.below(26) as u8).collect()
     }
 
     fn input(seed: &str, start: u64, length: usize) -> String {

@@ -1,12 +1,10 @@
 //! Criterion benchmarks for day 8. Run with `cargo bench --bench day08`.
-//! The solution file is compiled in as a module via `#[path]` (see `benches/day01.rs`).
+//! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
-#[path = "../src/bin/08.rs"]
-#[allow(dead_code, unused_imports)] // `main`, `DAY` and the test module are unused here
-mod day08;
+advent_of_code::include_solution!(day08 = "../src/bin/08.rs");
 
 /// Same seed, but the password starts at letter 1 000 000: shows how the versions scale.
 fn far_input(input: &str) -> String {
@@ -27,17 +25,14 @@ fn bench_inputs(c: &mut Criterion, group_name: &str, input: &str) {
     assert_eq!(day08::part_one_with(input, day08::extend_within), expected);
 
     let mut group = c.benchmark_group(group_name);
-    group.bench_function("parse", |b| b.iter(|| day08::parse(black_box(input))));
-    group.bench_function("part_one_naive", |b| {
-        b.iter(|| day08::part_one_naive(black_box(input)))
-    });
+    advent_of_code::bench_fns!(group, input, day08::parse, day08::part_one_naive,);
     group.bench_function("part_one_prealloc", |b| {
         b.iter(|| day08::part_one_with(black_box(input), day08::extend_prealloc))
     });
     group.bench_function("part_one_within", |b| {
         b.iter(|| day08::part_one_with(black_box(input), day08::extend_within))
     });
-    group.bench_function("part_one", |b| b.iter(|| day08::part_one(black_box(input))));
+    advent_of_code::bench_fns!(group, input, day08::part_one);
     group.finish();
 }
 
@@ -71,13 +66,9 @@ fn bench_part_two(c: &mut Criterion) {
     group.bench_function("part_two_per_letter", |b| {
         b.iter(|| day08::shifted_password(black_box(&input), day08::OFFSET, day08::password))
     });
-    group.bench_function("part_two", |b| {
-        b.iter(|| day08::part_two(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day08::part_two);
     group.sample_size(10);
-    group.bench_function("part_two_naive", |b| {
-        b.iter(|| day08::part_two_naive(black_box(&input)))
-    });
+    advent_of_code::bench_fns!(group, &input, day08::part_two_naive);
     group.finish();
 
     // A long password (10 000 letters at 10^14): how both readers scale with the length.
