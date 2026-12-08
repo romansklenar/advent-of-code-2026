@@ -1,0 +1,396 @@
+//! Day 8: Word Pass. Algorithm, optimisations and measurements: `docs/day08.md`.
+
+advent_of_code::solution!(8);
+
+/// Seed and password window (`start` is 1-based, as in the puzzle).
+pub struct Params<'a> {
+    pub seed: &'a [u8],
+    pub start: u64,
+    pub length: usize,
+}
+
+pub fn parse(input: &str) -> Option<Params<'_>> {
+    let mut seed = None;
+    let mut start = None;
+    let mut length = None;
+    for line in input.lines() {
+        let (key, value) = line.split_once(':')?;
+        let value = value.trim();
+        match key.trim() {
+            "Seed" => seed = Some(value.as_bytes()),
+            "Password start" => start = Some(value.parse().ok()?),
+            "Password length" => length = Some(value.parse().ok()?),
+            _ => return None,
+        }
+    }
+    let params = Params {
+        seed: seed.filter(|s| !s.is_empty())?,
+        start: start.filter(|&s| s >= 1)?,
+        length: length?,
+    };
+    Some(params)
+}
+
+// --- Naive version: build the whole string -------------------------------------------------
+
+/// Extends the seed until it has at least `min_len` letters. Step `n` (1-based) appends the
+/// `n` letters starting at the `n`-th letter, reversed.
+pub fn extend_naive(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
+    let mut text = seed.to_vec();
+    let mut step = 1;
+    while text.len() < min_len {
+        let from = step - 1;
+        let to = from + step;
+        if to > text.len() {
+            return None; // the seed is too short to ever take this step
+        }
+        for i in (from..to).rev() {
+            text.push(text[i]);
+        }
+        step += 1;
+    }
+    Some(text)
+}
+
+/// The first, straightforward solution (kept as the reference for tests and the benchmark).
+pub fn part_one_naive(input: &str) -> Option<String> {
+    let params = parse(input)?;
+    let begin = usize::try_from(params.start - 1).ok()?;
+    let end = begin.checked_add(params.length)?;
+    let text = extend_naive(params.seed, end)?;
+    String::from_utf8(text[begin..end].to_vec()).ok()
+}
+
+// --- Building the string, faster -------------------------------------------------------------
+
+/// `T(k) = 1 + 2 + … + k`: how many letters steps 1..=k append together.
+fn triangle(k: u64) -> u128 {
+    let k = u128::from(k);
+    k * (k + 1) / 2
+}
+
+/// The largest `k` with `T(k) <= q`, i.e. how many whole steps fit into `q` appended letters.
+/// Exact integer maths: `T(k) <= q  ⇔  (2k + 1)² <= 8q + 1`, so `k = (⌊√(8q + 1)⌋ − 1) / 2`.
+/// `8q + 1` does not fit into `u64` for `q` near `u64::MAX`, hence `u128`.
+pub fn full_steps(q: u64) -> u64 {
+    let root = (8 * u128::from(q) + 1).isqrt();
+    ((root - 1) / 2) as u64
+}
+
+/// Exact length after the steps needed to reach `min_len` letters (the naive loop's final
+/// length): `seed + T(k)` for the smallest `k` with `seed + T(k) >= min_len`.
+fn final_len(seed_len: usize, min_len: usize) -> usize {
+    if min_len <= seed_len {
+        return seed_len;
+    }
+    let q = (min_len - seed_len) as u64; // letters that must be appended
+    let mut k = full_steps(q);
+    if triangle(k) < u128::from(q) {
+        k += 1;
+    }
+    seed_len + triangle(k) as usize
+}
+
+/// Like [`extend_naive`], but allocates the exact final length up front (no reallocations).
+pub fn extend_prealloc(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
+    let mut text = Vec::with_capacity(final_len(seed.len(), min_len));
+    text.extend_from_slice(seed);
+    let mut step = 1;
+    while text.len() < min_len {
+        let from = step - 1;
+        let to = from + step;
+        if to > text.len() {
+            return None;
+        }
+        for i in (from..to).rev() {
+            text.push(text[i]);
+        }
+        step += 1;
+    }
+    Some(text)
+}
+
+/// Like [`extend_prealloc`], but each step copies the whole block with `extend_from_within`
+/// (a `memcpy`) and then reverses the new tail in place, instead of pushing byte by byte.
+pub fn extend_within(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
+    let mut text = Vec::with_capacity(final_len(seed.len(), min_len));
+    text.extend_from_slice(seed);
+    let mut step = 1;
+    while text.len() < min_len {
+        let from = step - 1;
+        let to = from + step;
+        let old_len = text.len();
+        if to > old_len {
+            return None;
+        }
+        text.extend_from_within(from..to);
+        text[old_len..].reverse();
+        step += 1;
+    }
+    Some(text)
+}
+
+/// `part_one_naive` with a different string builder (only for the benchmark).
+pub fn part_one_with(input: &str, extend: fn(&[u8], usize) -> Option<Vec<u8>>) -> Option<String> {
+    let params = parse(input)?;
+    let begin = usize::try_from(params.start - 1).ok()?;
+    let end = begin.checked_add(params.length)?;
+    let text = extend(params.seed, end)?;
+    String::from_utf8(text[begin..end].to_vec()).ok()
+}
+
+// --- Without building the string: map each position back into the seed ----------------------
+
+/// The letter at 0-based position `pos` of the (infinitely) extended string.
+///
+/// With seed length `s`, step `n` appends its block at positions `s + T(n−1) .. s + T(n)`.
+/// Offset `j` in that block is the copied range `n−1 .. 2n−1` read backwards, i.e. the letter
+/// at `(n−1) + (n−1−j) = 2(n−1) − j`. So with `q = pos − s`, `k = n − 1 = full_steps(q)` and
+/// `j = q − T(k)`, the letter at `pos` equals the letter at `2k − j`, which is much smaller
+/// (about `2√(2·pos)`). Repeat until the position falls into the seed.
+///
+/// Returns `None` if the string never gets that long (only for a one-letter seed: step 2 would
+/// need 3 letters while there are 2).
+pub fn letter_at(seed: &[u8], mut pos: u64) -> Option<u8> {
+    let s = seed.len() as u64;
+    if s == 0 || (s == 1 && pos >= 2) {
+        return None;
+    }
+    while pos >= s {
+        let q = pos - s;
+        let k = full_steps(q);
+        let j = q - triangle(k) as u64;
+        pos = 2 * k - j;
+    }
+    Some(seed[pos as usize])
+}
+
+/// The `length` letters starting at 0-based position `begin`, without building the string.
+/// Time O(length · hops) with hops ≈ log log begin; memory O(length) for the result only.
+pub fn password(seed: &[u8], begin: u64, length: usize) -> Option<Vec<u8>> {
+    let end = begin.checked_add(length as u64)?;
+    if seed.len() == 1 && end > 2 {
+        return None; // like the naive version: the string never gets longer than 2 letters
+    }
+    // `collect::<Option<Vec<_>>>()` would not know the length up front (8 B, then 16 B).
+    let mut letters = Vec::with_capacity(length);
+    for pos in begin..end {
+        letters.push(letter_at(seed, pos)?);
+    }
+    Some(letters)
+}
+
+pub fn part_one(input: &str) -> Option<String> {
+    let params = parse(input)?;
+    let letters = password(params.seed, params.start - 1, params.length)?;
+    String::from_utf8(letters).ok()
+}
+
+pub fn part_two(_input: &str) -> Option<u64> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EXAMPLE_71: &[u8] =
+        b"abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc";
+
+    type Extend = fn(&[u8], usize) -> Option<Vec<u8>>;
+    const BUILDERS: [(&str, Extend); 3] = [
+        ("naive", extend_naive),
+        ("prealloc", extend_prealloc),
+        ("within", extend_within),
+    ];
+
+    /// Tiny deterministic xorshift64 generator (the project has no `rand` dependency).
+    struct XorShift(u64);
+    impl XorShift {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn seed(&mut self, len: usize) -> Vec<u8> {
+            (0..len).map(|_| b'a' + (self.next() % 26) as u8).collect()
+        }
+    }
+
+    fn input(seed: &str, start: u64, length: usize) -> String {
+        format!("Seed: {seed}\nPassword start: {start}\nPassword length: {length}")
+    }
+
+    #[test]
+    fn test_part_one() {
+        let input = advent_of_code::template::read_file("examples", DAY);
+        assert_eq!(part_one(&input).as_deref(), Some("dceacbed"));
+        assert_eq!(part_one_naive(&input).as_deref(), Some("dceacbed"));
+    }
+
+    #[test]
+    fn test_extend_steps_from_statement() {
+        for (name, extend) in BUILDERS {
+            let text = extend(b"abcde", 71).unwrap();
+            assert_eq!(&text[..6], b"abcdea", "{name}");
+            assert_eq!(&text[..8], b"abcdeacb", "{name}");
+            assert_eq!(&text[..11], b"abcdeacbedc", "{name}");
+            assert_eq!(text, EXAMPLE_71, "{name}");
+        }
+    }
+
+    #[test]
+    fn test_letter_at_matches_example_string() {
+        for (pos, &letter) in EXAMPLE_71.iter().enumerate() {
+            assert_eq!(
+                letter_at(b"abcde", pos as u64),
+                Some(letter),
+                "position {pos}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_prealloc_is_exact() {
+        // `final_len` must equal the naive loop's final length, so the Vec never reallocates.
+        for seed_len in 1..=6 {
+            let seed = &b"abcdef"[..seed_len];
+            for min_len in 0..400 {
+                let Some(naive) = extend_naive(seed, min_len) else {
+                    continue;
+                };
+                assert_eq!(final_len(seed_len, min_len), naive.len());
+                let within = extend_within(seed, min_len).unwrap();
+                assert_eq!(
+                    within.capacity(),
+                    within.len(),
+                    "seed {seed_len}, {min_len}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_all_windows_match_naive() {
+        // Every start/length window over the example seed and random seeds (incl. length 1).
+        let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
+        let mut seeds = vec![b"abcde".to_vec()];
+        for len in 1..=8 {
+            seeds.push(rng.seed(len));
+            seeds.push(rng.seed(len));
+        }
+        for seed in &seeds {
+            let seed = std::str::from_utf8(seed).unwrap();
+            for start in 1..=90 {
+                for length in 0..=12 {
+                    let input = input(seed, start, length);
+                    let expected = part_one_naive(&input);
+                    assert_eq!(part_one(&input), expected, "{seed} {start} {length}");
+                    for (name, extend) in BUILDERS {
+                        let got = part_one_with(&input, extend);
+                        assert_eq!(got, expected, "{name}: {seed} {start} {length}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_letter_at_matches_naive_on_long_strings() {
+        let mut rng = XorShift(42);
+        for len in 2..=10 {
+            let seed = rng.seed(len);
+            let text = extend_within(&seed, 200_000).unwrap();
+            for (pos, &letter) in text.iter().enumerate() {
+                assert_eq!(letter_at(&seed, pos as u64), Some(letter), "{len} {pos}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_edge_cases() {
+        // Start 1, window inside the seed, window exactly the seed, empty window.
+        assert_eq!(part_one(&input("abcde", 1, 3)).as_deref(), Some("abc"));
+        assert_eq!(part_one(&input("abcde", 2, 3)).as_deref(), Some("bcd"));
+        assert_eq!(part_one(&input("abcde", 1, 5)).as_deref(), Some("abcde"));
+        assert_eq!(part_one(&input("abcde", 1, 6)).as_deref(), Some("abcdea"));
+        assert_eq!(part_one(&input("abcde", 7, 0)).as_deref(), Some(""));
+        // A one-letter seed can take step 1 only: "x" -> "xx", then step 2 needs 3 letters.
+        assert_eq!(part_one(&input("x", 1, 2)).as_deref(), Some("xx"));
+        assert_eq!(part_one(&input("x", 2, 1)).as_deref(), Some("x"));
+        assert_eq!(part_one(&input("x", 1, 3)), None);
+        assert_eq!(part_one_naive(&input("x", 1, 3)), None);
+        assert_eq!(part_one(&input("x", 3, 1)), None);
+        // A two-letter seed already grows forever.
+        assert_eq!(part_one(&input("xy", 1, 8)).as_deref(), Some("xyxxyyxx"));
+    }
+
+    #[test]
+    fn test_full_steps_near_u64_max() {
+        // `full_steps(q)` is the largest k with T(k) <= q; check it right at block boundaries,
+        // including the largest blocks that still start below u64::MAX.
+        let top = full_steps(u64::MAX);
+        assert!(triangle(top) <= u128::from(u64::MAX));
+        assert!(triangle(top + 1) > u128::from(u64::MAX));
+        for k in (0..50).chain(top - 50..top) {
+            let t = triangle(k) as u64;
+            let next = triangle(k + 1) as u64;
+            assert_eq!(full_steps(t), k);
+            assert_eq!(full_steps(next - 1), k);
+            assert_eq!(full_steps(next), k + 1);
+        }
+    }
+
+    #[test]
+    fn test_huge_start() {
+        // The naive version would need ~10^18 bytes here; the backward mapping needs no memory.
+        // Independent oracle: find the step by binary search on exact triangular numbers (not
+        // `full_steps`/`isqrt`), hop back until the position is below 200 000 and read the
+        // letter from a naively built prefix.
+        fn step_by_search(q: u64) -> u64 {
+            let (mut lo, mut hi) = (0u64, 1 << 33); // largest k with T(k) <= q lies in [lo, hi)
+            while hi - lo > 1 {
+                let mid = lo + (hi - lo) / 2;
+                if triangle(mid) <= u128::from(q) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            lo
+        }
+        let seed = b"abcdefgh";
+        let s = seed.len() as u64;
+        let prefix = extend_naive(seed, 200_000).unwrap();
+        for begin in [1_000_000_000_000_000_000, u64::MAX - 16] {
+            let letters = password(seed, begin, 16).unwrap();
+            for (j, &letter) in letters.iter().enumerate() {
+                let mut pos = begin + j as u64;
+                while pos >= 200_000 {
+                    let k = step_by_search(pos - s);
+                    pos = 2 * k - (pos - s - triangle(k) as u64);
+                }
+                assert_eq!(letter, prefix[pos as usize], "{begin} + {j}");
+            }
+        }
+        // Through `part_one` too (1-based start: the window ends exactly at u64::MAX).
+        let last = input("abcdefgh", u64::MAX - 15, 16);
+        assert_eq!(part_one(&last).map(|p| p.len()), Some(16));
+        let overflow = input("abcdefgh", u64::MAX - 14, 16); // the window would end past u64
+        assert_eq!(part_one(&overflow), None);
+    }
+
+    #[test]
+    fn test_parse_rejects_missing_fields() {
+        assert!(parse("Seed: abc\nPassword start: 1").is_none());
+        assert!(parse("Seed: abc\nPassword start: 0\nPassword length: 1").is_none());
+        assert!(parse("Seed: \nPassword start: 1\nPassword length: 1").is_none());
+    }
+
+    #[test]
+    fn test_part_two() {
+        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
+        assert_eq!(result, None);
+    }
+}
