@@ -37,12 +37,12 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - `part_one` / `part_two` take `&str` and return `Option<T>` for any `T: Display`: `u64` by default
   (the scaffold template), `String` when the answer is not a number (day 6 part two, days 7 and 8).
 - Multiple examples: either files `data/examples/NN-2.txt` read with `read_file_part("examples", DAY, 2)`
-  (days 2, 4, 7), and/or small examples inside the test module: a `const` array when several
+  (days 2, 4, 7, 9), and/or small examples inside the test module: a `const` array when several
   tests share them (day 3), otherwise an inline array in the test (e.g. days 2, 4, 7).
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
   Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`;
   days 5 and 7, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
-  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–8),
+  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–9),
   `advent_of_code::bench_input(day, example_part)` (every `benches/dayNN.rs`: the real input,
   or `data/examples/NN.txt` / `NN-P.txt` when it is missing, e.g. in CI) and the macros
   `include_solution!` / `bench_fns!` (benches and `tests/answers.rs`).
