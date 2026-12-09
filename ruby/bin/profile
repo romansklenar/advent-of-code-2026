@@ -1,0 +1,35 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: bin/profile DAY. Profiles every part on the real input (or the example):
+# - CPU: stackprof, sampled over repeated runs, top frames printed; the raw dump goes to
+#   tmp/stackprof-NN-partP.dump (`bundle exec stackprof tmp/... --text` for more);
+# - memory: memory_profiler, allocations of a single run summarised by location.
+require "fileutils"
+require "memory_profiler"
+require "stackprof"
+require_relative "../lib/advent_of_code"
+
+day = Integer(ARGV.fetch(0) { abort "usage: bin/profile DAY" }, 10)
+input = AdventOfCode.bench_input(day)
+solution = AdventOfCode.day(day)
+tmp = File.expand_path("../tmp", __dir__)
+FileUtils.mkdir_p(tmp)
+
+AdventOfCode.parts(solution).each do |part, method|
+  name = "#{AdventOfCode.padded(day)}-part#{part}"
+  puts "== Day #{name}: CPU (stackprof) =="
+  solution.public_send(method, input) # warm up (and let YJIT compile)
+  dump = File.join(tmp, "stackprof-#{name}.dump")
+  StackProf.run(mode: :wall, interval: 100, raw: true, out: dump) do
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
+    solution.public_send(method, input) while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+  end
+  profile = Marshal.load(File.binread(dump)) # rubocop:disable Security/MarshalLoad -- our own dump
+  StackProf::Report.new(profile).print_text(false, 10)
+
+  puts "== Day #{name}: memory (memory_profiler) =="
+  report = MemoryProfiler.report { solution.public_send(method, input) }
+  report.pretty_print(scale_bytes: true, detailed_report: false, normalize_paths: true)
+  puts
+end

@@ -1,0 +1,117 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: bin/spinel_bench [--cold | --check] [DAY...]
+#
+# Compiles spinel/dayNN.rb with the Spinel AOT compiler into tmp/spinel/dayNN and runs the
+# same file under CRuby (with YJIT) and as the native binary. Every answer must agree between
+# the two and with data/answers.txt. Prints a Markdown table:
+#
+# - default, warm: the runner's steady-state time per call, inside one running process
+#   (warm-up first, so YJIT has compiled the code);
+# - --cold: the wall time of a whole process that runs one version once (start, load,
+#   read the input, solve, print), the median of RUNS runs. The "start" row runs no version
+#   at all: what starting the program costs before any solving;
+# - --check: answers only, on the real input and on every example of the day.
+#
+# The compiler is $SPINEL, or vendor/spinel/bin/spinel (see docs/spinel.md for the build).
+require "fileutils"
+require "open3"
+require "rbconfig"
+require_relative "../lib/advent_of_code"
+
+ROOT = File.expand_path("..", __dir__)
+SPINEL = ENV.fetch("SPINEL", File.join(ROOT, "vendor/spinel/bin/spinel"))
+RUNS = Integer(ENV.fetch("RUNS", "15"), 10)
+abort "Spinel not found at #{SPINEL}: build it (docs/spinel.md) or set SPINEL" unless File.executable?(SPINEL)
+
+mode = if ARGV.delete("--cold") then :cold
+       elsif ARGV.delete("--check") then :check
+       else :warm
+       end
+days = ARGV.empty? ? AdventOfCode.days.map(&:first) : ARGV.map { |day| Integer(day, 10) }
+
+# Under `bundle exec`, RUBYOPT=-rbundler/setup would make every CRuby run load Bundler first.
+CLEAN_ENV = %w[RUBYOPT RUBYLIB BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLE_LOCKFILE BUNDLER_SETUP BUNDLER_VERSION]
+            .to_h { |name| [name, nil] }.freeze
+
+def run!(*command, env: {})
+  output, status = Open3.capture2e(CLEAN_ENV.merge(env), *command, chdir: ROOT)
+  abort "#{command.join(' ')} failed:\n#{output}" unless status.success?
+  output
+end
+
+# { "part 1 optimised" => [answer, time] } from the runner's output lines.
+def results(output)
+  output.lines.to_h do |line|
+    label, rest = line.chomp.split(": ", 2)
+    answer, time = rest.match(/\A(.*?)(?: (\d[\d.]* (?:ms|us)))?\z/).captures
+    [label, [answer, time]]
+  end
+end
+
+def micros(time) = time.end_with?("ms") ? time.to_f * 1000 : time.to_f
+
+def compile(day)
+  source = "spinel/day#{AdventOfCode.padded(day)}.rb"
+  binary = File.join(ROOT, "tmp/spinel/day#{AdventOfCode.padded(day)}")
+  FileUtils.mkdir_p(File.dirname(binary))
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  run!(SPINEL, source, "-o", binary)
+  warn format("day %d: compiled in %.1f s", day, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+  { cruby: [RbConfig.ruby, "--yjit", source], spinel: [binary] }
+end
+
+def inputs(day, mode)
+  examples = Dir[File.join(AdventOfCode::DATA, "examples", "#{AdventOfCode.padded(day)}{,-*}.txt")]
+  real = AdventOfCode.input(day) && AdventOfCode.input_path(day)
+  mode == :check ? [real, *examples].compact : [real || examples.first]
+end
+
+# Median wall time of RUNS whole runs of `command`, after one run to warm the file cache.
+def cold_millis(command, env)
+  run!(*command, env: env)
+  times = Array.new(RUNS) do
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    run!(*command, env: env)
+    Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  end
+  times.sort[RUNS / 2] * 1000
+end
+
+def ratio(cruby, spinel) = format("%.1f×", cruby / spinel)
+
+ANSWERS = AdventOfCode.answers
+failures = []
+header = mode == :cold ? "whole process, median of #{RUNS}" : "time per call, warm"
+unless mode == :check
+  puts "| Day | Version | CRuby + YJIT (#{header}) | Spinel | CRuby / Spinel |", "|---|---|---|---|---|"
+end
+
+days.each do |day|
+  commands = compile(day)
+  inputs(day, mode).each do |path|
+    env = mode == :warm ? {} : { "QUICK" => "1" }
+    cruby, native = commands.values.map { |command| results(run!(*command, path, env: env)) }
+    cruby.each do |label, (answer, cruby_time)|
+      native_answer, native_time = native[label]
+      accepted = ANSWERS[[day, label[/\d/].to_i]] if path == AdventOfCode.input_path(day)
+      unless native_answer == answer && (accepted.nil? || answer.delete('"') == accepted)
+        failures << "day #{day} #{label} on #{File.basename(path)}: CRuby #{answer}, Spinel #{native_answer}"
+      end
+      next unless mode == :warm
+
+      puts "| #{day} | #{label.delete_prefix('part ')} | #{cruby_time} | #{native_time} | " \
+           "#{ratio(micros(cruby_time), micros(native_time))} |"
+    end
+    next unless mode == :cold
+
+    ["none", *cruby.keys].each do |label|
+      cruby_ms, native_ms = commands.values.map { |command| cold_millis([*command, path], env.merge("ONLY" => label)) }
+      version = label == "none" ? "start" : label.delete_prefix("part ")
+      puts format("| %d | %s | %.1f ms | %.1f ms | %s |", day, version, cruby_ms, native_ms, ratio(cruby_ms, native_ms))
+    end
+  end
+end
+
+abort "Spinel and CRuby disagree:\n#{failures.join("\n")}" unless failures.empty?

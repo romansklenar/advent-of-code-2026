@@ -1,0 +1,5 @@
+/vendor/bundle/
+/.bundle/*
+!/.bundle/config
+/tmp/
+/vendor/spinel/
