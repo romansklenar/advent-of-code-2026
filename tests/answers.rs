@@ -46,6 +46,7 @@ days!(
     day06 = "../src/bin/06.rs",
     day07 = "../src/bin/07.rs",
     day08 = "../src/bin/08.rs",
+    day09 = "../src/bin/09.rs",
 );
 
 fn render<T: Display>(answer: Option<T>) -> String {
