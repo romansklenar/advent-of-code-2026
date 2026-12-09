@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+ruby file: ".ruby-version"
+
+# Cherry-picked core extensions only (`require "active_support/core_ext/..."`): the solutions stay
+# plain enough for the Spinel AOT compiler, which cannot load ActiveSupport itself.
+gem "activesupport", "~> 8.1", require: false
+
+group :development, :test do
+  gem "benchmark-ips"
+  gem "memory_profiler"
+  gem "minitest"
+  gem "rake"
+  gem "rubocop", require: false
+  gem "rubocop-performance", require: false
+  gem "stackprof"
+end

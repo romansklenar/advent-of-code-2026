@@ -1,0 +1,55 @@
+plugins:
+  - rubocop-performance
+
+AllCops:
+  TargetRubyVersion: 4.0
+  NewCops: enable
+  SuggestExtensions: false
+  CacheRootDirectory: tmp
+  Exclude:
+    - vendor/**/*
+    - tmp/**/*
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/Documentation:
+  Exclude:
+    - test/**/*
+    - bench/**/*
+
+# Puzzle solutions read best as a few focused methods; tests and benchmarks are tables.
+Metrics/MethodLength:
+  Max: 20
+Metrics/AbcSize:
+  Max: 25
+Metrics/BlockLength:
+  Exclude:
+    - test/**/*
+    - bench/**/*
+Metrics/ModuleLength:
+  Max: 110
+Metrics/ClassLength:
+  Exclude:
+    - test/**/*
+
+# `part_one`/`part_two` with the day number in the module name are the convention.
+Naming/VariableNumber:
+  Enabled: false
+
+# `format("%02d", day)` is clearer than annotated tokens for one or two values.
+Style/FormatStringToken:
+  Enabled: false
+
+# A named block (`&key`) documents what the block is; Spinel may not parse anonymous `&`.
+Naming/BlockForwarding:
+  Enabled: false
+
+# Named `*args` work inside blocks (anonymous `*` does not) and keep Spinel's parser in mind.
+Style/ArgumentsForwarding:
+  UseAnonymousForwarding: false
+
+# The timing loop yields on purpose: a Proc call would add to every measured call.
+Style/ExplicitBlockArgument:
+  Exclude:
+    - spinel/runner.rb

@@ -1,0 +1,16 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: bin/solve DAY. Runs every part on the real input and prints each answer with its time.
+require_relative "../lib/advent_of_code"
+
+day = Integer(ARGV.fetch(0) { abort "usage: bin/solve DAY" }, 10)
+input = AdventOfCode.input(day) or abort "#{AdventOfCode.input_path(day)} is missing"
+solution = AdventOfCode.day(day)
+
+AdventOfCode.parts(solution).each do |part, method|
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  answer = solution.public_send(method, input)
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  puts format("Part %d: %s (%.3f ms)", part, answer.inspect, elapsed * 1000)
+end
