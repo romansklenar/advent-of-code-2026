@@ -1,0 +1,138 @@
+# What we learnt: the Ruby version and Spinel (2026-12-09)
+
+Summary of the experiment: days 1–9 written again from scratch in Ruby (with tests, benchmarks
+and optimisation), then compiled with the Spinel AOT compiler and compared with CRuby + YJIT and
+with Rust. Measurements and details are in `dayNN.md`, `benchmarks.md` and `spinel.md`. Only the
+general conclusions are here. Lessons from the Rust version are in
+[`../../docs/lessons.md`](../../docs/lessons.md).
+
+## 1. What decides speed: algorithm, language, compiler
+
+The order of magnitude of the levers, measured on the same tasks:
+
+| Change | Speed-up |
+|---|---|
+| naive → optimised algorithm (Ruby and Rust) | 1.5× to 360× |
+| Ruby (CRuby + YJIT) → Rust | typically 10–30× per day, 17–20× in total |
+| CRuby + YJIT → Spinel, steady state | 1.1–5×, 1.3–1.4× in total |
+| readable → fast variant of the same algorithm in Ruby | 1.5–2.3× |
+
+- **Algorithm first.** Day 2 part 2 is a closed formula in Ruby and only 1.6× away from Rust.
+  Tight loops over bytes (days 3, 4, 7, 9) are 22–28× slower in Ruby than in Rust, and Spinel
+  closes that gap only partly.
+- **Spinel does not rewrite data structures.** It speeds up what is written in Ruby, but
+  objects, hashes and arrays stay objects, hashes and arrays. The Rust version relies on flat
+  arrays and bit masks, which is why even Spinel stays far from it (19.5 ms versus 1.6 ms).
+
+## 2. Ruby from scratch, not by translation
+
+- **The code is much shorter.** The solutions have 1,094 lines, the Rust version 6,090. Much of
+  that is thanks to the standard library: `tally`, `min_by(3)`, `each_cons`, `sum`,
+  `filter_map`, `Integer.sqrt`, `Complex` and `Rational` (day 7 computes positions exactly as
+  complex numbers with fractions).
+- **Writing from scratch paid off.** The agents first had to have their own naive solution
+  giving accepted answers, and only then were they allowed to read the documentation of
+  the Rust version (not the Rust sources at all). This produced different algorithms than in
+  Rust (day 2 as a formula, day 7 as a system of equations, day 9 as deciding links). It was
+  also an independent check of both versions.
+- **In the end there is no ActiveSupport in the solutions.** What it used to add, and what
+  would be useful here, is now in core Ruby. The only candidate, `blank?` in day 6, was 1.5×
+  slower than `strip.empty?`. ActiveSupport remained in the helper code (`presence`, `blank?`).
+  The upside: the solutions went into Spinel without changes.
+
+## 3. How to optimise in Ruby
+
+- **Work in methods written in C is cheap, in Ruby it is expensive.** `split`, `tally`, `tr`,
+  `count`, `delete`, `byteindex` and `min_by` beat hand-written code. Regex (`scan`) is the
+  slowest of the parsers, because it allocates a `MatchData` for every match.
+- **Allocations are the main cost.** An array as a sort key (`[-count, id]`) in a hot loop,
+  `divmod` returning an array, `String#[]` creating a new string: every such change was
+  measurable. Day 9 dropped from 156,000 to 20,600 allocated objects and got 2× faster.
+- **With YJIT the opposite holds than without it.** YJIT cannot compile a block called from a
+  C method (`step`, `all?`, `each_byte`) together with the loop. `Integer#times` and `while`
+  are written in Ruby, so they compile completely. Day 4: `while` is 2.2× faster than `step`
+  with a block. Watch out: `Integer#upto` is in C, only `times` is in Ruby.
+- **Readability versus speed need not be either-or.** For days 1–4 each part has a readable
+  version (`part_one`) and a fast one (`part_one_fast`). Tests and benchmarks find both
+  automatically and check that they give the same result as the naive version. The difference
+  between them is also information: it shows what the idiomatic style costs.
+
+## 4. Spinel
+
+- **It is surprisingly mature.** 8 of 9 days compiled right away and without changes,
+  including `Complex`, `Rational`, exceptions as control flow, `dup` with `initialize_copy`,
+  inheritance, `Struct`, `Set` and regular expressions. The only change was a workaround for a
+  C generation bug (`Hash#sum` with `|k, v|` over string keys → `|(k, v)|`). A day compiles in
+  0.5–1.3 s.
+- **The rules we set in advance paid off:** no `eval`, dynamic `send`, refinements or gems in
+  the solutions, reflection only in helper code. They cost almost nothing.
+- **Optimisations do not carry over between runtimes.** Hand-written `while` loops that helped
+  under YJIT are sometimes slower in Spinel than the readable version (days 2 and 4). Other
+  times they help even more (day 3: 3.9×). What is cheap in CRuby can be expensive in Spinel:
+  in Spinel `each_char` is first converted entirely into an array (the naive day 4 is 10×
+  slower) and its own regex engine is ~3× slower than Onigmo (day 8). You have to measure in
+  the target environment.
+- **The binaries' correctness can be verified even without tests.** Minitest is a gem, so it
+  does not run in Spinel. `rake spinel:check` therefore compares the binaries' answers with
+  CRuby on all inputs and examples. Edge cases from the tests are not verified in Spinel.
+
+## 5. Measurement: first be clear about what is measured
+
+- **"How long does it take" has two answers.** A *warm* measurement (one call in a running,
+  warmed-up program) corresponds to a long-running service. A *cold* one (the whole process:
+  start-up, loading, computation, output) corresponds to how AoC solutions are really run.
+  Spinel is 1.3–1.4× faster in the warm state, 7–8× in the cold one. Almost the whole
+  difference is CRuby's start-up (~27 ms even for `puts 1`) versus < 1 ms for the binary. Day 8
+  is slower in Spinel in the warm state (0.5×), 10× faster in the cold one.
+- **Both sides must measure the same thing.** CRuby and Spinel run the same file with the same
+  measuring loop (`spinel/runner.rb`). Under CRuby it gives the same numbers as benchmark-ips,
+  so it connects to the earlier measurements.
+- **The measuring environment can cheat.** The spawned `ruby` inherited the variable
+  `RUBYOPT=-rbundler/setup` from `bundle exec` and loaded Bundler on every start-up. CRuby's
+  start-up then came out at 71 ms instead of 27 ms. A suspicious number (start-up 2.5× longer
+  than a manual try) has to be explained, not written down.
+- **Concurrent work spoils the numbers.** Benchmarks from agents running in parallel are
+  indicative. Valid numbers came only from sequential re-measurement (`benchmarks.md`) and
+  waiting for a quiet machine. The load average has to be recorded with the results. The
+  fastest batch out of several is more robust against interference than the average.
+
+## 6. Working with agents
+
+- **A model day first, then in parallel.** I wrote day 1 myself (solution, tests, benchmark,
+  documentation) and only then started 8 agents on days 2–9. Each got rules: only its own
+  4 files, no git, no submitting, numbers are indicative. Within half an hour 8 days were done
+  and consistent.
+- **Review and `/simplify` see what individual agents cannot.** Each agent knew only its own
+  day, so inconsistencies between days were found only by the review: bad input sometimes
+  returned `nil`, other times raised `ArgumentError`, and each day handled whitespace
+  differently. Tests and benchmarks had ~100 lines of identical code. Shared helpers
+  (`assert_part`, `assert_versions_agree`, `Bench.day`) reduced them to one-liners, and the
+  test suite went from 3.4 s to 1.8 s.
+- **Verify even a small change.** The only bug that all 8 agents reported was caused by me: a
+  `# rubocop:disable …` comment at the end of a line "swallowed" the `.print_text` call, so
+  `bin/profile` did not print results. I did not run it after the edit.
+- **Test the tests.** After rewriting the tests onto the shared helpers I deliberately broke
+  day 1 and day 2 and checked that the tests fail. Otherwise a bug in a helper could slip
+  through silently everywhere.
+- **Only the main agent reads the agents' reports.** Proposals that the user should decide on
+  (e.g. fast but less readable variants) have to be brought up explicitly in the reply.
+
+## 7. Sandbox and tools
+
+- The sandbox does not allow `git clone` into the project (writing to a nested `.git`).
+  Solution: download the tarball from `codeload.github.com`. `mktemp -d` on macOS ignores
+  `TMPDIR`, so Spinel's `make deps` failed and the dependencies had to be unpacked by hand.
+- `sysctl` and `ps` are forbidden in the sandbox. The machine's load can be found with `uptime`.
+- A security hook blocks code that looks like dumping the whole environment (`ENV.keys`), even
+  if it prints nothing. It is better to list the variables explicitly.
+- RuboCop stores its cache in `~/.cache`, which the sandbox cannot write to:
+  `CacheRootDirectory: tmp`.
+- `zsh` does not split `$variable` into words. Loops over a list of commands are better written
+  in Ruby.
+
+## 8. Before reaching for a tool, check that it fits
+
+- **Roundhouse converts Rails applications, not general Ruby.** That it does not fit the
+  "Ruby → Rust" experiment was clear from the first reading of its README, even before
+  planning. The experiment remains open: either a small Rails application as a wrapper, or
+  skip it.

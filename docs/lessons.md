@@ -112,3 +112,10 @@ are only the general conclusions and references to the days where they showed up
   `data/examples/` are a grey zone: in a private repo they are fine, but consider them before
   publishing. Finished solutions are better published only after the event ends (after
   2026-12-12, or after the evaluation on 2027-01-03).
+
+## 6. The Ruby version and Spinel
+
+On 2026-12-09 we rewrote days 1–9 from scratch in Ruby and compiled them with the Spinel AOT
+compiler. The lessons from that (algorithm vs. language vs. compiler, optimisation in Ruby with
+YJIT, warm and cold measurement, working with agents) are in
+[`../ruby/docs/lessons.md`](../ruby/docs/lessons.md).

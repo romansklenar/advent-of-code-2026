@@ -75,4 +75,24 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
   parallel, `cargo fmt` would also reformat their unfinished files: format only your own files with
   `rustfmt --edition 2024 <files>` and run `cargo fmt --check` once everyone is done.
 
-General lessons learnt so far: `docs/lessons.md`.
+## Ruby port (`ruby/`)
+
+Days 1–9 re-solved from scratch in Ruby (not translated from Rust), and compiled with the Spinel
+AOT compiler for a CRuby vs Spinel comparison. `ruby/README.md` holds the conventions and commands;
+the notes are in `ruby/docs/` (`dayNN.md`, `benchmarks.md`, `spinel.md`, `lessons.md`).
+
+- Ruby 4.0.10 (`ruby/.ruby-version`, mise); gems vendored in `ruby/vendor/bundle`. Run from `ruby/`
+  with `export PATH=$HOME/.local/share/mise/installs/ruby/4.0.10/bin:$PATH` and `bundle exec`.
+- Before declaring Ruby work done: `bundle exec rake` (minitest incl. `test/answers_test.rb`),
+  `bundle exec rubocop`, `bundle exec rake bench:check` (naive == optimised == fast).
+- A day is `lib/advent_of_code/dayNN.rb` (`AdventOfCode::DayNN`, `part_one`/`part_two`, plus
+  `*_naive` and optionally `*_fast`), `test/dayNN_test.rb`, `bench/dayNN.rb`, `docs/dayNN.md`;
+  days are discovered by file name. Then regenerate `spinel/dayNN.rb` with `rake spinel:entries`.
+- Solution files must stay compilable by Spinel: no requires (except `require_relative`), no
+  `eval`, dynamic `send`/`define_method`, refinements or `Data`. Reflection lives only in the harness.
+- Spinel: source in `ruby/vendor/spinel` (gitignored; build steps in `ruby/docs/spinel.md`).
+  `rake spinel:check` (answers vs CRuby on every input and example), `rake spinel:bench` (warm),
+  `rake spinel:cold` (whole-process). Compare CRuby **with `--yjit`** only, and run benchmarks
+  one after another on a quiet machine; record the load average with the numbers.
+
+General lessons learnt so far: `docs/lessons.md` (Rust) and `ruby/docs/lessons.md` (Ruby and Spinel).
