@@ -27,6 +27,8 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      that the optimised version gives the same result, and the benchmark compares their speed;
    - quick timing: `cargo time NN`; heap profiling: `cargo solve NN --dhat` (writes `dhat-heap-NN-part1.json` and
      `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`).
+   - comparing before/after: criterion compares with the *last saved run* (possibly a rejected
+     experiment); save a named baseline first (`-- --save-baseline before`, then `-- --baseline before`).
 6. Document every day in `docs/dayNN.md` (in Czech, for the user): the task in our own words
    (never copy the puzzle text or input), the algorithm and its complexity, every optimisation
    with before/after measurements and why it helped (including rejected attempts), tests,
@@ -65,9 +67,12 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
   `data/inputs/NN.txt` and `data/examples/NN.txt`, so never use `--overwrite` on a day in progress.
 - `data/inputs/` and `data/puzzles/` are gitignored: AoC asks people not to publish inputs. Examples are committed.
 - `cargo solve NN` builds the solution in debug; add `--release` for an optimized run (the alias only builds the runner in release).
-- Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test`,
+- Before a commit: `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (so a warning stops a
+  `&& git commit` chain; piping clippy into `grep` does not), `cargo test`,
   `cargo test --lib --features test_lib` (the template's own tests only compile with that feature) and
   `cargo test --benches` (runs each benchmark once, so its naive == optimised asserts run; CI does the
   same on the examples). While several agents edit the project in
   parallel, `cargo fmt` would also reformat their unfinished files: format only your own files with
   `rustfmt --edition 2024 <files>` and run `cargo fmt --check` once everyone is done.
+
+General lessons learnt so far (in Czech, for the user): `docs/poznatky.md`.
