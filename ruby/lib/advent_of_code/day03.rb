@@ -1,0 +1,135 @@
+# frozen_string_literal: true
+
+module AdventOfCode
+  # Day 3: Foggy Forest. A map of trees (`#`) and ground (`.`): count the squares that have a
+  # tree in each of their four corners. Part one counts only grid-aligned squares, part two
+  # squares at any rotation. Notes and measurements: docs/day03.md.
+  module Day03
+    TREE = "#".ord
+
+    module_function
+
+    def part_one(input) = count_squares(input.split, tilted: false)
+    def part_two(input) = count_squares(input.split, tilted: true)
+
+    # Walking around a square, each side is the previous one turned by 90 degrees, so exactly
+    # one side goes `right` >= 1 columns to the right and `down` >= 0 rows down. From that
+    # side's first corner (row, col) the other three corners are
+    #
+    #   (row + down, col + right)   (row + right, col - down)   (row + right + down, col + right - down)
+    #
+    # so pairing every tree with every tree in a row at or below it, to its right, finds
+    # each square exactly once. Grid-aligned squares are the ones with down = 0.
+    def count_squares(rows, tilted:)
+      trees_by_row = rows.map { |row| tree_columns(row) }
+
+      trees_by_row.each_with_index.sum do |trees, row|
+        trees.sum do |col|
+          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0
+          (0..max_tilt).sum { |down| squares_from(rows, trees_by_row, row, col, down) }
+        end
+      end
+    end
+
+    # The squares whose distinguished side starts at the tree (row, col) and ends at a tree
+    # in row `row + down`. Candidate ends come in column order, so the first one whose square
+    # would leave the map at the bottom ends the search.
+    def squares_from(rows, trees_by_row, row, col, down)
+      count = 0
+      trees_by_row[row + down].each do |end_col|
+        right = end_col - col
+        next if right < 1
+        break if row + right + down >= rows.size
+
+        count += 1 if tree?(rows, row + right, col - down) && tree?(rows, row + right + down, col + right - down)
+      end
+      count
+    end
+
+    # Jumping from tree to tree with `byteindex` lets C skip the ground: 7x faster than
+    # testing every column, see docs/day03.md.
+    def tree_columns(row)
+      columns = []
+      col = -1
+      columns << col while (col = row.byteindex("#", col + 1))
+      columns
+    end
+
+    # Callers keep `col` non-negative: a negative index would wrap around to the row's end.
+    def tree?(rows, row, col) = rows[row].getbyte(col) == TREE
+
+    # Speed-first twins of part_one / part_two (2.3x faster in part one, 1.8x in part two on the
+    # real input, see docs/day03.md): the same search as `count_squares`, with `while` loops
+    # instead of blocks.
+    def part_one_fast(input) = count_squares_fast(input.split, tilted: false)
+    def part_two_fast(input) = count_squares_fast(input.split, tilted: true)
+
+    def count_squares_fast(rows, tilted:)
+      trees_by_row = rows.map { |row| tree_columns(row) }
+      count = 0
+      row = 0
+      while row < rows.size
+        trees = trees_by_row[row]
+        index = 0
+        while index < trees.size
+          col = trees[index]
+          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0
+          down = 0
+          while down <= max_tilt
+            count += squares_from_fast(rows, trees_by_row[row + down], row, col, down)
+            down += 1
+          end
+          index += 1
+        end
+        row += 1
+      end
+      count
+    end
+
+    # `squares_from` over the candidate ends `ends` (the trees of row `row + down`).
+    def squares_from_fast(rows, ends, row, col, down)
+      count = 0
+      index = 0
+      while index < ends.size
+        right = ends[index] - col
+        index += 1
+        next if right < 1
+        break if row + right + down >= rows.size
+
+        count += 1 if tree?(rows, row + right, col - down) && tree?(rows, row + right + down, col + right - down)
+      end
+      count
+    end
+
+    # The first straightforward versions: the trees as a set of [row, col] pairs.
+
+    # Every tree as the top-left corner of every possible size.
+    def part_one_naive(input)
+      trees = tree_set(input)
+      size = input.split.size
+      trees.sum do |row, col|
+        (1..size).count do |side|
+          [[row, col + side], [row + side, col], [row + side, col + side]].all? { |corner| trees.include?(corner) }
+        end
+      end
+    end
+
+    # Every ordered pair of trees as a side, with the square always on the same side of it
+    # (the side vector turned by 90 degrees); each square has four such sides.
+    def part_two_naive(input)
+      trees = tree_set(input)
+      squares = trees.to_a.permutation(2).count do |(row, col), (end_row, end_col)|
+        down = end_row - row
+        right = end_col - col
+        trees.include?([row + right, col - down]) && trees.include?([end_row + right, end_col - down])
+      end
+      squares / 4
+    end
+
+    def tree_set(input)
+      input.split.each_with_index.flat_map do |line, row|
+        line.each_char.with_index.filter_map { |cell, col| [row, col] if cell == "#" }
+      end.to_set
+    end
+  end
+end
