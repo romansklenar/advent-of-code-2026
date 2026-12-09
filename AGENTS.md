@@ -29,7 +29,7 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`).
    - comparing before/after: criterion compares with the *last saved run* (possibly a rejected
      experiment); save a named baseline first (`-- --save-baseline before`, then `-- --baseline before`).
-6. Document every day in `docs/dayNN.md` (in Czech, for the user): the task in our own words
+6. Document every day in `docs/dayNN.md` (in English, like all docs in this repo): the task in our own words
    (never copy the puzzle text or input), the algorithm and its complexity, every optimisation
    with before/after measurements and why it helped (including rejected attempts), tests,
    benchmark and profiling results, open questions. Update it when part two or an optimisation lands.
@@ -75,4 +75,4 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
   parallel, `cargo fmt` would also reformat their unfinished files: format only your own files with
   `rustfmt --edition 2024 <files>` and run `cargo fmt --check` once everyone is done.
 
-General lessons learnt so far (in Czech, for the user): `docs/poznatky.md`.
+General lessons learnt so far: `docs/lessons.md`.

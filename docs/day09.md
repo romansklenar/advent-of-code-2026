@@ -1,273 +1,278 @@
-# Den 9: Peaceful Parlor
+# Day 9: Peaceful Parlor
 
-Řešení: [`src/bin/09.rs`](../src/bin/09.rs) · benchmark: [`benches/day09.rs`](../benches/day09.rs)
+Solution: [`src/bin/09.rs`](../src/bin/09.rs) · benchmark: [`benches/day09.rs`](../benches/day09.rs)
 
-> Zadání ani vstup sem nekopírujeme (AoC to nepovoluje), jen vlastními slovy.
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
-Postup „od dne 9“: nejdřív vyřešit, projít příklady, nezávisle ověřit a odeslat. Optimalizace,
-benchmark, review a tato dokumentace přišly až po přijetí obou odpovědí. Obě hvězdy byly
-odeslané a přijaté 9. 12. 2026 mezi 6:01 a 6:04.
+The "from day 9 on" workflow: first solve, pass the examples, verify independently and submit.
+Optimisations, benchmark, review and this documentation came only after both answers were accepted.
+Both stars were submitted and accepted on 2026-12-09 between 6:01 and 6:04.
 
-## Část 1
+## Part 1
 
-**Úloha:** máme mřížku políček. Políčko je buď překážka (`#`), nebo cesta (spoj), která vede
-přesně do dvou ze čtyř směrů: `|` nahoru a dolů, `-` vlevo a vpravo a čtyři rohy `F`, `7`, `L`,
-`J`. U části políček tvar známe, ostatní jsou poškozená (`.`). Spoje na sebe musí navazovat:
-když políčko vede doprava, jeho pravý soused vede doleva, a naopak. Ven z mřížky a do
-překážky nevede nic. Úkolem je dovodit tvary tolika poškozených políček, kolik jde, a sečíst
-„čas tisku“ všech známých políček. Ten je součinem ceny tvaru (`|` 2, `-` 3, `F` 5, `7` 7,
-`L` 11, `J` 13) a poziční váhy `1 + řádek + 1000 · sloupec`, přičemž řádky i sloupce se počítají
-od nuly.
+**Task:** we have a grid of tiles. A tile is either an obstacle (`#`) or a path piece (a connector)
+that leads in exactly two of the four directions: `|` up and down, `-` left and right, and the four
+corners `F`, `7`, `L`, `J`. For some tiles we know the shape; the others are damaged (`.`). The
+connectors must fit together: when a tile leads right, its right neighbour leads left, and vice versa.
+Nothing leads out of the grid or into an obstacle. The goal is to deduce the shapes of as many damaged
+tiles as possible and add up the "print time" of all known tiles. It is the product of the shape's
+cost (`|` 2, `-` 3, `F` 5, `7` 7, `L` 11, `J` 13) and the positional weight
+`1 + row + 1000 · column`, with rows and columns counted from zero.
 
-Zadání má tři příklady: 6 × 6 s výsledkem 290 521, 3 × 3 už vyplněný s výsledkem 50 104
-a 10 × 10 s výsledkem 1 853 455. Leží v `data/examples/09.txt`, `09-2.txt` a `09-3.txt`.
+The puzzle has three examples: 6 × 6 with the result 290,521, 3 × 3 already filled with the result
+50,104, and 10 × 10 with the result 1,853,455. They are in `data/examples/09.txt`, `09-2.txt` and
+`09-3.txt`.
 
-Náš vstup má 140 × 140 políček: 584 překážek, 5 784 známých tvarů a 13 232 poškozených políček.
+Our input has 140 × 140 tiles: 584 obstacles, 5,784 known shapes and 13,232 damaged tiles.
 
-### Algoritmus 1: zužování množin tvarů (`part_one_naive`, `deduce_naive`)
+### Algorithm 1: narrowing shape sets (`part_one_naive`, `deduce_naive`)
 
-Každé políčko má množinu tvarů, které jsou ještě možné, uloženou jako 6bitovou masku. Poškozené
-políčko začíná se všemi šesti tvary, známé s jedním, překážka nemá žádný. Pro každé políčko
-a každý směr se zeptáme, zda soused v tom směru *může* vést zpátky k nám (ano/ne). Ponecháme
-jen tvary, jejichž odpověď „vedu tím směrem“ některá ze sousedových možností připouští. Okraj
-i překážka odpovídají jen „ne“.
+Each tile has a set of shapes that are still possible, stored as a 6-bit mask. A damaged tile starts
+with all six shapes, a known one with one, an obstacle with none. For each tile and each direction we
+ask whether the neighbour in that direction *can* lead back to us (yes/no). We keep only the shapes
+whose answer to "I lead that way" is allowed by some of the neighbour's possibilities. The border and
+obstacles answer only "no".
 
-Celou mřížku procházíme pořád dokola, dokud se něco mění. Tomu se odborně říká *hranová
-konzistence* (arc consistency, AC). Na konci sečteme políčka, kterým zbyl jediný tvar. Sedí to
-na všech třech příkladech a na našem vstupu stačí 16 průchodů mřížkou.
+We sweep the whole grid over and over as long as something changes. The technical term for this is
+*arc consistency* (AC). At the end we count the tiles that have a single shape left. This matches all
+three examples, and on our input 16 sweeps of the grid are enough.
 
-Složitost je O(průchody · políčka). Průchodů může být v nejhorším případě až O(políčka), když
-informace „putuje“ přes celou mřížku po jednom políčku na průchod.
+The complexity is O(sweeps · tiles). In the worst case there can be up to O(tiles) sweeps, when
+information "travels" across the whole grid one tile per sweep.
 
-### Algoritmus 2 (finální): pravidlo „stupeň 2“ na hranách (`part_one`, `Board`)
+### Algorithm 2 (final): the "degree 2" rule on edges (`part_one`, `Board`)
 
-Klíčové pozorování: množina tvarů políčka je vždy tvaru „dvojice ze směrů, které nejsou
-zakázané, obsahující všechny vynucené“. Každé zúžení podle souseda totiž jen rozhodne jeden
-spoj mezi dvěma políčky: buď vede, nebo nevede. Stačí tedy pracovat se *spoji* (hranami mezi
-sousedními políčky). Každý je ve stavu neznámo / zapojeno / nezapojeno a pro každé volné
-políčko platí jediné pravidlo:
+Key observation: a tile's shape set always has the form "pairs of non-forbidden directions that
+contain all forced ones". Every narrowing based on a neighbour only decides one connection between
+two tiles: either it is connected, or it is not. So it is enough to work with *connections* (edges
+between neighbouring tiles). Each is in the state unknown / connected / disconnected, and for every
+free tile a single rule applies:
 
-- má-li už 2 zapojené spoje, zbylé neznámé spoje jsou nezapojené;
-- jsou-li zapojené a neznámé dohromady přesně 2, neznámé jsou zapojené;
-- víc než 2 zapojené nebo méně než 2 možné je spor.
+- if it already has 2 connected edges, the remaining unknown edges are disconnected;
+- if connected and unknown edges together are exactly 2, the unknown ones are connected;
+- more than 2 connected or fewer than 2 possible is a contradiction.
 
-Tvar políčka je známý právě tehdy, když má 2 zapojené spoje. Je to stejná dedukce jako
-v algoritmu 1, jen formulovaná jinak. Testy porovnávají obě verze na 210 generovaných deskách.
+A tile's shape is known exactly when it has 2 connected edges. It is the same deduction as in
+algorithm 1, just formulated differently. The tests compare both versions on 210 generated boards.
 
-### Optimalizace a proč
+### Optimisations and why
 
-| Krok | Čas `part_one` (benchmark) | Proč pomohl |
+| Step | Time `part_one` (benchmark) | Why it helped |
 |---|---|---|
-| naivní: masky tvarů, opakované průchody (`part_one_naive`) | 3,30 ms | výchozí stav |
-| hrany + fronta políček + plochá mřížka s rámečkem (`part_one`) | 356 µs (9,3×) | body 1–3 níže |
-| bez zbytečné práce ve frontě (po `/simplify`) | 268 µs (13×) | body 4–5 níže |
+| naive: shape masks, repeated sweeps (`part_one_naive`) | 3.30 ms | starting point |
+| edges + tile queue + flat grid with a border (`part_one`) | 356 µs (9.3×) | points 1–3 below |
+| no wasted work in the queue (after `/simplify`) | 268 µs (13×) | points 4–5 below |
 
-1. **Fronta místo průchodů.** Naivní verze kontroluje v každém ze 16 průchodů všech 19 600
-   políček, i když se v pozdějších průchodech mění jen pár z nich. Teď se do fronty dostane
-   políčko jen tehdy, když se změnil některý z jeho spojů. Každé políčko se tak zpracuje
-   jen tolikrát, kolikrát se kolem něj něco změnilo.
-2. **Rámeček z překážek.** Mřížka je uložená jako jedno pole o šířce `sloupce + 2` s řádkem
-   a sloupcem překážek kolem dokola. Každé volné políčko má díky tomu všechny 4 spoje a nejsou
-   potřeba kontroly mezí. Spoje políčka `id` jsou `id - 1`, `id` (vodorovné) a
-   `size + id - width`, `size + id` (svislé), takže stačí sčítat, bez dělení a `Option`.
-3. **Spoje místo masek tvarů.** Jeden zápis do pole spojů ovlivní obě sousední políčka
-   najednou. Odpadá dotaz „co umí soused“ pro každý ze čtyř směrů.
-4. **Žádná fronta při načítání předepsaných tvarů.** Každý z 5 784 známých tvarů nastaví
-   4 spoje a každé nastavení vloží do fronty 2 políčka. To je asi 46 000 položek, které po
-   úvodním průchodu přes všechna políčka už nic nového nepřinesou. Fronta se kvůli nim navíc
-   dvakrát zvětšovala (19 600 → 39 000 → 78 000 položek). Teď se po každém předepsaném tvaru
-   fronta vyprázdní, protože úvodní průchod zkontroluje všechna políčka tak jako tak.
-5. **Hotové políčko se nevrací do fronty.** Když `propagate` doplní poslední neznámé spoje
-   políčka, je to políčko rozhodnuté. `set` dostane jeho index (`done`) a do fronty ho
-   nevloží, vloží jen souseda. Body 4 a 5 dohromady ubraly v obou částech asi 25 % času
-   a přes 80 % paměti (viz DHAT).
+1. **A queue instead of sweeps.** In each of its 16 sweeps the naive version checks all 19,600
+   tiles, even though only a few of them change in the later sweeps. Now a tile gets into the queue
+   only when one of its edges has changed. Each tile is thus processed only as many times as
+   something changed around it.
+2. **A border of obstacles.** The grid is stored as a single array of width `columns + 2` with a row
+   and a column of obstacles all around. Thanks to that, every free tile has all 4 edges and no
+   bounds checks are needed. The edges of tile `id` are `id - 1`, `id` (horizontal) and
+   `size + id - width`, `size + id` (vertical), so addition is enough, without division or `Option`.
+3. **Edges instead of shape masks.** One write to the edge array affects both neighbouring tiles at
+   once. The question "what can the neighbour do" for each of the four directions goes away.
+4. **No queue while loading the prescribed shapes.** Each of the 5,784 known shapes sets 4 edges, and
+   each set pushes 2 tiles into the queue. That is about 46,000 entries which bring nothing new after
+   the initial pass over all tiles. On top of that, the queue grew twice because of them
+   (19,600 → 39,000 → 78,000 entries). Now the queue is emptied after each prescribed shape, because
+   the initial pass checks all tiles anyway.
+5. **A finished tile does not go back into the queue.** When `propagate` fills in a tile's last
+   unknown edges, that tile is decided. `set` gets its index (`done`) and does not push it into the
+   queue, only the neighbour. Points 4 and 5 together cut about 25 % of the time in both parts and
+   over 80 % of the memory (see DHAT).
 
-### Zamítnuté pokusy
+### Rejected attempts
 
-- **Fronta FIFO místo zásobníku (LIFO).** Políčka se zpracovávala v pořadí, v jakém přišla.
-  Bylo to pomalejší: `part_one` 423 µs místo 356 µs (+19 %), `part_two` 486 µs místo 402 µs (+21 %).
-  Zásobník zpracuje hned políčko, kterého se změna právě týkala, a dedukce se tak šíří
-  „do hloubky“, dokud jsou data v cache. FIFO navíc nemůže frontu zmenšovat, takže drží
-  všechna vložení najednou.
+- **A FIFO queue instead of a stack (LIFO).** Tiles were processed in the order in which they
+  arrived. It was slower: `part_one` 423 µs instead of 356 µs (+19 %), `part_two` 486 µs instead of
+  402 µs (+21 %). The stack immediately processes the tile the change has just affected, so the
+  deduction spreads "depth first" while the data are in the cache. FIFO also cannot shrink the queue,
+  so it holds all pushes at once.
 
-### Chybné a sporné vstupy
+### Invalid and contradictory inputs
 
-Všechny čtyři funkce (`part_one`, `part_two` i obě naivní) se chovají stejně:
+All four functions (`part_one`, `part_two` and both naive ones) behave the same way:
 
-- **sporný vstup** (například `-` u levého okraje) vrací `None`. Naivní dedukce to pozná
-  podle prázdné množiny tvarů, hranová verze podle pokusu zapojit spoj, který už je
-  nezapojený;
-- **poškozený vstup** (prázdný, řádky různé délky, neznámý znak) spadne s popisem chyby
-  (`panic!`). Kontrolu dělá jediná funkce `rows`, kterou volá naivní `parse` i `Board::new`,
-  takže se pravidla nemohou rozejít.
+- a **contradictory input** (for example `-` at the left border) returns `None`. The naive deduction
+  detects it by an empty shape set, the edge version by an attempt to connect an edge that is already
+  disconnected;
+- a **malformed input** (empty, rows of different lengths, an unknown character) fails with an error
+  description (`panic!`). The check is done by a single function `rows`, called by both the naive
+  `parse` and `Board::new`, so the rules cannot diverge.
 
-### Testy
+### Tests
 
-- `test_part_one`: všechny tři příklady ze zadání;
-- `test_part_one_counts_only_deduced_tiles`: prázdná deska 4 × 4, kde jdou dovodit jen čtyři rohy;
-- `test_contradictory_boards`: sporné desky vracejí `None` ve všech čtyřech funkcích;
-- `test_ragged_board_panics`, `test_empty_board_panics`, `test_unknown_tile_panics`: poškozený vstup
-  spadne se srozumitelnou zprávou;
-- `test_part_one_matches_naive_on_generated_boards`: 210 desek, naivní a rychlá verze se musí
-  shodovat. Desky vzniknou z vyřešených příkladů a ze 40 náhodných smyček (viz část 2), kde se
-  0, 30, 60, 80 nebo 95 % tvarů schová za `.`.
+- `test_part_one`: all three examples from the puzzle;
+- `test_part_one_counts_only_deduced_tiles`: an empty 4 × 4 board, where only the four corners can be
+  deduced;
+- `test_contradictory_boards`: contradictory boards return `None` in all four functions;
+- `test_ragged_board_panics`, `test_empty_board_panics`, `test_unknown_tile_panics`: malformed input
+  fails with a clear message;
+- `test_part_one_matches_naive_on_generated_boards`: 210 boards, the naive and the fast version must
+  agree. The boards are made from the solved examples and from 40 random loops (see part 2), with 0,
+  30, 60, 80 or 95 % of the shapes hidden behind `.`.
 
-### Výsledek
+### Result
 
-Na našem vstupu je známých 17 122 tvarů a čas tisku je `<answer>` (přijato na
-adventofcode.com 9. 12. 2026). Nezávislé ověření: skript v Pythonu (`python3 -I`) se stejnou
-dedukcí, ale napsaný jinak (množiny znaků, fronta), dal stejný výsledek na všech třech
-příkladech i na vstupu.
+On our input 17,122 shapes are known and the print time is `<answer>` (accepted on
+adventofcode.com on 2026-12-09). Independent verification: a Python script (`python3 -I`) with the
+same deduction, but written differently (character sets, a queue), gave the same result on all three
+examples and on the input.
 
-## Část 2
+## Part 2
 
-**Úloha:** opravit *všechna* poškozená políčka tak, aby všechny cesty dohromady tvořily jedinou
-uzavřenou smyčku přes všechna volná políčka. Pak spočítat čas tisku celé desky stejně jako
-v části 1. V grafové terminologii hledáme hamiltonovskou kružnici v mřížce, ve které jsou
-některá políčka předepsaná. Příklady: 662 985 pro první desku, 50 104 pro druhou (ta už
-smyčkou je) a 2 663 193 pro třetí.
+**Task:** repair *all* damaged tiles so that all paths together form a single closed loop through all
+free tiles. Then compute the print time of the whole board the same way as in part 1. In graph
+terminology we are looking for a Hamiltonian cycle in a grid in which some tiles are prescribed.
+Examples: 662,985 for the first board, 50,104 for the second (which is already a loop) and 2,663,193
+for the third.
 
-Obecně je hledání hamiltonovské kružnice NP-úplné. Zadání ale počítá s tím, že řešení jde
-dovodit, a předepsaných tvarů je dost.
+In general, finding a Hamiltonian cycle is NP-complete. The puzzle, however, expects the solution to
+be deducible, and there are enough prescribed shapes.
 
-### Algoritmus 1: propagace + hledání s návratem (`part_two_naive`, `Loop`, `solutions`)
+### Algorithm 1: propagation + backtracking search (`part_two_naive`, `Loop`, `solutions`)
 
-Stejné spoje a stejné pravidlo „stupeň 2“ jako v části 1, plus pravidlo proti menším smyčkám:
+The same edges and the same "degree 2" rule as in part 1, plus a rule against smaller loops:
 
-- Zapojené spoje tvoří vždy několik oddělených cest. Pro každý konec cesty si pamatujeme její
-  druhý konec (pole `end`). Při zapojení spoje `u–v` se dvě cesty spojí v jednu a nové konce
-  se navzájem zapíšou. To je O(1), bez union-find.
-- Když jsou oba konce téže cesty sousedé, spoj mezi nimi by uzavřel menší smyčku. Je tedy
-  nezapojený. Výjimkou je případ, kdy by tím vznikla smyčka přes úplně všechna políčka.
-- Když zapojení spoje uzavře smyčku, která neobsahuje všechna políčka, je to spor.
+- The connected edges always form several separate paths. For each end of a path we remember its
+  other end (array `end`). When edge `u–v` is connected, two paths merge into one and the new ends
+  record each other. That is O(1), without union-find.
+- When both ends of the same path are neighbours, the edge between them would close a smaller loop.
+  It is therefore disconnected. The exception is when this would create a loop through absolutely all
+  tiles.
+- When connecting an edge closes a loop that does not contain all tiles, it is a contradiction.
 
-Když propagace skončí a něco zůstane neznámé, vybere se neznámý spoj (přednostně na konci
-cesty), zkusí se „zapojeno“ a při sporu „nezapojeno“. Stav se pro každou větev klonuje.
-`solutions(input, 2)` hledá až dvě řešení, takže umí ověřit, že řešení je jediné.
+When propagation ends and something remains unknown, an unknown edge is chosen (preferably at the end
+of a path), "connected" is tried, and on a contradiction "disconnected". The state is cloned for each
+branch. `solutions(input, 2)` looks for up to two solutions, so it can verify that the solution is
+unique.
 
-**Na našem vstupu propagace sama zapojí všech 19 016 spojů smyčky a hledání se vůbec
-nespustí.** Tuhle úlohu tedy rozhoduje pravidlo proti menším smyčkám.
+**On our input, propagation alone connects all 19,016 edges of the loop and the search never
+starts.** So this puzzle is decided by the rule against smaller loops.
 
-### Algoritmus 2 (finální): `Board` s pravidlem jedné smyčky (`part_two`)
+### Algorithm 2 (final): `Board` with the single-loop rule (`part_two`)
 
-Je to tatáž struktura jako ve finální verzi části 1: plochá mřížka s rámečkem, spoje sousedních
-políček se počítají sčítáním a fronta je zásobník. Navíc je zapnuté pole `end` (v části 1 zůstává
-prázdné). Spoj mezi dvěma konci se zjistí z rozdílu indexů: `1` znamená vodorovný spoj,
-`width` svislý. Hledání s návratem zůstalo jako záloha, jen jednodušší: bere první neznámý
-spoj a vrací první nalezené řešení.
+It is the same structure as in the final version of part 1: a flat grid with a border, the edges of
+neighbouring tiles computed by addition, and a stack as the queue. In addition the array `end` is
+switched on (in part 1 it stays empty). The edge between two ends is found from the difference of the
+indices: `1` means a horizontal edge, `width` a vertical one. Backtracking search stayed as a
+fallback, only simpler: it takes the first unknown edge and returns the first solution found.
 
-### Optimalizace a proč
+### Optimisations and why
 
-| Krok | Čas `part_two` (benchmark) | Proč pomohl |
+| Step | Time `part_two` (benchmark) | Why it helped |
 |---|---|---|
-| naivní: `Vec<Vec<…>>`, `edge()` s dělením a `Option` (`part_two_naive`) | 915 µs | výchozí stav |
-| plochá mřížka s rámečkem, spoje sčítáním (`part_two`) | 402 µs (2,3×) | méně větvení a žádné dělení v nejčastější operaci |
-| bez zbytečné práce ve frontě (po `/simplify`, body 4–5 v části 1) | 313 µs (2,9×) | stejné jako v části 1 |
+| naive: `Vec<Vec<…>>`, `edge()` with division and `Option` (`part_two_naive`) | 915 µs | starting point |
+| flat grid with a border, edges by addition (`part_two`) | 402 µs (2.3×) | less branching and no division in the most frequent operation |
+| no wasted work in the queue (after `/simplify`, points 4–5 in part 1) | 313 µs (2.9×) | same as in part 1 |
 
-Naivní verze navíc nejdřív parsuje do masek tvarů z části 1 (`parse`) a teprve pak staví spoje.
-Finální verze čte znaky rovnou. Zamítnutý pokus s frontou FIFO je popsaný v části 1.
+The naive version also first parses into the shape masks of part 1 (`parse`) and only then builds the
+edges. The final version reads the characters directly. The rejected attempt with a FIFO queue is
+described in part 1.
 
-### Nezávislé ověření výsledku
+### Verifying the result independently
 
-1. V Rustu `solutions(input, 2)` na skutečném vstupu našlo **právě jedno** řešení.
-2. Skript v Pythonu (`python3 -I`) dostal vykreslenou smyčku (`Loop::render`) a ověřil:
-   - překážky sedí;
-   - předepsané tvary zůstaly;
-   - každý spoj navazuje na souseda;
-   - průchod po smyčce z prvního políčka se vrátí po 19 016 krocích, tedy přes všechna volná
-     políčka.
+1. In Rust, `solutions(input, 2)` found **exactly one** solution on the real input.
+2. A Python script (`python3 -I`) got the rendered loop (`Loop::render`) and verified:
+   - the obstacles match;
+   - the prescribed shapes stayed;
+   - every connector fits its neighbour;
+   - walking the loop from the first tile returns after 19,016 steps, i.e. through all free tiles.
 
-   Pak nezávisle spočítal čas tisku `<answer>`.
+   It then independently computed the print time `<answer>`.
 
-### Testy
+### Tests
 
-- `test_part_two`: tři příklady ze zadání;
-- `test_part_two_examples_have_unique_loop`: příklady mají jediné řešení;
-- `test_random_loops_are_valid`: generátor náhodných smyček dává desky s jediným řešením.
-  Smyčka se staví z bloků 2 × 2 (každý je malá smyčka), které se slévají podél náhodné kostry
-  (DFS). Sloučení dvou sousedních bloků přepne čtyři spoje (XOR masek);
-- `test_part_two_matches_naive_on_generated_boards`: 210 desek, jako v části 1. Ze 210 desek
-  jich 129 má jediné řešení (tam se verze musí shodovat přesně) a 83 vyžaduje hledání
-  s návratem, takže je pokrytá i záložní větev;
-- `test_part_two_rejects_impossible_boards`: spoj mimo desku, dvě oddělené smyčky a deska 3 × 3
-  (lichý počet políček: šachovnicová mřížka nemá hamiltonovskou kružnici) vrací `None`.
+- `test_part_two`: the three examples from the puzzle;
+- `test_part_two_examples_have_unique_loop`: the examples have a single solution;
+- `test_random_loops_are_valid`: the random loop generator produces boards with a single solution.
+  The loop is built from 2 × 2 blocks (each is a small loop) that are merged along a random spanning
+  tree (DFS). Merging two neighbouring blocks toggles four edges (XOR of masks);
+- `test_part_two_matches_naive_on_generated_boards`: 210 boards, as in part 1. Of the 210 boards,
+  129 have a single solution (there the versions must agree exactly) and 83 require backtracking
+  search, so the fallback branch is covered too;
+- `test_part_two_rejects_impossible_boards`: an edge leading off the board, two separate loops and a
+  3 × 3 board (an odd number of tiles: a chessboard-coloured grid has no Hamiltonian cycle) return
+  `None`.
 
-### Výsledek
+### Result
 
-Na našem vstupu `<answer>` (přijato na adventofcode.com 9. 12. 2026).
+On our input `<answer>` (accepted on adventofcode.com on 2026-12-09).
 
-## Benchmark a profilování
+## Benchmark and profiling
 
-`cargo bench --bench day09` (Apple Silicon, release, skutečný vstup; v CI se místo něj použije
-`data/examples/09-3.txt`). Konečné hodnoty po code review a `/simplify`, měřené postupně
-v klidu:
+`cargo bench --bench day09` (Apple Silicon, release, real input; in CI `data/examples/09-3.txt` is
+used instead). Final values after code review and `/simplify`, measured sequentially on a quiet
+machine:
 
-| Funkce | Čas |
+| Function | Time |
 |---|---|
-| `part_one_naive` | 3,57 ms |
+| `part_one_naive` | 3.57 ms |
 | `part_one` | 268 µs (13×) |
 | `part_two_naive` | 795 µs |
-| `part_two` | 313 µs (2,5×) |
+| `part_two` | 313 µs (2.5×) |
 
-Naivní první část se oproti prvnímu měření (3,30 ms) zpomalila kvůli nové kontrole sporu
-(prázdná množina tvarů) z code review. Naivní druhá část se zrychlila (915 → 795 µs), protože
-spoje u překážek se teď nastavují jen jednou, z políčka překážky.
+The naive part one got slower compared with the first measurement (3.30 ms) because of the new
+contradiction check (empty shape set) from the code review. The naive part two got faster
+(915 → 795 µs), because the edges next to obstacles are now set only once, from the obstacle tile.
 
-Zajímavost: naivní druhá část je rychlejší než naivní první. Fronta v ní je už od začátku,
-kdežto naivní první část prochází mřížku 16× dokola.
+A curiosity: the naive part two is faster than the naive part one. It has a queue from the start,
+whereas the naive part one sweeps the grid 16 times over.
 
 DHAT (`cargo solve 9 --dhat`):
 
-| Část | Celkem alokováno | Špička | Bloků |
+| Part | Total allocated | Peak | Blocks |
 |---|---|---|---|
-| 1 (před `/simplify`) | 1,46 MB | 841 kB | 24 |
-| 2 (před `/simplify`) | 1,62 MB | 1,00 MB | 25 |
+| 1 (before `/simplify`) | 1.46 MB | 841 kB | 24 |
+| 2 (before `/simplify`) | 1.62 MB | 1.00 MB | 25 |
 | 1 | 230 kB | 226 kB | 10 |
 | 2 | 391 kB | 387 kB | 11 |
 
-Před `/simplify` tvořila špičku hlavně fronta: zbytečná vložení při načítání tvarů ji
-dvakrát zvětšila. Teď se vejde do kapacity, kterou dostane na začátku (jedna položka na
-políčko). Zbytek je fronta (8 bajtů na políčko), pole spojů (2 bajty na políčko), pole
-`blocked` a v části 2 `end` (8 bajtů na políčko).
+Before `/simplify` the peak was mostly the queue: the needless pushes while loading the shapes grew
+it twice. Now it fits into the capacity it gets at the start (one entry per tile). The rest is the
+queue (8 bytes per tile), the edge array (2 bytes per tile), the `blocked` array and, in part 2,
+`end` (8 bytes per tile).
 
-## Otevřené otázky
+## Open questions
 
-- Hledání s návratem se na skutečném vstupu nespustí. Kdyby jiný vstup vyžadoval hodně
-  hádání, klonování celého stavu pro každou větev by bylo drahé. Pomohla by silnější
-  pravidla, třeba paritní argument (šachovnicové obarvení) nebo hlídání oblastí odříznutých
-  od zbytku.
+- Backtracking search does not start on the real input. If another input required a lot of guessing,
+  cloning the whole state for each branch would be expensive. Stronger rules would help, for example
+  a parity argument (chessboard colouring) or watching for regions cut off from the rest.
 
-## Code review a zjednodušení (9. 12. 2026)
+## Code review and simplification (2026-12-09)
 
-**Code review** našel tyto problémy (opraveno):
+The **code review** found these problems (fixed):
 
-- **Sporný vstup:** dával v naivní a rychlé verzi různé výsledky. Viz „Chybné a sporné vstupy“.
-- **Řádky různé délky:** `Board::new` je tiše zapisoval přes okraj.
-- **Spoje spodního okraje:** zůstávaly „neznámé“ a hledání s návratem by se na nich teoreticky
-  mohlo větvit. Teď všechny spoje začínají jako nezapojené a neznámé jsou jen spoje mezi
-  dvěma volnými políčky.
-- **Benchmark:** porovnával části 2 bez ohledu na to, kolik má vstup řešení. Teď porovnává
-  bezpodmínečně, protože oba vstupy, které benchmark používá (skutečný vstup i příklad 3),
-  mají řešení jediné. Testy to ověřují.
+- **Contradictory input:** gave different results in the naive and the fast version. See "Invalid and
+  contradictory inputs".
+- **Rows of different lengths:** `Board::new` silently wrote them past the border.
+- **Bottom border edges:** stayed "unknown", and backtracking search could in theory branch on them.
+  Now all edges start as disconnected, and only edges between two free tiles are unknown.
+- **Benchmark:** compared the part 2 versions regardless of how many solutions the input has. Now it
+  compares unconditionally, because both inputs the benchmark uses (the real input and example 3) have
+  a unique solution. The tests verify that.
 
-**`/simplify`** (čtyři pohledy: znovupoužití, zjednodušení, efektivita, správná úroveň oprav):
+**`/simplify`** (four angles: reuse, simplification, efficiency, the right level for fixes):
 
-- společná konstanta `DIRS` a funkce `weight` (poziční váha), `rows` (kontrola vstupu),
-  `Loop::conn`, `Loop::ends` a `Loop::cell_edges`. `Loop::print_time` používá tabulku
-  `COST_BY_CONN` místo hledání v `SHAPES`;
-- `Board::set` místo `self.edges[e2] == UNKNOWN` testuje přímo to, o co jde: `e2 != e`
-  (dvoupolíčková cesta, jejíž konce spojuje právě nastavený spoj). Část 1 se pozná podle
-  `end: None` místo prázdného vektoru;
-- generátor náhodných smyček v testech má jedno slití bloků místo dvou kopií;
-- efektivita: body 4 a 5 v části 1. Zkoušel se i třetí návrh, číst řádky dvakrát místo
-  ukládání pole `fixed`. Zrychlení bylo malé, kód se tím ale zjednodušil, takže zůstal.
+- a shared constant `DIRS` and functions `weight` (positional weight), `rows` (input check),
+  `Loop::conn`, `Loop::ends` and `Loop::cell_edges`. `Loop::print_time` uses the table
+  `COST_BY_CONN` instead of searching in `SHAPES`;
+- `Board::set`, instead of `self.edges[e2] == UNKNOWN`, tests directly what matters: `e2 != e`
+  (a two-tile path whose ends are joined by the edge just set). Part 1 is recognised by `end: None`
+  instead of an empty vector;
+- the random loop generator in the tests has one block merge instead of two copies;
+- efficiency: points 4 and 5 in part 1. A third suggestion was also tried, reading the rows twice
+  instead of storing the `fixed` array. The speed-up was small, but it simplified the code, so it
+  stayed.
 
-**Zamítnuto při zjednodušování:**
+**Rejected while simplifying:**
 
-- **`Loop::propagate` přes `cell_edges`:** iterátor `cell_edges` místo ručně rozepsané
-  smyčky zpomalil naivní druhou část asi o 45 % (`Loop::new` 0,84 → 1,25 ms, ověřeno
-  střídavým měřením a postupným vracením změn po jedné metodě). Funkce zůstala rozepsaná
-  ručně a má o tom komentář.
-- **`deduce_naive` s `checked_add_signed` a `grid.get`** místo souřadnic typu `isize`
-  a kontroly mezí: kratší kód, ale o 5 % pomalejší (3,72 → 3,55 ms při návratu).
-  Zůstala původní podoba.
+- **`Loop::propagate` via `cell_edges`:** the `cell_edges` iterator instead of a hand-unrolled loop
+  slowed the naive part two by about 45 % (`Loop::new` 0.84 → 1.25 ms, verified by alternating
+  measurements and by reverting the changes one method at a time). The function stayed hand-unrolled
+  and has a comment about it.
+- **`deduce_naive` with `checked_add_signed` and `grid.get`** instead of `isize` coordinates and
+  bounds checks: shorter code, but 5 % slower (3.72 → 3.55 ms when reverting). The original form
+  stayed.
