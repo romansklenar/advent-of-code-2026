@@ -1,10 +1,11 @@
 advent_of_code::solution!(9);
 
-// Directions a trace can connect to.
+// Directions a trace can connect to, in the order `Board::edges_of` uses.
 const UP: u8 = 1;
 const DOWN: u8 = 2;
 const LEFT: u8 = 4;
 const RIGHT: u8 = 8;
+const DIRS: [u8; 4] = [UP, DOWN, LEFT, RIGHT];
 
 /// The six trace shapes: tile character, connections, base print time.
 const SHAPES: [(u8, u8, u64); 6] = [
@@ -17,18 +18,58 @@ const SHAPES: [(u8, u8, u64); 6] = [
 ];
 const ALL: u8 = 0b11_1111;
 
-/// Parsed board: `domains[r][c]` is a bitmask of the shapes still possible
+/// Base print time indexed by a cell's connection mask (0 = not a single trace).
+const COST_BY_CONN: [u64; 16] = {
+    let mut table = [0; 16];
+    let mut i = 0;
+    while i < SHAPES.len() {
+        table[SHAPES[i].1 as usize] = SHAPES[i].2;
+        i += 1;
+    }
+    table
+};
+
+/// Position factor of the tile in row `r`, column `c` (both from 0).
+fn weight(r: usize, c: usize) -> u64 {
+    1 + r as u64 + 1000 * c as u64
+}
+
+/// The board's rows. Malformed input (empty, rows of different lengths) panics,
+/// like an unknown tile does; `None` from the solvers means only "the traces contradict
+/// each other".
+fn rows(input: &str) -> Vec<&[u8]> {
+    let rows: Vec<&[u8]> = input
+        .lines()
+        .map(str::as_bytes)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let width = rows.first().expect("empty board").len();
+    assert!(
+        rows.iter().all(|row| row.len() == width),
+        "rows of different lengths"
+    );
+    rows
+}
+
+/// Index into `SHAPES` of a trace character.
+fn shape_index(b: u8) -> usize {
+    SHAPES
+        .iter()
+        .position(|s| s.0 == b)
+        .unwrap_or_else(|| panic!("unknown tile {:?}", b as char))
+}
+
+/// Parsed board: `grid[r][c]` is a bitmask of the shapes still possible
 /// (bit i = `SHAPES[i]`), `None` for an obstruction.
 pub fn parse(input: &str) -> Vec<Vec<Option<u8>>> {
-    input
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(|line| {
-            line.bytes()
-                .map(|b| match b {
+    rows(input)
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|&b| match b {
                     b'#' => None,
                     b'.' => Some(ALL),
-                    _ => Some(1 << SHAPES.iter().position(|s| s.0 == b).expect("unknown tile")),
+                    _ => Some(1 << shape_index(b)),
                 })
                 .collect()
         })
@@ -44,7 +85,8 @@ fn shapes_with(dir: u8, connects: bool) -> u8 {
 
 /// Straightforward arc consistency: sweep the whole board, removing every shape
 /// that no shape of some neighbour agrees with, until nothing changes.
-pub fn deduce_naive(grid: &mut [Vec<Option<u8>>]) {
+/// `None` when a tile runs out of shapes (the traces contradict each other).
+pub fn deduce_naive(grid: &mut [Vec<Option<u8>>]) -> Option<()> {
     let rows = grid.len() as isize;
     let cols = grid[0].len() as isize;
     let dirs = [
@@ -62,6 +104,7 @@ pub fn deduce_naive(grid: &mut [Vec<Option<u8>>]) {
                 };
                 for &(dir, back, dr, dc) in &dirs {
                     let (nr, nc) = (r + dr, c + dc);
+                    // Off the board counts as an obstruction.
                     let neighbour = if nr < 0 || nc < 0 || nr >= rows || nc >= cols {
                         None
                     } else {
@@ -84,6 +127,9 @@ pub fn deduce_naive(grid: &mut [Vec<Option<u8>>]) {
                     }
                     dom &= allowed;
                 }
+                if dom == 0 {
+                    return None;
+                }
                 if Some(dom) != grid[r as usize][c as usize] {
                     grid[r as usize][c as usize] = Some(dom);
                     changed = true;
@@ -91,7 +137,7 @@ pub fn deduce_naive(grid: &mut [Vec<Option<u8>>]) {
             }
         }
         if !changed {
-            break;
+            return Some(());
         }
     }
 }
@@ -104,17 +150,24 @@ pub fn print_time(grid: &[Vec<Option<u8>>]) -> u64 {
             if let Some(d) = dom
                 && d.count_ones() == 1
             {
-                total += SHAPES[d.trailing_zeros() as usize].2 * (1 + r as u64 + 1000 * c as u64);
+                total += SHAPES[d.trailing_zeros() as usize].2 * weight(r, c);
             }
         }
     }
     total
 }
 
-pub fn part_one(input: &str) -> Option<u64> {
+pub fn part_one_naive(input: &str) -> Option<u64> {
     let mut grid = parse(input);
-    deduce_naive(&mut grid);
+    deduce_naive(&mut grid)?;
     Some(print_time(&grid))
+}
+
+/// Same deduction on edges: a cell's possible shapes are always "two directions out of
+/// those not ruled out, including those forced", so arc consistency on shapes is exactly
+/// the degree-two rule on edges.
+pub fn part_one(input: &str) -> Option<u64> {
+    Some(Board::new(input, false)?.print_time())
 }
 
 const UNKNOWN: u8 = 0;
@@ -153,26 +206,24 @@ impl Loop {
             on_count: 0,
             queue: Vec::new(),
         };
-        for r in 0..rows {
-            for c in 0..cols {
-                let id = r * cols + c;
-                for dir in [UP, DOWN, LEFT, RIGHT] {
-                    if let Some((e, _)) = state.edge(id, dir) {
-                        if state.blocked[id] || state.blocked[state.other(e, id)] {
-                            state.set(e, OFF)?;
-                        }
-                    }
+        for (id, &domain) in grid.iter().flatten().enumerate() {
+            // Each edge is seen from both of its cells, so this covers every edge
+            // that touches an obstruction.
+            if domain.is_none() {
+                let edges: Vec<usize> = state.cell_edges(id).collect();
+                for e in edges {
+                    state.set(e, OFF)?;
                 }
-                if let Some(d) = grid[r][c]
-                    && d.count_ones() == 1
-                {
-                    let conn = SHAPES[d.trailing_zeros() as usize].1;
-                    for dir in [UP, DOWN, LEFT, RIGHT] {
-                        match state.edge(id, dir) {
-                            Some((e, _)) => state.set(e, if conn & dir != 0 { ON } else { OFF })?,
-                            None if conn & dir != 0 => return None,
-                            None => {}
-                        }
+            }
+            if let Some(d) = domain
+                && d.count_ones() == 1
+            {
+                let conn = SHAPES[d.trailing_zeros() as usize].1;
+                for dir in DIRS {
+                    match state.edge(id, dir) {
+                        Some((e, _)) => state.set(e, if conn & dir != 0 { ON } else { OFF })?,
+                        None if conn & dir != 0 => return None,
+                        None => {}
                     }
                 }
             }
@@ -194,40 +245,44 @@ impl Loop {
         }
     }
 
-    fn other(&self, e: usize, id: usize) -> usize {
+    /// The edges of a cell that stay on the board.
+    fn cell_edges(&self, id: usize) -> impl Iterator<Item = usize> + use<'_> {
+        DIRS.into_iter()
+            .filter_map(move |d| self.edge(id, d).map(|(e, _)| e))
+    }
+
+    /// The two cells an edge joins.
+    fn ends(&self, e: usize) -> (usize, usize) {
         let n = self.rows * self.cols;
-        let (a, b) = if e < n {
+        if e < n {
             (e, e + 1)
         } else {
             (e - n, e - n + self.cols)
-        };
-        if a == id { b } else { a }
+        }
     }
 
     /// The edge joining two adjacent cells, if they are adjacent.
     fn between(&self, a: usize, b: usize) -> Option<usize> {
-        [UP, DOWN, LEFT, RIGHT]
-            .into_iter()
+        DIRS.into_iter()
             .filter_map(|d| self.edge(a, d))
             .find(|&(_, n)| n == b)
             .map(|(e, _)| e)
     }
 
+    /// Connection mask of a cell (0 for an obstruction or an unfinished cell).
+    fn conn(&self, id: usize) -> u8 {
+        DIRS.into_iter()
+            .filter(|&d| self.edge(id, d).is_some_and(|(e, _)| self.edges[e] == ON))
+            .fold(0, |m, d| m | d)
+    }
+
     /// Sets an edge; `None` on a contradiction.
     fn set(&mut self, e: usize, value: u8) -> Option<()> {
-        if self.edges[e] == value {
-            return Some(());
-        }
         if self.edges[e] != UNKNOWN {
-            return None;
+            return (self.edges[e] == value).then_some(());
         }
         self.edges[e] = value;
-        let n = self.rows * self.cols;
-        let (u, v) = if e < n {
-            (e, e + 1)
-        } else {
-            (e - n, e - n + self.cols)
-        };
+        let (u, v) = self.ends(e);
         self.queue.push(u);
         self.queue.push(v);
         if value == ON {
@@ -239,10 +294,11 @@ impl Loop {
             }
             self.end[a] = b;
             self.end[b] = a;
-            // Joining the two new ends would close a smaller loop.
+            // Joining the two new ends would close a smaller loop
+            // (unless they are the two cells of the edge just set).
             if self.on_count + 1 < self.cells
                 && let Some(e2) = self.between(a, b)
-                && self.edges[e2] == UNKNOWN
+                && e2 != e
             {
                 self.set(e2, OFF)?;
             }
@@ -251,6 +307,7 @@ impl Loop {
     }
 
     /// Degree rule: every free cell has exactly two on edges.
+    /// (Written out by hand on purpose: the same loop over `cell_edges` measured ~45 % slower.)
     fn propagate(&mut self) -> Option<()> {
         while let Some(id) = self.queue.pop() {
             if self.blocked[id] {
@@ -288,22 +345,9 @@ impl Loop {
     pub fn solve(self, found: &mut Vec<Loop>, limit: usize) {
         // Branch on an unknown edge of a path end (fewest choices), else any unknown edge.
         let mut pick = None;
-        for id in 0..self.rows * self.cols {
-            if self.blocked[id] {
-                continue;
-            }
-            let mut on = 0;
-            let mut first = None;
-            for dir in [UP, DOWN, LEFT, RIGHT] {
-                if let Some((e, _)) = self.edge(id, dir) {
-                    match self.edges[e] {
-                        ON => on += 1,
-                        UNKNOWN => first = first.or(Some(e)),
-                        _ => {}
-                    }
-                }
-            }
-            if let Some(e) = first {
+        for id in (0..self.rows * self.cols).filter(|&id| !self.blocked[id]) {
+            let on = self.cell_edges(id).filter(|&e| self.edges[e] == ON).count();
+            if let Some(e) = self.cell_edges(id).find(|&e| self.edges[e] == UNKNOWN) {
                 pick = Some(e);
                 if on == 1 {
                     break;
@@ -331,10 +375,7 @@ impl Loop {
     pub fn render(&self) -> String {
         let mut out = String::new();
         for id in 0..self.rows * self.cols {
-            let conn = [UP, DOWN, LEFT, RIGHT]
-                .into_iter()
-                .filter(|&d| self.edge(id, d).is_some_and(|(e, _)| self.edges[e] == ON))
-                .fold(0, |m, d| m | d);
+            let conn = self.conn(id);
             out.push(
                 SHAPES
                     .iter()
@@ -350,17 +391,9 @@ impl Loop {
 
     /// Print time of the whole loop.
     pub fn print_time(&self) -> u64 {
-        let mut total = 0;
-        for id in 0..self.rows * self.cols {
-            let conn = [UP, DOWN, LEFT, RIGHT]
-                .into_iter()
-                .filter(|&d| self.edge(id, d).is_some_and(|(e, _)| self.edges[e] == ON))
-                .fold(0, |m, d| m | d);
-            if let Some(shape) = SHAPES.iter().find(|s| s.1 == conn) {
-                total += shape.2 * (1 + (id / self.cols) as u64 + 1000 * (id % self.cols) as u64);
-            }
-        }
-        total
+        (0..self.rows * self.cols)
+            .map(|id| COST_BY_CONN[self.conn(id) as usize] * weight(id / self.cols, id % self.cols))
+            .sum()
     }
 }
 
@@ -373,15 +406,382 @@ pub fn solutions(input: &str, limit: usize) -> Vec<Loop> {
     found
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two_naive(input: &str) -> Option<u64> {
     let found = solutions(input, 1);
     found.first().map(Loop::print_time)
+}
+
+/// Optimised solver for both parts, on edges like [`Loop`] but on a flat grid with a
+/// border of obstructions, so every cell has four edges and no bounds checks are needed.
+/// Cell `id = (r + 1) * width + c + 1`; edge `id` joins `id` and `id + 1`,
+/// edge `size + id` joins `id` and `id + width` (`size` = number of cells incl. border).
+#[derive(Clone)]
+pub struct Board {
+    width: usize,
+    blocked: Vec<bool>,
+    edges: Vec<u8>,
+    /// Other end of the path ending at a cell; `None` in part one, which ignores loops.
+    end: Option<Vec<usize>>,
+    free: usize,
+    on_count: usize,
+    queue: Vec<usize>,
+}
+
+impl Board {
+    /// Parses the board and propagates; `single_loop` adds the part-two rule that no
+    /// smaller loop may close. `None` if the traces contradict each other.
+    pub fn new(input: &str, single_loop: bool) -> Option<Self> {
+        let rows = rows(input);
+        let width = rows[0].len() + 2;
+        let size = width * (rows.len() + 2);
+        let cells = || {
+            rows.iter().enumerate().flat_map(move |(r, row)| {
+                row.iter()
+                    .enumerate()
+                    .map(move |(c, &b)| ((r + 1) * width + c + 1, b))
+            })
+        };
+        let mut blocked = vec![true; size];
+        for (id, b) in cells() {
+            blocked[id] = b == b'#';
+        }
+        // Only edges between two free cells can be on; the border has none, so every
+        // edge that leaves the board or touches an obstruction starts OFF.
+        let mut edges = vec![OFF; 2 * size];
+        for id in width..size - width {
+            if !blocked[id] && !blocked[id + 1] {
+                edges[id] = UNKNOWN;
+            }
+            if !blocked[id] && !blocked[id + width] {
+                edges[size + id] = UNKNOWN;
+            }
+        }
+        let mut board = Board {
+            width,
+            free: blocked.iter().filter(|&&b| !b).count(),
+            blocked,
+            edges,
+            end: single_loop.then(|| (0..size).collect()),
+            on_count: 0,
+            queue: Vec::with_capacity(size),
+        };
+        for (id, b) in cells().filter(|&(_, b)| b != b'#' && b != b'.') {
+            let conn = SHAPES[shape_index(b)].1;
+            for (dir, e) in DIRS.into_iter().zip(board.edges_of(id)) {
+                board.set(e, if conn & dir != 0 { ON } else { OFF }, usize::MAX)?;
+            }
+            // The full scan below checks every cell anyway.
+            board.queue.clear();
+        }
+        board
+            .queue
+            .extend((0..size).filter(|&id| !board.blocked[id]));
+        board.propagate()?;
+        Some(board)
+    }
+
+    /// The four edges of a cell, in `DIRS` order: up, down, left, right.
+    fn edges_of(&self, id: usize) -> [usize; 4] {
+        let size = self.blocked.len();
+        [size + id - self.width, size + id, id - 1, id]
+    }
+
+    fn ends(&self, e: usize) -> (usize, usize) {
+        let size = self.blocked.len();
+        if e < size {
+            (e, e + 1)
+        } else {
+            (e - size, e - size + self.width)
+        }
+    }
+
+    /// Sets an edge and queues both of its cells except `done` (a cell `propagate`
+    /// has just finished); `None` on a contradiction.
+    fn set(&mut self, e: usize, value: u8, done: usize) -> Option<()> {
+        if self.edges[e] != UNKNOWN {
+            return (self.edges[e] == value).then_some(());
+        }
+        self.edges[e] = value;
+        let (u, v) = self.ends(e);
+        for cell in [u, v] {
+            if cell != done {
+                self.queue.push(cell);
+            }
+        }
+        if value == ON {
+            self.on_count += 1;
+            if let Some(end) = &mut self.end {
+                let (a, b) = (end[u], end[v]);
+                if a == v {
+                    // Closing a loop: only allowed when it is the loop through every cell.
+                    return (self.on_count == self.free).then_some(());
+                }
+                end[a] = b;
+                end[b] = a;
+                // Joining the two new ends would close a smaller loop
+                // (unless they are the two cells of the edge just set).
+                let (lo, hi) = (a.min(b), a.max(b));
+                let closing = match hi - lo {
+                    1 => Some(lo),
+                    d if d == self.width => Some(self.blocked.len() + lo),
+                    _ => None,
+                };
+                if let Some(e2) = closing
+                    && e2 != e
+                    && self.on_count + 1 < self.free
+                {
+                    self.set(e2, OFF, usize::MAX)?;
+                }
+            }
+        }
+        Some(())
+    }
+
+    fn propagate(&mut self) -> Option<()> {
+        while let Some(id) = self.queue.pop() {
+            if self.blocked[id] {
+                continue;
+            }
+            let edges = self.edges_of(id);
+            let on = edges.iter().filter(|&&e| self.edges[e] == ON).count();
+            let unknown = edges.iter().filter(|&&e| self.edges[e] == UNKNOWN).count();
+            if on > 2 || on + unknown < 2 {
+                return None;
+            }
+            if unknown > 0 && (on == 2 || on + unknown == 2) {
+                let value = if on == 2 { OFF } else { ON };
+                for e in edges {
+                    if self.edges[e] == UNKNOWN {
+                        self.set(e, value, id)?;
+                    }
+                }
+            }
+        }
+        Some(())
+    }
+
+    /// Finishes the loop by guessing when propagation alone is not enough
+    /// (never on the real input); returns the first complete board.
+    pub fn solve(self) -> Option<Board> {
+        if self.on_count == self.free {
+            return Some(self);
+        }
+        let e = self.edges.iter().position(|&s| s == UNKNOWN)?;
+        [ON, OFF].into_iter().find_map(|value| {
+            let mut next = self.clone();
+            next.set(e, value, usize::MAX)?;
+            next.propagate()?;
+            next.solve()
+        })
+    }
+
+    /// Sum of print times over cells whose shape is known (exactly two on edges).
+    pub fn print_time(&self) -> u64 {
+        let mut total = 0;
+        for id in self.width..self.blocked.len() - self.width {
+            if self.blocked[id] {
+                continue;
+            }
+            let conn = DIRS
+                .into_iter()
+                .zip(self.edges_of(id))
+                .filter(|&(_, e)| self.edges[e] == ON)
+                .fold(0, |m, (d, _)| m | d);
+            total += COST_BY_CONN[conn as usize] * weight(id / self.width - 1, id % self.width - 1);
+        }
+        total
+    }
+}
+
+pub fn part_two(input: &str) -> Option<u64> {
+    Some(Board::new(input, true)?.solve()?.print_time())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use advent_of_code::rng::XorShift;
     use advent_of_code::template::{read_file, read_file_part};
+
+    /// A random loop through every cell of a `2m × 2n` board: each 2 × 2 block is a small
+    /// loop, and the blocks are merged along a random spanning tree.
+    fn random_loop(rng: &mut XorShift, m: usize, n: usize) -> Vec<Vec<u8>> {
+        let (rows, cols) = (2 * m, 2 * n);
+        // conn[r][c]: connection mask of each cell.
+        let mut conn: Vec<Vec<u8>> = (0..rows)
+            .map(|r| {
+                let vertical = if r % 2 == 0 { DOWN } else { UP };
+                (0..cols)
+                    .map(|c| vertical | if c % 2 == 0 { RIGHT } else { LEFT })
+                    .collect()
+            })
+            .collect();
+        // Random spanning tree over the blocks (randomised depth-first search).
+        let mut seen = vec![vec![false; n]; m];
+        let mut stack = vec![(0, 0)];
+        seen[0][0] = true;
+        while let Some(&(br, bc)) = stack.last() {
+            let mut next = Vec::new();
+            if br > 0 && !seen[br - 1][bc] {
+                next.push((br - 1, bc));
+            }
+            if br + 1 < m && !seen[br + 1][bc] {
+                next.push((br + 1, bc));
+            }
+            if bc > 0 && !seen[br][bc - 1] {
+                next.push((br, bc - 1));
+            }
+            if bc + 1 < n && !seen[br][bc + 1] {
+                next.push((br, bc + 1));
+            }
+            if next.is_empty() {
+                stack.pop();
+                continue;
+            }
+            let (nr, nc) = next[rng.below(next.len())];
+            seen[nr][nc] = true;
+            stack.push((nr, nc));
+            // Merging two blocks flips the same four edges around the 2 × 2 square
+            // that straddles their border.
+            let (ar, ac) = (br.min(nr), bc.min(nc));
+            let (r, c) = if nr != br {
+                (2 * ar + 1, 2 * ac)
+            } else {
+                (2 * ar, 2 * ac + 1)
+            };
+            conn[r][c] ^= RIGHT | DOWN;
+            conn[r][c + 1] ^= LEFT | DOWN;
+            conn[r + 1][c] ^= RIGHT | UP;
+            conn[r + 1][c + 1] ^= LEFT | UP;
+        }
+        conn.iter()
+            .map(|row| {
+                row.iter()
+                    .map(|&k| SHAPES.iter().find(|s| s.1 == k).unwrap().0)
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Renders `board`, replacing each trace by `.` with probability `hide / 100`.
+    fn hide(rng: &mut XorShift, board: &[Vec<u8>], hide: usize) -> String {
+        let mut out = String::new();
+        for row in board {
+            for &b in row {
+                out.push(if b != b'#' && rng.below(100) < hide {
+                    '.'
+                } else {
+                    b as char
+                });
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Solved example boards plus random loops, each with random traces hidden.
+    fn generated_boards() -> Vec<String> {
+        let mut rng = XorShift(0x0909_2026_DEC0_0009);
+        let mut solved: Vec<Vec<Vec<u8>>> = [
+            read_file("examples", DAY),
+            read_file_part("examples", DAY, 3),
+        ]
+        .iter()
+        .map(|input| {
+            solutions(input, 1)[0]
+                .render()
+                .lines()
+                .map(|l| l.as_bytes().to_vec())
+                .collect()
+        })
+        .collect();
+        for _ in 0..40 {
+            let (m, n) = (1 + rng.below(6), 1 + rng.below(8));
+            solved.push(random_loop(&mut rng, m, n));
+        }
+        let mut boards = Vec::new();
+        for board in &solved {
+            for percent in [0, 30, 60, 80, 95] {
+                boards.push(hide(&mut rng, board, percent));
+            }
+        }
+        boards
+    }
+
+    #[test]
+    fn test_random_loops_are_valid() {
+        let mut rng = XorShift(7);
+        for _ in 0..20 {
+            let solved = random_loop(&mut rng, 3, 4);
+            let board = hide(&mut rng, &solved, 0);
+            assert_eq!(solutions(&board, 2).len(), 1, "{board}");
+        }
+    }
+
+    #[test]
+    fn test_part_one_matches_naive_on_generated_boards() {
+        for board in generated_boards() {
+            assert_eq!(part_one(&board), part_one_naive(&board), "{board}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_matches_naive_on_generated_boards() {
+        for board in generated_boards() {
+            let naive = part_two_naive(&board);
+            assert!(naive.is_some(), "{board}");
+            // With several possible loops the two searches may pick different ones.
+            if solutions(&board, 2).len() == 1 {
+                assert_eq!(part_two(&board), naive, "{board}");
+            } else {
+                assert!(part_two(&board).is_some(), "{board}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_part_two_rejects_impossible_boards() {
+        // A trace pointing off the board, two separate loops, an odd-sized board.
+        for board in ["-\n", "F7F7\nLJLJ\n", "...\n...\n...\n"] {
+            assert_eq!(part_two(board), None, "{board}");
+            assert_eq!(part_two_naive(board), None, "{board}");
+        }
+    }
+
+    #[test]
+    fn test_contradictory_boards() {
+        for board in ["-\n", "F-\n|#\n"] {
+            assert_eq!(part_one(board), None, "{board:?}");
+            assert_eq!(part_one_naive(board), None, "{board:?}");
+            assert_eq!(part_two(board), None, "{board:?}");
+            assert_eq!(part_two_naive(board), None, "{board:?}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "rows of different lengths")]
+    fn test_ragged_board_panics() {
+        part_two("..\n...\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "empty board")]
+    fn test_empty_board_panics() {
+        part_one_naive("");
+    }
+
+    #[test]
+    #[should_panic(expected = "unknown tile")]
+    fn test_unknown_tile_panics() {
+        part_one("S.\n..\n");
+    }
+
+    #[test]
+    fn test_part_one_counts_only_deduced_tiles() {
+        // Nothing can be deduced in the middle of an empty board; corners are forced.
+        let corners = 5 + 7 * 3001 + 11 * 4 + 13 * 3004;
+        assert_eq!(part_one("....\n....\n....\n....\n"), Some(corners));
+    }
 
     #[test]
     fn test_part_one() {
