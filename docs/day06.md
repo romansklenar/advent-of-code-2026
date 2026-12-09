@@ -1,405 +1,426 @@
-# Den 6: Obscured Airfield
+# Day 6: Obscured Airfield
 
-Řešení: [`src/bin/06.rs`](../src/bin/06.rs) · benchmark: [`benches/day06.rs`](../benches/day06.rs)
+Solution: [`src/bin/06.rs`](../src/bin/06.rs) · benchmark: [`benches/day06.rs`](../benches/day06.rs)
 
-> Zadání ani vstup sem nekopírujeme (AoC to nepovoluje), jen vlastními slovy.
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
-## Část 1
+## Part 1
 
-**Úloha:** světla letiště tvoří čtvercovou mřížku a každé je spojené drátem se sousedy
-vodorovně a svisle (ne úhlopříčně). Vstup je zamotaný: každý řádek říká „světlo `A` je spojené
-se světly `B, C, …`“ (seznam může být i prázdný), spojení platí oběma směry a pořadí řádků ani
-čísla světel nic neprozrazují. Najdi ID světla přesně uprostřed mřížky.
-Příklad ze zadání: 3 × 3 světla, uprostřed je světlo `6`.
+**Task:** the airfield lights form a square grid and each light is wired to its neighbours
+horizontally and vertically (not diagonally). The input is tangled: each line says "light `A` is
+wired to lights `B, C, …`" (the list may be empty), a wire works in both directions, and neither
+the order of the lines nor the light numbers reveal anything. Find the ID of the light exactly in
+the middle of the grid.
+Example from the puzzle: 3 × 3 lights, the middle one is light `6`.
 
-Náš vstup (ověřeno skriptem): 1 569 řádků, 1 681 světel (mřížka 41 × 41), 3 280 drátů = přesně
-2 · 41 · 40, takže **každý drát je ve vstupu uvedený jen jednou** (z jedné strany). ID **nejsou
-souvislá**: 1 681 různých čísel v rozsahu 1..=2026. 112 světel nemá vlastní řádek, objevují se
-jen v seznamech jiných světel.
+Our input (checked with a script): 1,569 lines, 1,681 lights (a 41 × 41 grid), 3,280 wires =
+exactly 2 · 41 · 40, so **each wire is listed in the input only once** (from one side). The IDs
+**are not contiguous**: 1,681 distinct numbers in the range 1..=2026. 112 lights have no line of
+their own; they appear only in the lists of other lights.
 
-### Algoritmus (finální: chůze po úhlopříčce)
+### Algorithm (final: diagonal walk)
 
-1. **Parsování** (`Grid::parse`) po bajtech: číslo se čte v jedné těsné smyčce
-   (`read_number`), pak se očekává `-` a seznam čísel oddělených čárkami. Každé ID dostane
-   pořadové číslo uzlu 0..n přes `DenseIndex` (obyčejný `Vec`, kde `index[id]` = uzel).
-2. **Sousedé** jsou pevné pole `[u32; 4]` + počet drátů (`degree`) v jednom plochém `Vec`:
-   v mřížce má světlo nejvýš 4 dráty. Pátý drát znamená „to není mřížka“ → `None`.
-3. **Kontroly:** počet světel musí být `n²` pro liché `n ≥ 3` a právě 4 světla mají 2 dráty
-   (rohy).
-4. **Chůze po úhlopříčce** (`middle`): z rohu `(0,0)` na `(1,1)`, `(2,2)`, … Jeden krok
-   (`diagonal_step`): ze světla `here`, kam jsme přišli z předchozího světla na úhlopříčce
-   `prev`, vedou „dopředu“ právě dva sousedé, ti, kteří *nejsou* sousedy `prev`. Tito dva
-   mají kromě `here` právě jednoho společného souseda, a to je další světlo na úhlopříčce.
-   V rohu (`prev` není) jsou dopředu oba sousedé.
-5. Po `(n − 1) / 2` krocích stojíme uprostřed. Chůzi ale dokončíme až do `n − 1` kroků a
-   ověříme, že skončila v protějším rohu. Tím odmítneme obdélník, který má náhodou `n²`
-   světel (např. 3 × 27 = 81 = 9²): tam chůze narazí na okraj dřív a krok selže.
+1. **Parsing** (`Grid::parse`) byte by byte: a number is read in one tight loop
+   (`read_number`), then a `-` is expected, followed by a comma-separated list of numbers. Each ID
+   gets a node number 0..n via `DenseIndex` (a plain `Vec` where `index[id]` = node).
+2. **Neighbours** are a fixed array `[u32; 4]` + the number of wires (`degree`) in one flat `Vec`:
+   in a grid a light has at most 4 wires. A fifth wire means "this is not a grid" → `None`.
+3. **Checks:** the number of lights must be `n²` for odd `n ≥ 3`, and exactly 4 lights have 2
+   wires (the corners).
+4. **Diagonal walk** (`middle`): from corner `(0,0)` to `(1,1)`, `(2,2)`, … One step
+   (`diagonal_step`): from light `here`, which we reached from the previous light on the diagonal
+   `prev`, exactly two neighbours lead "forward": those that are *not* neighbours of `prev`. Apart
+   from `here`, these two have exactly one common neighbour, and that is the next light on the
+   diagonal. In the corner (no `prev`) both neighbours are forward.
+5. After `(n − 1) / 2` steps we stand in the middle. We still finish the walk up to `n − 1` steps
+   and check that it ended in the opposite corner. This rejects a rectangle that happens to have
+   `n²` lights (e.g. 3 × 27 = 81 = 9²): there the walk hits the edge earlier and a step fails.
 
-**Složitost:** parsování O(délka vstupu), kontrola rohů O(počet světel), chůze O(n) kroků po
-nejvýš 4 × 4 porovnáních. Paměť: O(počet světel), 4 alokace.
+**Complexity:** parsing O(input length), corner check O(number of lights), walk O(n) steps of at
+most 4 × 4 comparisons. Memory: O(number of lights), 4 allocations.
 
-Naivní verze (`part_one_naive`, `Lights::parse` + `middle_naive`): `lines()` + `str::parse`,
-`HashMap` z ID na uzel, `Vec<Vec<usize>>` jako seznamy sousedů, BFS ze všech čtyř rohů a pak
-hledání světla, které má ke všem rohům stejnou vzdálenost. O(počet světel + drátů) na jedno
-BFS, celkem 4 BFS.
+Naive version (`part_one_naive`, `Lights::parse` + `middle_naive`): `lines()` + `str::parse`, a
+`HashMap` from ID to node, `Vec<Vec<usize>>` as adjacency lists, BFS from all four corners and
+then a search for the light that is equally far from all corners. O(number of lights + wires) per
+BFS, 4 BFS in total.
 
-### Optimalizace a proč
+### Optimisations and why
 
-Časy z criterionu (µs) na skutečném vstupu, **měřeno pod zátěží** (paralelně běželi další
-4 agenti, load average ≈ 7–9). Absolutní čísla proto kolísají i o ±20 % mezi běhy; porovnávat
-má smysl jen řádky ze stejného běhu. Mezikroky jsou z jednoho společného běhu se všemi
-variantami (dočasné funkce, po měření smazané), finální řádek z posledního běhu.
-Podle vedoucího agenta trvalo první studené `cargo solve 6 --release` naivní verze ~0,5 ms (sami jsme neměřili).
+Criterion times (µs) on the real input, **measured under load** (4 other agents ran in parallel,
+load average ≈ 7–9). Absolute numbers therefore vary by up to ±20 % between runs; only rows from
+the same run are worth comparing. The intermediate steps come from one shared run with all
+variants (temporary functions, deleted after measuring), the final row from the last run.
+According to the lead agent, the first cold `cargo solve 6 --release` of the naive version took
+~0.5 ms (we did not measure it ourselves).
 
-**Parsování:**
+**Parsing:**
 
-| Krok | parse | Co se změnilo |
+| Step | parse | What changed |
 |---|---|---|
-| 1. naivní (`Lights::parse`) | 239 | `lines()`, `str::parse`, `HashMap`, `Vec<Vec<usize>>`, `contains` proti duplicitám |
-| 2. stavový automat po bajtech + `HashMap` + `[u32; 4]` | 205 | jen jiný parser a ploché sousedství |
-| 3. + `DenseIndex` místo `HashMap` | 78 | ID → uzel jedním čtením z `Vec` |
-| 4. kurzorový parser (`read_number`) + předalokace | 50 | jedna těsná smyčka na číslo místo `match` na každý bajt |
-| 5. **finální:** bez kontroly duplicitních drátů | **40** (46 v posledním běhu) | `connect` jen zapíše oba směry |
-| pro srovnání: jen přečíst všechna čísla | 22 | spodní hranice parseru (`tokenize_only`) |
+| 1. naive (`Lights::parse`) | 239 | `lines()`, `str::parse`, `HashMap`, `Vec<Vec<usize>>`, `contains` against duplicates |
+| 2. byte-by-byte state machine + `HashMap` + `[u32; 4]` | 205 | only a different parser and flat adjacency |
+| 3. + `DenseIndex` instead of `HashMap` | 78 | ID → node with a single read from a `Vec` |
+| 4. cursor parser (`read_number`) + preallocation | 50 | one tight loop per number instead of a `match` on every byte |
+| 5. **final:** no check for duplicate wires | **40** (46 in the last run) | `connect` just writes both directions |
+| for comparison: only read all numbers | 22 | lower bound of the parser (`tokenize_only`) |
 
-**Hledání středu (graf už naparsovaný):**
+**Finding the middle (graph already parsed):**
 
-| Varianta | čas | Co dělá |
+| Variant | time | What it does |
 |---|---|---|
-| `middle_naive` (`Vec<Vec>`) | 47 | 4 × BFS s `VecDeque` |
-| 4 × BFS na plochém `[u32; 4]` | 28 | stejný algoritmus, lepší datová struktura |
-| 2 × BFS ze dvou rohů na stejné straně | 15 | viz níže |
-| **`middle`: chůze po úhlopříčce** | **1,1–1,5** | O(n) kroků místo O(n²) |
+| `middle_naive` (`Vec<Vec>`) | 47 | 4 × BFS with `VecDeque` |
+| 4 × BFS on flat `[u32; 4]` | 28 | same algorithm, better data structure |
+| 2 × BFS from two corners on the same side | 15 | see below |
+| **`middle`: diagonal walk** | **1.1–1.5** | O(n) steps instead of O(n²) |
 
-**Celkem (poslední běh):** `part_one_naive` 309 µs → `part_one` **48 µs** (≈ 6,4×).
+**Total (last run):** `part_one_naive` 309 µs → `part_one` **48 µs** (≈ 6.4×).
 
-Proč a co jsme se naučili:
-- **`HashMap` byla hlavní brzda.** Samotná výměna `HashMap` za `Vec` indexovaný ID ušetřila
-  ~125 µs ze 205 (krok 2 → 3). Pravděpodobná příčina (hypotéza, zvlášť neměřeno): standardní
-  `HashMap` v Rustu používá hashovací funkci SipHash, která je odolná proti útokům, ale na
-  krátké klíče pomalá; k tomu hledání v tabulce. Tady
-  jsou ID malá čísla (max. 2026), takže `index[id]` stačí. Pro obecnost: ID nad `DENSE_LIMIT`
-  (2²⁰) parser zahodí rozpracovaný výsledek a začne znovu s `HashMap` (test to ověřuje
-  s ID ≥ 2⁴⁰). Rychlejší hash (např. FxHash) jsme nezkoušeli, vyžadoval by novou závislost.
-- **Ploché sousedství** `[u32; 4]` místo `Vec<Vec<usize>>`: žádná alokace na každé světlo
-  (naivní verze jich dělá 1 681, viz DHAT), sousedé leží v paměti za sebou a `u32` je
-  poloviční. Na BFS to dalo 47 → 28 µs; ta varianta ale zároveň měnila frontu (`Vec` s indexem
-  místo `VecDeque`) a vzdálenosti `u32` místo `usize`, takže podíl jednotlivých změn neznáme.
-  V parsování (krok 1 → 2) úsporu „schoval“ čas `HashMap`.
-- **Kurzorový parser (krok 4):** stavový automat (`match` na každý bajt, `Option<u64>` pro
-  rozpracované číslo, sloučený konec řádku a čárka) byl o ~28 µs pomalejší. Kurzorová verze
-  má pro číslo jednu krátkou smyčku `while digit <= 9` a o struktuře řádku rozhoduje jen
-  jednou na číslo; že právě tohle je důvod zrychlení, je hypotéza (strojový kód jsme
-  neprohlíželi). Spodní hranice (jen číst čísla) je 22 µs, takže stavba grafu stojí ~20 µs.
-- **Bez kontroly duplicit (krok 5):** ~20 % rychlejší (50 → 40 µs, ve dvou opakovaných bězích
-  38–40 vs. 48–52 µs). Pokus zrychlit kontrolu porovnáním celého pevného pole
-  (`neighbours[a].contains(&b)`, bez řezu proměnné délky) nepomohl měřitelně. Proč ta kontrola
-  stojí tolik (podmíněný skok, závislost na načtené délce?), jsme **neověřovali**, je to
-  hypotéza. Vstup uvádí každý drát jednou, takže kontrola je zbytečná. Následek: drát uvedený
-  dvakrát zvýší počet drátů; uprostřed mřížky to dá 5 drátů → `None` (test
-  `test_part_one_repeated_wire`), naivní verze ho přeskočí. Že duplicitní drát nikdy nevede
-  ke *špatné* odpovědi (jen k `None` nebo ke správné), jsme si promysleli pro úhlopříčku
-  (vnitřní světla by měla 5 drátů), ale **neověřili** pro všechny případy.
-- **2 × BFS místo 4:** světla ve vzdálenosti `n − 1` od rohu leží na jedné úhlopříčce.
-  Pozor, **dva protilehlé rohy nestačí**: od obou je to stejná úhlopříčka (v příkladu 3 × 3
-  jsou to tři kandidáti). Dva rohy na stejné straně dají dvě různé úhlopříčky, které se
-  protnou právě uprostřed. Poloviční práce → poloviční čas (28 → 15 µs).
-- **Chůze po úhlopříčce** je jiný algoritmus: místo prohledání všech 1 681 světel projde
-  jen 40 kroků. Ze zbývající ~1 µs je většina průchod všemi světly kvůli kontrole rohů
-  (hypotéza, neměřili jsme zvlášť). Teď je hledání středu zanedbatelné a celý čas je parser.
+Why, and what we learnt:
+- **`HashMap` was the main brake.** Replacing `HashMap` with a `Vec` indexed by ID alone saved
+  ~125 µs of 205 (step 2 → 3). Likely cause (hypothesis, not measured separately): Rust's standard
+  `HashMap` uses the SipHash hash function, which resists attacks but is slow on short keys; on
+  top of that comes the table lookup. Here
+  the IDs are small numbers (max. 2026), so `index[id]` is enough. For generality: for an ID above
+  `DENSE_LIMIT` (2²⁰) the parser throws away the partial result and starts again with a `HashMap`
+  (a test checks this with IDs ≥ 2⁴⁰). We did not try a faster hash (e.g. FxHash); it would have
+  needed a new dependency.
+- **Flat adjacency** `[u32; 4]` instead of `Vec<Vec<usize>>`: no allocation per light (the naive
+  version makes 1,681 of them, see DHAT), the neighbours lie next to each other in memory and
+  `u32` is half the size. For BFS this gave 47 → 28 µs; that variant, however, also changed the
+  queue (`Vec` with an index instead of `VecDeque`) and the distances (`u32` instead of `usize`),
+  so we do not know the share of each change. In parsing (step 1 → 2) the saving was "hidden" by
+  the time spent in `HashMap`.
+- **Cursor parser (step 4):** the state machine (`match` on every byte, `Option<u64>` for the
+  number in progress, end of line and comma merged) was ~28 µs slower. The cursor version has one
+  short loop `while digit <= 9` per number and decides about the line structure only once per
+  number; that this is the reason for the speed-up is a hypothesis (we did not inspect the machine
+  code). The lower bound (only reading numbers) is 22 µs, so building the graph costs ~20 µs.
+- **No duplicate check (step 5):** ~20 % faster (50 → 40 µs; in two repeated runs 38–40 vs.
+  48–52 µs). An attempt to speed up the check by comparing the whole fixed array
+  (`neighbours[a].contains(&b)`, without a variable-length slice) did not help measurably. Why the
+  check costs so much (a conditional branch, dependency on the loaded length?) we **did not
+  verify**; it is a hypothesis. The input lists each wire once, so the check is unnecessary.
+  Consequence: a wire listed twice increases the wire count; in the middle of the grid this gives
+  5 wires → `None` (test `test_part_one_repeated_wire`); the naive version skips it. That a
+  duplicate wire never leads to a *wrong* answer (only to `None` or to the correct one) we thought
+  through for the diagonal (inner lights would have 5 wires), but **did not verify** for all
+  cases.
+- **2 × BFS instead of 4:** the lights at distance `n − 1` from a corner lie on one diagonal.
+  Careful, **two opposite corners are not enough**: from both it is the same diagonal (in the
+  3 × 3 example there are three candidates). Two corners on the same side give two different
+  diagonals, which cross exactly in the middle. Half the work → half the time (28 → 15 µs).
+- **The diagonal walk** is a different algorithm: instead of searching all 1,681 lights it takes
+  only 40 steps. Of the remaining ~1 µs, most is the pass over all lights for the corner check
+  (hypothesis, not measured separately). Finding the middle is now negligible and all the time is
+  in the parser.
 
-Zamítnuto:
-- **Stavový automat po bajtech** (krok 2/3) – nahrazen kurzorovým parserem (krok 4).
-- **Kontrola přetečení** (`checked_mul`/`checked_add` → `wrapping_*` + limit 19 číslic):
-  48,2 vs. 50,0 µs, v rámci šumu, takže zůstala bezpečná varianta s kontrolou.
-- **Předalokace:** 50,0 (s ní) vs. 54,6 µs (bez ní), v jiném běhu obráceně 59,7 vs. 52,8 µs:
-  měřitelně nepomáhá. Ponechali jsme ji kvůli menšímu počtu alokací (4 místo ~40; počet bez
-  předalokace jsme v DHAT neměřili, je to odhad podle zdvojování kapacity).
-- **4 × BFS a 2 × BFS na plochém grafu** – překonány chůzí po úhlopříčce.
+Rejected:
+- **Byte-by-byte state machine** (step 2/3): replaced by the cursor parser (step 4).
+- **Overflow check** (`checked_mul`/`checked_add` → `wrapping_*` + a limit of 19 digits):
+  48.2 vs. 50.0 µs, within noise, so the safe variant with the check stayed.
+- **Preallocation:** 50.0 (with it) vs. 54.6 µs (without it), in another run the other way round,
+  59.7 vs. 52.8 µs: it does not help measurably. We kept it for the smaller number of allocations
+  (4 instead of ~40; we did not measure the count without preallocation in DHAT, it is an estimate
+  based on capacity doubling).
+- **4 × BFS and 2 × BFS on the flat graph**: beaten by the diagonal walk.
 
-Nezkoušeno: použít ID přímo jako číslo uzlu (bez přečíslování, pole velikosti max. ID + 1),
-sloučit `neighbours` a `degree` do jedné struktury, rychlejší hash. Odhad úspory je nejvýš
-jednotky µs z ~45; parser je už jen 2× nad spodní hranicí samotného čtení čísel.
+Not tried: using the ID directly as the node number (no renumbering, an array of size max. ID +
+1), merging `neighbours` and `degree` into one structure, a faster hash. The estimated saving is
+at most a few µs out of ~45; the parser is already only 2× above the lower bound of just reading
+the numbers.
 
-### Rozdíly v chování naivní a rychlé verze
+### Differences in behaviour between the naive and fast versions
 
-Na platné liché čtvercové mřížce se shodují (testy). Liší se na neplatných vstupech:
-- **lichý obdélník** (3 × 5, 3 × 27): naivní najde střed obdélníku (je stejně daleko od všech
-  rohů), rychlá vrátí `None`;
-- **drát uvedený dvakrát:** naivní ho přeskočí, rychlá ho započítá (typicky → `None`);
-- **mezery kolem ID:** naivní je ořízne (`trim`), rychlá vrátí `None`; `\r\n` zvládnou obě.
+On a valid odd square grid they agree (tests). They differ on invalid inputs:
+- **odd rectangle** (3 × 5, 3 × 27): the naive version finds the middle of the rectangle (it is
+  equally far from all corners), the fast one returns `None`;
+- **a wire listed twice:** the naive version skips it, the fast one counts it (typically →
+  `None`);
+- **spaces around IDs:** the naive version trims them (`trim`), the fast one returns `None`; both
+  handle `\r\n`.
 
-### Testy
+### Tests
 
-`cargo test --bin 06` (8 testů části 1; s částí 2 celkem 13, viz níže):
-- `test_part_one`: příklad 3 × 3 → `6`;
-- `test_part_one_5x5`: ručně postavená mřížka 5 × 5 → `13`;
-- `test_part_one_matches_naive_on_generated_grids`: generované mřížky 3, 5, 7, 9, 15, 41
-  (náhodná ID s mezerami a v náhodném pořadí, každý drát jednou z náhodné strany, řádky
-  zamíchané); vždy s malými ID (`DenseIndex`) i s ID ≥ 2²⁰ a ≥ 2⁴⁰ (záloha přes `HashMap`).
-  Obě verze musí vrátit světlo, o kterém generátor ví, že je uprostřed. Náhodu dává malý
-  deterministický xorshift (projekt nemá závislost `rand`);
+`cargo test --bin 06` (8 tests for part 1; 13 in total with part 2, see below):
+- `test_part_one`: the 3 × 3 example → `6`;
+- `test_part_one_5x5`: a hand-built 5 × 5 grid → `13`;
+- `test_part_one_matches_naive_on_generated_grids`: generated grids 3, 5, 7, 9, 15, 41 (random IDs
+  with gaps and in random order, each wire once from a random side, lines shuffled); always with
+  small IDs (`DenseIndex`) as well as IDs ≥ 2²⁰ and ≥ 2⁴⁰ (the `HashMap` fallback). Both versions
+  must return the light that the generator knows is in the middle. Randomness comes from a small
+  deterministic xorshift (the project has no `rand` dependency);
 - `test_part_one_rejects_even_grid`, `test_part_one_rejects_even_and_non_square_grids`:
-  2 × 2, 4 × 4, 6 × 6, 1 × 9 → `None` u obou verzí; 5 × 3 a 27 × 3 → rychlá `None`, naivní střed;
-- `test_part_one_rejects_malformed_input`: prázdný vstup, samotné světlo, dvě pomlčky, chybějící
-  pomlčka, nečíselné ID, ID mimo `u64`, drát sám na sebe, pět drátů;
-- `test_part_one_line_endings_and_empty_items`: `\r\n`, prázdné řádky, prázdná položka `9,,8`;
-- `test_part_one_repeated_wire`: zdokumentovaný rozdíl u duplicitního drátu.
+  2 × 2, 4 × 4, 6 × 6, 1 × 9 → `None` for both versions; 5 × 3 and 27 × 3 → fast `None`, naive
+  the middle;
+- `test_part_one_rejects_malformed_input`: empty input, a lone light, two dashes, missing dash,
+  non-numeric ID, ID outside `u64`, a wire to itself, five wires;
+- `test_part_one_line_endings_and_empty_items`: `\r\n`, empty lines, an empty item `9,,8`;
+- `test_part_one_repeated_wire`: the documented difference for a duplicate wire.
 
-### Benchmark a profilování
+### Benchmark and profiling
 
-- `cargo bench --bench day06`: měří `parse_naive`, `parse`, `middle_naive`, `middle`,
-  `part_one_naive`, `part_one`. Před měřením ověří, že obě verze dávají stejný výsledek.
-- `cargo time 6`: ~56 µs (pod zátěží); `cargo solve 6 --release`: ~100 µs (jedno studené
-  spuštění).
+- `cargo bench --bench day06`: measures `parse_naive`, `parse`, `middle_naive`, `middle`,
+  `part_one_naive`, `part_one`. Before measuring it checks that both versions give the same
+  result.
+- `cargo time 6`: ~56 µs (under load); `cargo solve 6 --release`: ~100 µs (a single cold run).
 - `cargo solve 6 --dhat` (report `dhat-heap-06-part1.json`):
 
-| Verze | celkem | alokací | špička |
+| Version | total | allocations | peak |
 |---|---|---|---|
-| naivní | 312 300 B | 1 741 | 173 760 B v 1 690 blocích |
-| finální | **57 948 B** | **4** | 57 948 B |
+| naive | 312,300 B | 1,741 | 173,760 B in 1,690 blocks |
+| final | **57,948 B** | **4** | 57,948 B |
 
-  - **Naivní:** 1 681 alokací jsou seznamy sousedů, jeden `Vec<usize>` na každé světlo. První
-    vložení alokuje kapacitu 4 × 8 B = 32 B a víc než 4 sousedé nejsou, takže už nerostou
-    (1 681 × 32 B = 53 792 B). Zbylých 60 alokací: postupné zvětšování `HashMap` a vektorů
-    `ids` a `neighbours`, 4 pole vzdáleností z BFS (každé 1 681 × 8 B = 13 448 B) a fronty
-    `VecDeque`. Podrobné rozdělení zbylých 60 jsme v reportu nerozebírali.
-  - **Finální:** přesně 4 předalokované vektory podle odhadu 21 064 B / 12 + 1 = 1 756 světel:
-    `ids` 1 756 × 8 B = 14 048 B, `neighbours` 1 756 × 16 B = 28 096 B, `degree` 1 756 B
-    a `DenseIndex` 3 512 × 4 B = 14 048 B, součet 57 948 B. Nic dalšího se nealokuje, ani
-    při chůzi.
+  - **Naive:** 1,681 allocations are the adjacency lists, one `Vec<usize>` per light. The first
+    push allocates a capacity of 4 × 8 B = 32 B, and there are never more than 4 neighbours, so
+    they do not grow (1,681 × 32 B = 53,792 B). The remaining 60 allocations: gradual growth of the
+    `HashMap` and of the vectors `ids` and `neighbours`, 4 distance arrays from BFS (each
+    1,681 × 8 B = 13,448 B) and the `VecDeque` queues. We did not break down the remaining 60 in
+    detail in the report.
+  - **Final:** exactly 4 preallocated vectors based on the estimate 21,064 B / 12 + 1 = 1,756
+    lights: `ids` 1,756 × 8 B = 14,048 B, `neighbours` 1,756 × 16 B = 28,096 B, `degree` 1,756 B
+    and `DenseIndex` 3,512 × 4 B = 14,048 B, sum 57,948 B. Nothing else is allocated, not even
+    during the walk.
 
-### Otevřené otázky
+### Open questions
 
-- Proč kontrola duplicit stála ~10 µs (krok 5)? Chtělo by to prohlédnout vygenerovaný
-  strojový kód nebo profilovat (`cargo instruments`, `samply`).
-- Čísla jsou z vytíženého stroje; vedoucí agent benchmarky později spustí znovu sekvenčně.
+- Why did the duplicate check cost ~10 µs (step 5)? It would need a look at the generated machine
+  code or profiling (`cargo instruments`, `samply`).
+- The numbers come from a busy machine; the lead agent will rerun the benchmarks sequentially
+  later.
 
-### Výsledek
+### Result
 
-Na našem vstupu světlo `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+On our input, light `<answer>` (accepted on adventofcode.com on 2026-12-08).
 
-## Sekvenční přeměření
+## Sequential re-measurement
 
-Tabulky výše vznikly pod zátěží (pět agentů měřilo souběžně). 8. 12. 2026 jsme všechny
-benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, jeden po druhém
-(load average ≈ 2,5–4,5). Medián criterionu:
+The tables above were produced under load (five agents measured concurrently). On 2026-12-08 we
+reran all benchmarks (`cargo bench --bench dayNN`, days 1–8) sequentially, one after another
+(load average ≈ 2.5–4.5). Criterion median:
 
-| Měření | Čas |
+| Measurement | Time |
 |---|---|
 | `part_one_naive` | 278 µs |
-| `part_one` | **44,1 µs** |
-| parse: naivní / finální | 225,5 / 43,2 µs |
-| hledání středu: naivní / finální | 47,1 µs / 0,96 µs |
+| `part_one` | **44.1 µs** |
+| parse: naive / final | 225.5 / 43.2 µs |
+| finding the middle: naive / final | 47.1 µs / 0.96 µs |
 
-Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
+The conclusions from the tables above hold; the absolute numbers differ only by a few percent.
 
-### Po zjednodušení (8. 12. 2026)
+### After simplification (2026-12-08)
 
-Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
-≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
-criterionu; tabulka výše zůstává jako historie.
+All eight benchmarks again, sequentially, one after another, with nothing else running (load
+average ≈ 2.8–3.6), this time **after simplifying the code** (see "Simplification" at the end).
+Both parts, criterion median; the table above stays as history.
 
-| Měření | Čas |
+| Measurement | Time |
 |---|---|
-| `part_one_naive` / `part_one` | 276,3 µs / **41,97 µs** |
-| parse: naivní / finální | 228,2 / 40,9 µs |
-| `part_two_naive` / `part_two` | 255,9 µs / **54,65 µs** |
-| `locate_naive` / `unfold` / `locate` | 29,0 / 13,65 / 13,89 µs |
+| `part_one_naive` / `part_one` | 276.3 µs / **41.97 µs** |
+| parse: naive / final | 228.2 / 40.9 µs |
+| `part_two_naive` / `part_two` | 255.9 µs / **54.65 µs** |
+| `locate_naive` / `unfold` / `locate` | 29.0 / 13.65 / 13.89 µs |
 
-## Část 2
+## Part 2
 
-**Úloha:** mřížku je potřeba správně natočit. Sousední světla jsou od sebe stejně daleko
-a dráty tvoří čtverečky, mřížku ale můžeme libovolně otočit a překlopit. Zadání určí, na jakých
-souřadnicích (x, y) musí skončit světla `1`, `2` a `3` (tzv. kotvy); tím je natočení i posun dané.
-Otázka: na jakých souřadnicích pak leží světlo `2026`? Odpověď je dvojice čísel ve tvaru `x,y`,
-proto `part_two` vrací `Option<String>`.
-Příklad ze zadání: stejná mřížka 3 × 3 jako v části 1, s jinými (malými) souřadnicemi kotev;
-světlo `7` vyjde na `12,22`. Tento příklad je v testu přímo (kotvy jako konstanta v testu),
-nový soubor v `data/examples/` nebyl potřeba.
+**Task:** the grid has to be oriented correctly. Neighbouring lights are equally far apart and the
+wires form little squares, but we may rotate and flip the grid freely. The puzzle states the (x,
+y) coordinates where lights `1`, `2` and `3` (the so-called anchors) must end up; this fixes the
+orientation and the offset. Question: at which coordinates does light `2026` then lie? The answer
+is a pair of numbers in the form `x,y`, so `part_two` returns `Option<String>`.
+Example from the puzzle: the same 3 × 3 grid as in part 1, with different (small) anchor
+coordinates; light `7` ends up at `12,22`. This example lives directly in the test (the anchors
+as a constant in the test); no new file in `data/examples/` was needed.
 
-Na našem vstupu existují všechna čtyři ID (`1`, `2`, `3`, `2026`).
+All four IDs (`1`, `2`, `3`, `2026`) exist in our input.
 
-### Algoritmus (finální)
+### Algorithm (final)
 
-Úloha má dvě poloviny:
+The task has two halves:
 
-1. **Rozložit mřížku** (graf → souřadnice sloupec/řádek každého světla). Rozložení je jednoznačné
-   jen až na jedno z 8 natočení (4 otočení × překlopení); vybereme libovolné.
-2. **Najít natočení a posun**, které převedou souřadnice kotev v našem rozložení na souřadnice ze
-   zadání, a použít je na světlo `2026`.
+1. **Unfold the grid** (graph → column/row coordinates of each light). The unfolding is unique
+   only up to one of 8 orientations (4 rotations × flip); we pick any one.
+2. **Find the orientation and offset** that map the anchor coordinates in our unfolding to the
+   coordinates from the puzzle, and apply them to light `2026`.
 
-**Rozložení (`Grid::unfold`), řádek po řádku z rohu:**
-- Řádky 0 a 1 stavíme naráz, sloupec po sloupci („zip“): roh a jeho dva sousedé začínají řádek 0
-  a řádek 1. Světlo pod `top[x]` je jediný dosud neumístěný společný soused `top[x]`
-  a `bottom[x − 1]`; další světlo řádku 0 je jediný neumístěný soused `top[x]`. Řádek 0 končí
-  světlem, které už žádného neumístěného souseda nemá → šířka.
-- Proč ne nejdřív celý řádek 0 podél okraje? Okrajové světlo má 3 dráty a vnitřní 4, ale u mřížky
-  vysoké 2 jsou všechna světla okrajová a podle počtu drátů nejde poznat, kam pokračovat. Zip
-  ten problém nemá.
-- Každý další řádek: světlo pod světlem nad ním je jeho jediný neumístěný soused.
-- **Kontrola:** všechna světla jsou umístěná a každé má drát k levému a hornímu sousedovi a přesně
-  tolik drátů, kolik jeho pozice v obdélníku dovoluje (4 minus počet okrajů). Pak jsou dráty
-  přesně dráty mřížky (všechny dráty mřížky existují a víc jich být nemůže), takže rozložení je
-  správné bez ohledu na to, co se v předchozích krocích vybralo „první“. Funguje to pro libovolný
-  obdélník aspoň 2 × 2, nejen lichý čtverec.
+**Unfolding (`Grid::unfold`), row by row from a corner:**
+- Rows 0 and 1 are built together, column by column (a "zip"): the corner and its two neighbours
+  start row 0 and row 1. The light below `top[x]` is the only not-yet-placed common neighbour of
+  `top[x]` and `bottom[x − 1]`; the next light of row 0 is the only unplaced neighbour of
+  `top[x]`. Row 0 ends with a light that has no unplaced neighbour left → the width.
+- Why not build the whole of row 0 along the edge first? An edge light has 3 wires and an inner
+  one 4, but in a grid of height 2 all lights are edge lights and the wire count does not tell
+  where to continue. The zip does not have this problem.
+- Every further row: the light below the light above it is its only unplaced neighbour.
+- **Check:** all lights are placed, and each has a wire to its left and upper neighbour and
+  exactly as many wires as its position in the rectangle allows (4 minus the number of edges).
+  Then the wires are exactly the grid's wires (all grid wires exist and there cannot be more), so
+  the unfolding is correct no matter what was picked "first" in the earlier steps. This works for
+  any rectangle of at least 2 × 2, not just an odd square.
 
-**Natočení (`transform`) přímým výpočtem:** rozdíly souřadnic `d₁, d₂` (od kotvy 1 ke kotvám 2
-a 3 v našem rozložení) a `t₁, t₂` (totéž v zadání) musí splňovat `M · d = t`, kde `M` je matice
-2 × 2. Tedy `M = T · D⁻¹ = T · adj(D) / det(D)` (počítáno celočíselně v `i128`, dělení musí
-vyjít beze zbytku). Výsledek `M` musí být jedno z 8 natočení: prvky 0 nebo ±1, sloupce délky 1
-a na sebe kolmé. Jinak `None`. Pak `pozice = kotva₁ + M · (světlo − kotva₁)`.
+**Orientation (`transform`) by direct computation:** the coordinate differences `d₁, d₂` (from
+anchor 1 to anchors 2 and 3 in our unfolding) and `t₁, t₂` (the same in the puzzle) must satisfy
+`M · d = t`, where `M` is a 2 × 2 matrix. So `M = T · D⁻¹ = T · adj(D) / det(D)` (computed with
+integers in `i128`; the division must be exact). The resulting `M` must be one of the 8
+orientations: entries 0 or ±1, columns of length 1 and perpendicular to each other. Otherwise
+`None`. Then `position = anchor₁ + M · (light − anchor₁)`.
 
-**Rozhodnutí o rozsahu:** zadání mluví jen o otočení a překlopení, takže povolujeme jen 8
-natočení (měřítko 1, bez šikmého otočení). Na našem vstupu vyšlo `M = −I` (otočení o 180°),
-nezávislý skript v Pythonu (viz níže) řeší obecnou lineární mapu a dostal totéž. Kotvy ležící
-v mřížce na jedné přímce obě verze odmítnou (`None`): natočení pak nemusí být jednoznačné
-(překlopení podél té přímky kotvy nezmění). Kotvy ze zadání na jedné přímce neleží, takže se
-nás to netýká.
+**Scope decision:** the puzzle only talks about rotation and flipping, so we allow only the 8
+orientations (scale 1, no skewed rotation). On our input `M = −I` (rotation by 180°); an
+independent Python script (see below) solves a general linear map and got the same. Both versions
+reject (`None`) anchors that lie on one line in the grid: the orientation then need not be unique
+(a flip along that line does not change the anchors). The anchors from the puzzle do not lie on
+one line, so this does not affect us.
 
-**Složitost:** parsování O(délka vstupu) (stejné jako v části 1), rozložení O(počet světel)
-× nejvýš 4 dráty, hledání 4 ID O(1) (od 8. 12. 2026 přes index ID → uzel, který si `Grid` ponechá z parsování;
-předtím jeden průchod O(počet světel)), natočení O(1).
-Paměť: O(počet světel), 8 alokací (viz DHAT).
+**Complexity:** parsing O(input length) (same as in part 1), unfolding O(number of lights) × at
+most 4 wires, looking up 4 IDs O(1) (since 2026-12-08 via the ID → node index that `Grid` keeps
+from parsing; before that one O(number of lights) pass), orientation O(1).
+Memory: O(number of lights), 8 allocations (see DHAT).
 
-**Naivní verze** (`part_two_naive` = `Lights::parse` + `locate_naive`): souřadnice z **dvou BFS**:
-z rohu `c` a z nejbližšího jiného rohu `c₂` (leží na stejné straně, `L` drátů daleko). Pro světlo
-ve sloupci `x` a řádku `y` je vzdálenost od `c` rovna `x + y` a od `c₂` rovna `L − x + y`, takže
-`x = (d₁ − d₂ + L) / 2`, `y = (d₁ + d₂ − L) / 2`. Natočení hledá **zkoušením všech 8 matic**:
-posun určí kotva 1, kotvy 2 a 3 musí sedět, sedět musí právě jedna matice. ID → uzel hledá
-lineárně (`position`). Obě poloviny jsou tedy jiné než ve finální verzi, takže test „naivní ==
-finální“ hlídá rozložení i výpočet natočení.
+**Naive version** (`part_two_naive` = `Lights::parse` + `locate_naive`): coordinates from **two
+BFS**: from corner `c` and from the nearest other corner `c₂` (on the same side, `L` wires away).
+For a light in column `x` and row `y` the distance from `c` is `x + y` and from `c₂` it is
+`L − x + y`, so `x = (d₁ − d₂ + L) / 2`, `y = (d₁ + d₂ − L) / 2`. It finds the orientation by
+**trying all 8 matrices**: anchor 1 fixes the offset, anchors 2 and 3 must match, and exactly one
+matrix must match. ID → node is a linear search (`position`). Both halves thus differ from the
+final version, so the "naive == final" test guards both the unfolding and the orientation
+computation.
 
-### Ověření odpovědi
+### Verifying the answer
 
-- `cargo solve 6 --release`: `<answer>`; naivní i finální verze dávají na skutečném vstupu totéž
-  (benchmark to před měřením ověřuje `assert`em, a to jak `locate_naive == locate`, tak
-  `part_two_naive == part_two`).
-- **Nezávislý skript** v Pythonu (spuštěný `python3 -I`, uložený jen mimo repozitář): vlastní
-  parser, rozložení řádek po řádku s okrajovou chůzí podle počtu drátů (funguje pro mřížku vyšší
-  než 2), obecná lineární mapa přes zlomky (`fractions.Fraction`) bez omezení na 8 natočení.
-  Výsledek: rozměr 41 × 41, `M = [[−1, 0], [0, −1]]`, světlo `2026` → `(33, 50)`; na příkladu
-  `(12, 22)`. Že obecná mapa vyšla přesně jako jedno z 8 natočení, je dobrý signál, že rozložení
-  je správné (špatné rozložení by dalo nějakou „křivou“ matici).
+- `cargo solve 6 --release`: `<answer>`; the naive and final versions give the same on the real
+  input (the benchmark checks this with an `assert` before measuring, both
+  `locate_naive == locate` and `part_two_naive == part_two`).
+- **Independent script** in Python (run with `python3 -I`, kept only outside the repository): its
+  own parser, row-by-row unfolding with an edge walk by wire count (works for grids taller than
+  2), and a general linear map using fractions (`fractions.Fraction`) without the restriction to
+  8 orientations. Result: size 41 × 41, `M = [[−1, 0], [0, −1]]`, light `2026` → `(33, 50)`; on
+  the example `(12, 22)`. That the general map came out as exactly one of the 8 orientations is a
+  good sign that the unfolding is correct (a wrong unfolding would give some "skewed" matrix).
 
-### Optimalizace a proč
+### Optimisations and why
 
-Časy z criterionu (µs, medián), **měřeno pod silnou zátěží** (paralelně 7 dalších agentů, load
-average 12–17). Absolutní čísla kolísají o desítky procent; porovnávat se dají jen řádky ze
-stejného běhu. Graf je u `locate*` a `unfold` už naparsovaný (parsování je stejné jako
-v části 1).
+Criterion times (µs, median), **measured under heavy load** (7 other agents in parallel, load
+average 12–17). Absolute numbers vary by tens of percent; only rows from the same run can be
+compared. For `locate*` and `unfold` the graph is already parsed (parsing is the same as in
+part 1).
 
-| Měření | běh 1 | běh 2 (po předalokaci v `unfold`) |
+| Measurement | run 1 | run 2 (after preallocation in `unfold`) |
 |---|---|---|
-| `locate_naive` (2 × BFS + 8 matic) | 44,0 | 33,1 |
-| `unfold` (jen rozložení) | 16,2 | 13,9 |
-| `unfold` bez kontroly (dočasná varianta, smazaná) | 9,0 | – |
-| `locate` (rozložení + 4 ID + natočení) | 18,9 | 15,9 |
+| `locate_naive` (2 × BFS + 8 matrices) | 44.0 | 33.1 |
+| `unfold` (unfolding only) | 16.2 | 13.9 |
+| `unfold` without the check (temporary variant, deleted) | 9.0 | – |
+| `locate` (unfolding + 4 IDs + orientation) | 18.9 | 15.9 |
 | `part_two_naive` | 284 | 266 |
 | **`part_two`** | **78** | **63** |
 
-Míra šumu: `locate_naive` se mezi běhy změnil ze 44,0 na 33,1 µs, ačkoli jeho kód zůstal stejný.
+Noise level: `locate_naive` went from 44.0 to 33.1 µs between runs, although its code stayed the
+same.
 
-`cargo time 6`: část 2 **61,6 µs** (část 1 46,8 µs), pod zátěží.
+`cargo time 6`: part 2 **61.6 µs** (part 1 46.8 µs), under load.
 
-Proč:
-- **Většina zrychlení celé části 2 (≈ 270 → ≈ 65 µs, ≈ 4×) je parser z části 1** (naivní
-  `Lights::parse` ~240–330 µs vs. `Grid::parse` ~45–55 µs). Samotné hledání pozice je proti
-  parsování malé.
-- **Rozložení řádek po řádku místo 2 × BFS:** ~2–2,5× rychlejší (33–44 → 16–19 µs). Obojí je
-  O(počet světel), rozdíl je v konstantě: BFS projde každé světlo dvakrát s frontou `VecDeque`
-  a seznamy `Vec<Vec<usize>>`, rozložení jednou po plochém `[u32; 4]`. Kolik z toho je datová
-  struktura a kolik algoritmus, jsme zvlášť neměřili (hypotéza: v části 1 dala samotná plochá
-  struktura u BFS 47 → 28 µs, tedy podobný poměr).
-- **Výpočet `M` místo zkoušení 8 matic:** zvlášť neměřeno; odhad (hypotéza) je rozdíl v desítkách
-  ns, tedy zanedbatelný. Důvod byl hlavně mít ve finální verzi jiný postup než v naivní, aby se
-  navzájem kontrolovaly.
-- **Předalokace v `unfold`** (`top` rovnou s kapacitou pro celé rozložení, `bottom` pro jeden
-  řádek čtverce): alokace 19 → 8 (DHAT). Časově 16,2 → 13,9 µs, ale každé číslo je z jiného běhu
-  pod jinou zátěží, takže zrychlení **není prokázané**.
+Why:
+- **Most of the speed-up of the whole of part 2 (≈ 270 → ≈ 65 µs, ≈ 4×) is the parser from
+  part 1** (naive `Lights::parse` ~240–330 µs vs. `Grid::parse` ~45–55 µs). Locating the position
+  itself is small compared with parsing.
+- **Row-by-row unfolding instead of 2 × BFS:** ~2–2.5× faster (33–44 → 16–19 µs). Both are
+  O(number of lights); the difference is in the constant: BFS visits every light twice with a
+  `VecDeque` queue and `Vec<Vec<usize>>` lists, the unfolding once over the flat `[u32; 4]`. How
+  much of that is the data structure and how much the algorithm we did not measure separately
+  (hypothesis: in part 1 the flat structure alone took BFS from 47 → 28 µs, a similar ratio).
+- **Computing `M` instead of trying 8 matrices:** not measured separately; the estimate
+  (hypothesis) is a difference of tens of ns, i.e. negligible. The main reason was to have a
+  different method in the final version than in the naive one, so that they check each other.
+- **Preallocation in `unfold`** (`top` directly with capacity for the whole unfolding, `bottom`
+  for one row of the square): allocations 19 → 8 (DHAT). Time 16.2 → 13.9 µs, but each number is
+  from a different run under a different load, so the speed-up **is not proven**.
 
-Zamítnuto / nezkoušeno:
-- **Vynechat kontrolu rozložení** (`unfold_unchecked`, dočasná varianta): 9,0 vs. 16,2 µs ve
-  stejném běhu, tj. kontrola stojí ~7 µs (~10 % celé `part_two`). Ponechali jsme ji: bez ní by
-  poškozený vstup (chybějící nebo navíc drát) mohl tiše dát špatnou odpověď místo `None`
-  a důkaz „rozložení je správné, ať se vybralo cokoli“ stojí právě na ní.
-- **Skončit rozkládání, jakmile jsou umístěná 4 potřebná světla:** nezkoušeno; ušetřilo by
-  v průměru asi polovinu `unfold`, ale zase bez kontroly celé mřížky.
-- **Obecné podobnostní zobrazení** (jiné měřítko, šikmo otočená mřížka): vědomě nepodporujeme,
-  zadání mluví jen o otočení a překlopení; obě verze takové kotvy odmítnou (`None`), test
-  „dvojnásobná vzdálenost“ a „šikmá mřížka“.
+Rejected / not tried:
+- **Skipping the unfolding check** (`unfold_unchecked`, a temporary variant): 9.0 vs. 16.2 µs in
+  the same run, i.e. the check costs ~7 µs (~10 % of the whole `part_two`). We kept it: without it
+  a damaged input (missing or extra wire) could silently give a wrong answer instead of `None`,
+  and the proof that "the unfolding is correct whatever was picked" rests on it.
+- **Stop unfolding as soon as the 4 needed lights are placed:** not tried; it would save about
+  half of `unfold` on average, but again without checking the whole grid.
+- **General similarity transform** (different scale, skewed grid): deliberately not supported;
+  the puzzle only talks about rotation and flipping; both versions reject such anchors (`None`),
+  tests "double distance" and "skewed grid".
 
-### Rozdíly v chování naivní a rychlé verze
+### Differences in behaviour between the naive and fast versions
 
-Na platné obdélníkové mřížce (aspoň 2 × 2) se shodují, včetně odmítnutí kotev na přímce,
-chybějícího ID a kotev, které nesedí. Rychlá verze navíc odmítne graf, který není mřížka
-(drát navíc, chybějící drát, druhá oddělená část, trojúhelník, cesta); naivní na takovém vstupu
-může vrátit nějakou pozici (netestujeme, je to referenční verze pro platné vstupy). Rozdíly
-parserů (duplicitní drát, mezery) platí stejně jako v části 1.
+On a valid rectangular grid (at least 2 × 2) they agree, including rejecting anchors on a line, a
+missing ID, and anchors that do not match. The fast version additionally rejects a graph that is
+not a grid (extra wire, missing wire, a second disconnected part, a triangle, a path); the naive
+one may return some position on such input (not tested; it is the reference version for valid
+inputs). The parser differences (duplicate wire, spaces) apply the same as in part 1.
 
-### Testy
+### Tests
 
-`cargo test --bin 06`: celkem **13 testů** (8 z části 1, přepsaný `test_part_two` a 4 nové):
-- `test_part_two_example`: příklad ze zadání, světlo `7` → `(12, 22)` a navíc všech 9 světel
-  příkladu (pozice spočítané ručně z obrázku), obě verze;
-- `test_part_two`: skutečné kotvy na mřížce příkladu nesedí (světla 1 a 3 by byla moc daleko) →
-  `None` u `part_two` i `part_two_naive`;
-- `test_part_two_edge_cases`: cíl je sám kotva; cíl neexistuje; kotva neexistuje; kotvy na jedné
-  přímce (levý sloupec 4, 1, 3); dvakrát stejná kotva; dvojnásobná vzdálenost; šikmá mřížka;
-- `test_part_two_rejects_broken_grids` (rychlá verze): prázdný a rozbitý vstup, pět drátů,
-  úhlopříčný drát navíc (ten odmítne už parser kvůli pátému drátu), drát navíc mezi dvěma rohy
-  (`4-2`) a přes prostřední řádek (`1-5`), které parser pustí a zachytí je až kontrola
-  v `unfold`, chybějící drát, oddělená druhá část, trojúhelník, cesta;
-- `test_part_two_matches_naive_on_generated_grids`: obdélníky 2 × 2, 3 × 3, 2 × 5, 5 × 2, 4 × 7,
-  10 × 3, 9 × 9, 41 × 41, každý se všemi 8 natočeními a s malými ID, ID ≥ 2²⁰ i ≥ 2⁴⁰; náhodné
-  kotvy (ne na přímce), náhodný cíl a posun včetně záporných souřadnic. Obě verze musí vrátit
-  pozici, kterou generátor zná. Generátor z části 1 jsme rozšířili tak, aby vracel i rozmístění
-  ID (`generate_layout`); testy části 1 se nezměnily.
-- Kontrola, že testy něco hlídají: záměrná chyba ve znaménku ve `transform` shodila 2 testy
-  (příklad a generované mřížky); pak vráceno.
+`cargo test --bin 06`: **13 tests** in total (8 from part 1, the rewritten `test_part_two` and 4
+new ones):
+- `test_part_two_example`: the example from the puzzle, light `7` → `(12, 22)`, plus all 9 lights
+  of the example (positions worked out by hand from the picture), both versions;
+- `test_part_two`: the real anchors do not fit the example grid (lights 1 and 3 would be too far
+  apart) → `None` for both `part_two` and `part_two_naive`;
+- `test_part_two_edge_cases`: the target is itself an anchor; the target does not exist; an anchor
+  does not exist; anchors on one line (left column 4, 1, 3); the same anchor twice; double
+  distance; a skewed grid;
+- `test_part_two_rejects_broken_grids` (fast version): empty and broken input, five wires, an
+  extra diagonal wire (rejected already by the parser because of the fifth wire), an extra wire
+  between two corners (`4-2`) and across the middle row (`1-5`), which the parser lets through and
+  only the check in `unfold` catches, a missing wire, a disconnected second part, a triangle, a
+  path;
+- `test_part_two_matches_naive_on_generated_grids`: rectangles 2 × 2, 3 × 3, 2 × 5, 5 × 2, 4 × 7,
+  10 × 3, 9 × 9, 41 × 41, each with all 8 orientations and with small IDs, IDs ≥ 2²⁰ and ≥ 2⁴⁰;
+  random anchors (not on a line), a random target and offset including negative coordinates. Both
+  versions must return the position the generator knows. We extended the generator from part 1 so
+  that it also returns the layout of the IDs (`generate_layout`); the part 1 tests did not change.
+- Checking that the tests guard something: a deliberate sign error in `transform` broke 2 tests
+  (the example and the generated grids); then reverted.
 
-### Benchmark a profilování
+### Benchmark and profiling
 
-- `cargo bench --bench day06`: nově `locate_naive`, `unfold`, `locate`, `part_two_naive`,
-  `part_two` (jen na skutečném vstupu, příklad ke skutečným kotvám nesedí). Před měřením ověří,
-  že naivní a rychlá verze dávají stejný výsledek.
+- `cargo bench --bench day06`: newly `locate_naive`, `unfold`, `locate`, `part_two_naive`,
+  `part_two` (only on the real input; the example does not fit the real anchors). Before
+  measuring it checks that the naive and fast versions give the same result.
 - `cargo solve 6 --dhat` → `dhat-heap-06-part2.json`:
 
-| Verze | celkem | alokací | špička |
+| Version | total | allocations | peak |
 |---|---|---|---|
-| naivní | 348 788 B | 1 737 | 179 024 B v 1 687 blocích |
-| finální | **71 572 B** | **8** | 57 948 B ve 4 blocích |
+| naive | 348,788 B | 1,737 | 179,024 B in 1,687 blocks |
+| final | **71,572 B** | **8** | 57,948 B in 4 blocks |
 
-  - **Finální:** 4 alokace parseru stejně jako v části 1 (57 948 B), `pos` (pozice každého
-    světla, 1 681 × 4 B = 6 724 B), `top`/rozložení (6 724 B), `bottom` (jeden řádek,
-    42 × 4 B = 168 B) a výsledný `String` (8 B). Špička je ještě během parsování: pomocný
-    `DenseIndex` (14 048 B) se uvolní před rozkládáním, takže graf + rozložení (~57,5 kB) ji
-    nepřekročí. Před předalokací v `unfold` to bylo 72 404 B v 19 blocích (postupné zvětšování
-    `top` a `bottom`).
-  - **Naivní:** 1 681 seznamů sousedů jako v části 1, `HashMap` a vektory `ids`/`neighbours`
-    (postupné zvětšování), 2 pole vzdáleností z BFS (2 × 13 448 B) + fronty, a `Vec<Point>`
-    se souřadnicemi (65 472 B v 10 blocích: `collect` z iterátoru `Option` nezná předem délku,
-    takže pole roste zdvojováním).
+  - **Final:** the parser's 4 allocations as in part 1 (57,948 B), `pos` (the position of each
+    light, 1,681 × 4 B = 6,724 B), `top`/the unfolding (6,724 B), `bottom` (one row,
+    42 × 4 B = 168 B) and the resulting `String` (8 B). The peak is still during parsing: the
+    helper `DenseIndex` (14,048 B) is freed before unfolding, so graph + unfolding (~57.5 kB) does
+    not exceed it. Before the preallocation in `unfold` it was 72,404 B in 19 blocks (gradual
+    growth of `top` and `bottom`).
+  - **Naive:** 1,681 adjacency lists as in part 1, the `HashMap` and the vectors `ids`/`neighbours`
+    (gradual growth), 2 distance arrays from BFS (2 × 13,448 B) + queues, and a `Vec<Point>` with
+    the coordinates (65,472 B in 10 blocks: `collect` from an `Option` iterator does not know the
+    length in advance, so the array grows by doubling).
 
-### Otevřené otázky
+### Open questions
 
-- Proč `unfold` trvá ~14–16 µs na 1 681 světel (~8–10 ns na světlo)? Hypotéza: náhodný přístup
-  k `pos` a `neighbours` (čísla uzlů jsou v pořadí ze vstupu, ne v pořadí mřížky) a kontroly mezí
-  polí. Neprofilováno.
-- Čísla jsou z velmi vytíženého stroje; vedoucí agent benchmarky později spustí znovu sekvenčně.
+- Why does `unfold` take ~14–16 µs for 1,681 lights (~8–10 ns per light)? Hypothesis: random
+  access to `pos` and `neighbours` (node numbers are in input order, not grid order) and array
+  bounds checks. Not profiled.
+- The numbers come from a very busy machine; the lead agent will rerun the benchmarks
+  sequentially later.
 
-### Výsledek
+### Result
 
-Na našem vstupu světlo `2026` leží na `<answer>` (přijato na adventofcode.com 8. 12. 2026).
+On our input light `2026` lies at `<answer>` (accepted on adventofcode.com on 2026-12-08).
 
-## Zjednodušení (8. 12. 2026)
+## Simplification (2026-12-08)
 
-Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
-z téhož dne (medián, µs, nic jiného neběželo).
+Code clean-up without changing the answers (`tests/answers.rs`: 16/16). Criterion against a saved
+baseline from the same day (median, µs, nothing else running).
 
-- `Lights::corners()` sdílí `middle_naive` i `coordinates`; `turn(m, p)` (generická, `i64`
-  i `i128`) nahrazuje tři ručně rozepsané vzorce otočení (naivní verze, `transform`, test).
-  Záloha pro velká ID je `FxHashMap` místo std `HashMap`.
-- **Přijato:** `Grid` si z parsování ponechá index ID → uzel (`DenseIndex` nebo `FxHashMap`),
-  takže `nodes_of` hledá 4 ID za O(1) místo průchodu všemi světly. `locate` 15,21 → 13,80 µs
-  (−10 %), `part_two` 58,2 → 57,8 µs; `parse` 42,5 → 42,3 a `part_one` 45,0 → 43,5 µs (šum).
+- `Lights::corners()` is shared by `middle_naive` and `coordinates`; `turn(m, p)` (generic, `i64`
+  and `i128`) replaces three hand-written rotation formulas (naive version, `transform`, test).
+  The fallback for large IDs is `FxHashMap` instead of the std `HashMap`.
+- **Accepted:** `Grid` keeps the ID → node index from parsing (`DenseIndex` or `FxHashMap`), so
+  `nodes_of` looks up the 4 IDs in O(1) instead of a pass over all lights. `locate` 15.21 → 13.80
+  µs (−10 %), `part_two` 58.2 → 57.8 µs; `parse` 42.5 → 42.3 and `part_one` 45.0 → 43.5 µs
+  (noise).

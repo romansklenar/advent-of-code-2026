@@ -1,409 +1,444 @@
-# Den 4: Perilous Pier
+# Day 4: Perilous Pier
 
-Řešení: [`src/bin/04.rs`](../src/bin/04.rs) · benchmark: [`benches/day04.rs`](../benches/day04.rs)
+Solution: [`src/bin/04.rs`](../src/bin/04.rs) · benchmark: [`benches/day04.rs`](../benches/day04.rs)
 
-> Zadání ani vstup sem nekopírujeme (AoC to nepovoluje), jen vlastními slovy.
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
-## Část 1
+## Part 1
 
-**Úloha:** každý řádek je čárový kód složený z barev `r o y g b v` a nečitelných míst `?`.
-Tiskárna dostane krátký seznam barev a opakuje ho dokola, dokud nemá kód potřebné délky.
-Hledáme nejkratší takový seznam: nejmenší **periodu** `p`, při které se kód dá vytisknout. Místo
-s `?` může mít libovolnou barvu. Výsledek je součet period přes všechny řádky.
-Příklady ze zadání: `rgbrgbrgbr` → 3, `?rv` → 2, `???` → 1, součet všech šesti příkladů je `16`.
+**Task:** every line is a barcode made of the colours `r o y g b v` and unreadable spots `?`.
+A printer gets a short list of colours and repeats it over and over until the code has the
+required length. We look for the shortest such list: the smallest **period** `p` with which the
+code can be printed. A spot with `?` can have any colour. The result is the sum of the periods over
+all lines. Examples from the puzzle: `rgbrgbrgbr` → 3, `?rv` → 2, `???` → 1, the sum of all six
+examples is `16`.
 
-Náš vstup: 4 038 řádků dlouhých 2 až 8 znaků (každá délka zhruba stejně často), 24 038 bajtů.
-Většina znaků je `?`: 2 086 řádků (52 %) má nejvýš jednu známou barvu, a ty mají periodu 1.
+Our input: 4,038 lines of 2 to 8 characters (each length roughly equally often), 24,038 bytes.
+Most characters are `?`: 2,086 lines (52 %) have at most one known colour, and those have period 1.
 
-### Formulace
+### Formulation
 
-Perioda `p` funguje, právě když v každé zbytkové třídě `i mod p` (pozice `i, i+p, i+2p, …`) je
-nejvýš jedna známá barva. Dvě pozice jsou ve stejné třídě, právě když je jejich vzdálenost
-**násobkem** `p`. Proto:
+A period `p` works if and only if every residue class `i mod p` (positions `i, i+p, i+2p, …`) has
+at most one known colour. Two positions are in the same class if and only if their distance is a
+**multiple** of `p`. Therefore:
 
-- **Špatný posun** `k`: existují pozice `i` a `i + k` se dvěma *různými* známými barvami.
-- `p` funguje, právě když žádný násobek `p` (`p, 2p, 3p, …` menší než délka) není špatný posun.
-- `p = délka` funguje vždy (nemá žádný násobek uvnitř kódu), takže odpověď je nejvýš délka.
+- **Bad shift** `k`: there are positions `i` and `i + k` with two *different* known colours.
+- `p` works if and only if no multiple of `p` (`p, 2p, 3p, …` smaller than the length) is a bad
+  shift.
+- `p = length` always works (it has no multiple inside the code), so the answer is at most the
+  length.
 
-Pozor na past: nestačí kontrolovat jen posun `p`. U `r?g` je posun 1 v pořádku (vedle každé barvy
-je `?`), ale posun 2 ne (`r` vs. `g`). Perioda 1 tedy neplatí, protože 2 je násobek 1. Odpověď je 3.
-Hlídá to test `test_min_period_examples`.
+Beware of a trap: checking only the shift `p` is not enough. For `r?g`, shift 1 is fine (every
+colour has a `?` next to it), but shift 2 is not (`r` vs. `g`). So period 1 does not hold, because
+2 is a multiple of 1. The answer is 3. The test `test_min_period_examples` guards this.
 
-### Algoritmus (finální)
+### Algorithm (final)
 
-1. **Jeden průchod po bajtech** (`part_one`). Tabulka `CODE: [u8; 256]` (spočítaná při
-   kompilaci) zařadí každý bajt jedním čtením: barva → kód 1–6, `?` → 0, `\n` → konec kódu,
-   `\r` → přeskočit, cokoli jiného → `None`. Žádné `lines()`, `trim` ani samostatná kontrola znaků.
-2. **Bitové roviny** (`Planes`): kód barvy má 3 bity, takže kód o ≤ 64 pozicích uložíme do čtyř
-   čísel `u64`: `known` (bit `i` = na pozici `i` je barva) a tři roviny `planes[0..3]` (bit `i`
-   roviny `b` = bit `b` kódu barvy na pozici `i`). Přidání pozice je bez větvení (`push`).
-3. **Špatné posuny naráz** (`bad_shifts`): pro posun `k` porovnáme *všechny* pozice najednou:
-   `known & (known >> k)` = obě pozice známé, `(a ^ a >> k) | (b ^ b >> k) | (c ^ c >> k)` =
-   barvy se liší. Je-li průnik nenulový, posun `k` je špatný. Výsledkem je maska `bad`.
-4. **Nejmenší perioda z masky:** má-li kód nejvýš jednu známou barvu (`known & (known − 1) == 0`,
-   tedy nejvýš jeden nastavený bit), je odpověď 1 a posuny se vůbec nepočítají. Jinak pro kódy
-   do 8 pozic má `bad` jen bity 1–7, tedy 256 možností, a tabulka `MIN_PERIOD[bad]` (spočítaná
-   při kompilaci) dává odpověď jedním čtením. Jinak hledáme první `p` s `bad & MULTIPLES[p] == 0`,
-   kde `MULTIPLES[p]` je maska násobků `p`.
-5. Kódy delší než 64 pozic (v našem vstupu nejsou) spadnou na naivní `min_period_naive`.
+1. **One pass over the bytes** (`part_one`). The table `CODE: [u8; 256]` (computed at compile
+   time) classifies each byte with one read: colour → code 1–6, `?` → 0, `\n` → end of code,
+   `\r` → skip, anything else → `None`. No `lines()`, no `trim` and no separate character check.
+2. **Bit planes** (`Planes`): a colour code has 3 bits, so a code with ≤ 64 positions fits into
+   four `u64` numbers: `known` (bit `i` = position `i` has a colour) and three planes
+   `planes[0..3]` (bit `i` of plane `b` = bit `b` of the colour code at position `i`). Adding a
+   position is branch-free (`push`).
+3. **All bad shifts at once** (`bad_shifts`): for shift `k` we compare *all* positions at once:
+   `known & (known >> k)` = both positions known, `(a ^ a >> k) | (b ^ b >> k) | (c ^ c >> k)` =
+   the colours differ. If the intersection is non-zero, shift `k` is bad. The result is the mask
+   `bad`.
+4. **Smallest period from the mask:** if the code has at most one known colour
+   (`known & (known − 1) == 0`, i.e. at most one bit set), the answer is 1 and the shifts are not
+   computed at all. Otherwise, for codes of up to 8 positions `bad` has only bits 1–7, i.e. 256
+   possibilities, and the table `MIN_PERIOD[bad]` (computed at compile time) gives the answer
+   with one read. Otherwise we look for the first `p` with `bad & MULTIPLES[p] == 0`, where
+   `MULTIPLES[p]` is the mask of the multiples of `p`.
+5. Codes longer than 64 positions (there are none in our input) fall back to the naive
+   `min_period_naive`.
 
-**Proč spočítat všechny posuny předem:** každý posun se spočítá jednou a pak se jen čte z masky,
-i když ho potřebuje víc kandidátů `p` (posun 6 je násobkem 1, 2, 3 i 6). Ověřit, že platí `p = 1`,
-vyžaduje *všechny* posuny. Líné vyhodnocování by ušetřilo jen u kódů, kde `p = 1` brzy selže, a
-přidalo by větve; při nejvýš 7 posunech po několika instrukcích jsme ho nezkoušeli.
+**Why compute all shifts up front:** each shift is computed once and then only read from the mask,
+even when several candidates `p` need it (shift 6 is a multiple of 1, 2, 3 and 6). Verifying that
+`p = 1` holds requires *all* shifts. Lazy evaluation would only save work on codes where `p = 1`
+fails early, and it would add branches; with at most 7 shifts of a few instructions each we did
+not try it.
 
-**Složitost:** naivní verze O(L²) na řádek (pro každé `p` projde celý kód). Finální O(L) na
-sestavení rovin + O(L) posunů po O(1) operacích (pro L ≤ 64), tedy O(L) na řádek a O(n) celkem.
-Paměť: O(1), žádná alokace na haldě (alokuje jen fallback pro kódy delší než 64).
+**Complexity:** the naive version is O(L²) per line (for each `p` it walks the whole code). The
+final one is O(L) to build the planes + O(L) shifts of O(1) operations each (for L ≤ 64), i.e.
+O(L) per line and O(n) in total. Memory: O(1), no heap allocation (only the fallback for codes
+longer than 64 allocates).
 
-### Optimalizace a proč
+### Optimisations and why
 
-> **Měřeno pod zátěží:** paralelně běželi další čtyři agenti (load average 3–14). Absolutní čísla
-> proto kolísají; srovnávat má smysl jen verze ze *stejného* běhu criterionu. Na začátku (krátké
-> měření) vyšel stejný kód (`part_one` jako tenký obal nad `part_one_lines`) jednou 63 a jednou
-> 72 µs. Pak jsme měřili s `--measurement-time 4` a vždy dvakrát po sobě: běhy se shodovaly
-> do ~2 % a obal i originál vyšly shodně 55,7 µs. Pro jistotu je dobré vše přeměřit za sebou
-> na nevytíženém stroji.
+> **Measured under load:** four other agents were running in parallel (load average 3–14). The
+> absolute numbers therefore fluctuate; it only makes sense to compare versions from the *same*
+> criterion run. At the start (short measurement) the same code (`part_one` as a thin wrapper
+> around `part_one_lines`) came out once at 63 and once at 72 µs. After that we measured with
+> `--measurement-time 4` and always twice in a row: the runs agreed to within ~2 % and the wrapper
+> and the original both came out at 55.7 µs. To be sure, it is worth re-measuring everything
+> sequentially on an idle machine.
 >
-> **Různé buildy nejsou srovnatelné:** stejná funkce měla v různých buildech opakovatelně jiný
-> čas, např. `min_period_naive` ~69 µs v pokusném buildu a ~49 µs ve finálním, a to v každém
-> běhu. Příčinu neznáme. Hypotéza: jiné rozmístění kódu v paměti, nebo jiná rozhodnutí
-> kompilátoru o inlinování, když je v souboru víc funkcí. Ověřené to není. Srovnávat proto
-> jen čísla ze stejného buildu.
+> **Different builds are not comparable:** the same function repeatedly had a different time in
+> different builds, e.g. `min_period_naive` ~69 µs in the experimental build and ~49 µs in the
+> final one, in every run. We do not know the cause. Hypothesis: a different layout of the code in
+> memory, or different inlining decisions by the compiler when the file contains more functions.
+> This is not verified. So only compare numbers from the same build.
 
-**Pokusný build** (všechny varianty vedle sebe v jednom souboru, jeden běh criterionu, medián v µs,
-skutečný vstup; v repozitáři zůstala jen naivní a finální verze):
+**Experimental build** (all variants side by side in one file, one criterion run, median in µs,
+real input; only the naive and the final version remain in the repository):
 
-| Krok | Celé `part_one` | Co se změnilo |
+| Step | Whole `part_one` | What changed |
 |---|---|---|
-| 1. naivní (`part_one_naive`) | 111,0 | `lines()` + `trim` + kontrola znaků + `step_by` pro každé `p` (původní verze; od code review dělí podle `\n` a `\r` zahodí, viz Testy) |
-| 2. rychlé dělení řádků | 75,6 | `split(b'\n')` po bajtech + kontrola tabulkou `CODE`, perioda stále naivně |
-| 3. + bitové roviny | 69,3 | parse do rovin, `bad_shifts`, `find` přes `MULTIPLES` |
-| 4. + předčasný konec + tabulka | 66,9 | ≤ 1 známá barva → 1; `MIN_PERIOD[bad]` místo `find` |
-| 5. jeden průchod po bajtech | 50,3 | žádné dělení na řádky, roviny se staví průběžně; `match` na `\n`/`\r`/ostatní |
-| 6. jedna tabulka na všechny bajty (**= finální algoritmus**) | 43,8 | `\n` a `\r` mají v `CODE` vlastní hodnoty → častý případ = jedno porovnání `code <= MAX_COLOUR` |
-| 7. pevných 7 posunů místo předčasného konce | 40,7 | vypadalo jako zlepšení, ve stejném buildu se ukázalo jako zhoršení (viz níže) → zamítnuto |
+| 1. naive (`part_one_naive`) | 111.0 | `lines()` + `trim` + character check + `step_by` for each `p` (original version; since the code review it splits on `\n` and drops `\r`, see Tests) |
+| 2. fast line splitting | 75.6 | `split(b'\n')` on bytes + check via the `CODE` table, period still naive |
+| 3. + bit planes | 69.3 | parse into planes, `bad_shifts`, `find` over `MULTIPLES` |
+| 4. + early exit + table | 66.9 | ≤ 1 known colour → 1; `MIN_PERIOD[bad]` instead of `find` |
+| 5. one pass over the bytes | 50.3 | no line splitting, the planes are built on the fly; `match` on `\n`/`\r`/other |
+| 6. one table for all bytes (**= final algorithm**) | 43.8 | `\n` and `\r` have their own values in `CODE` → the common case = one comparison `code <= MAX_COLOUR` |
+| 7. fixed 7 shifts instead of the early exit | 40.7 | looked like an improvement, in the same build it turned out to be worse (see below) → rejected |
 
-**Finální build** (dva běhy po sobě, medián v µs):
+**Final build** (two runs in a row, median in µs):
 
-| Funkce | Běh 1 | Běh 2 |
+| Function | Run 1 | Run 2 |
 |---|---|---|
-| `part_one_naive` | 110,3 | 110,3 |
-| **`part_one`** | **43,9** | **43,8** |
-| `min_period_naive` (všech 4 038 kódů, předem rozdělené) | 48,8 | 48,7 |
-| `Planes::parse` (všech 4 038 kódů) | 23,0 | 22,9 |
-| `Planes::min_period` (všech 4 038 kódů) | 14,4 | 14,4 |
+| `part_one_naive` | 110.3 | 110.3 |
+| **`part_one`** | **43.9** | **43.8** |
+| `min_period_naive` (all 4,038 codes, pre-split) | 48.8 | 48.7 |
+| `Planes::parse` (all 4,038 codes) | 23.0 | 22.9 |
+| `Planes::min_period` (all 4,038 codes) | 14.4 | 14.4 |
 
-Celkem **≈ 2,5× rychleji** než naivní verze. `cargo time 4` (22 000 opakování): 44,0 µs.
+In total **≈ 2.5× faster** than the naive version. `cargo time 4` (22,000 repetitions): 44.0 µs.
 
-**A/B test kroku 7 ve stejném buildu** (dva běhy po sobě, výsledky se shodovaly do 0,3 µs):
+**A/B test of step 7 in the same build** (two runs in a row, the results agreed to within 0.3 µs):
 
-| Varianta | Celé řešení | `min_period` izolovaně |
+| Variant | Whole solution | `min_period` in isolation |
 |---|---|---|
-| předčasný konec + tabulka, přes pomocnou funkci `period` (**finální**) | 43,9 | 14,5 |
-| pevných 7 posunů + tabulka, výpočet přímo ve smyčce | 45,6 | 16,7 |
-| pevných 7 posunů + tabulka, přes `period` | 46,0–46,1 | 16,5 |
-| předčasný konec + tabulka, výpočet přímo ve smyčce (jiný build) | 38,6 | 14,5 |
+| early exit + table, via the helper function `period` (**final**) | 43.9 | 14.5 |
+| fixed 7 shifts + table, computed directly in the loop | 45.6 | 16.7 |
+| fixed 7 shifts + table, via `period` | 46.0–46.1 | 16.5 |
+| early exit + table, computed directly in the loop (different build) | 38.6 | 14.5 |
 
-Krok 7 je tedy o ~2 µs (~4 %) *horší*, a to v celku i izolovaně. Zdánlivé zlepšení 43,8 → 40,7
-v pokusném buildu bylo srovnání napříč verzemi s jinou strukturou kódu. Poslední řádek (38,6) je
-z jiného buildu: když jsme stejnou úpravu (výpočet přímo ve smyčce místo `period`) zkusili ve
-finálním souboru, vyšlo 43,8, tedy žádný rozdíl. Zrychlení na 38,6 jsme tedy nedokázali zopakovat
-a ve finální verzi zůstala jednodušší pomocná funkce `period`.
+So step 7 is ~2 µs (~4 %) *worse*, both overall and in isolation. The apparent improvement
+43.8 → 40.7 in the experimental build was a comparison across versions with a different code
+structure. The last row (38.6) is from a different build: when we tried the same change (computing
+directly in the loop instead of `period`) in the final file, it came out at 43.8, i.e. no
+difference. So we could not reproduce the speed-up to 38.6, and the final version keeps the simpler
+helper function `period`.
 
-Proč a co jsme se naučili:
-- **Největší díl času byl v parsování, ne v hledání periody.** Naivní `min_period_naive` samotné
-  stojí ~49 µs (ve finálním buildu), celé naivní řešení ~110 µs. Zbytek (~60 µs) byl `lines()`,
-  `trim`, filtr prázdných řádků a kontrola znaků `b"roygbv?".contains(&c)` (pro každý znak
-  průchod sedmi bajty). Krok 2 (jen lepší dělení a kontrola tabulkou) ušetřil ~35 µs.
-- **Bitové roviny:** parse 23 µs + perioda 14,4 µs ≈ 37 µs vs. 49 µs naivně (izolovaně, finální
-  build). Zrychlení periody je velké (3,4×), ale kódy jsou krátké (2–8 znaků), takže sestavení
-  rovin stojí víc než samotný výpočet.
-- **Past v benchmarku:** první verze benchmarku `planes_parse` ukazovala 12 µs. Výsledek
-  `parse` se ale nikde nepoužil (jen `count()` hodnot `Some`), takže kompilátor mohl zápisy do
-  rovin vynechat a změřit jen kontrolu znaků. Po obalení výsledku do `black_box` je to 23 µs.
-  Poučení: co benchmark nepoužije, to kompilátor smí zahodit.
-- **Jeden průchod po bajtech (krok 5)** odstranil dělení na řádky i dvojí čtení bajtů: −17 µs.
-  V krocích 3–4 (s `split`) zabíralo dělení na řádky a režie na řádek zhruba 30–40 µs; přesně to
-  rozdělené nemáme. Hypotéza: špatně předvídané větve na konci každého řádku (délky 2–8 jsou
-  náhodné), neověřeno.
-- **Jedna tabulka pro všechny bajty (krok 6):** místo `match` se třemi větvemi je nejčastější
-  případ (barva nebo `?`, 5 z 6 bajtů) jedno porovnání. −6,5 µs.
-- **Předčasný konec pro ≤ 1 známou barvu:** polovina řádků (52 %) má periodu 1, takže se jim
-  ušetří celý výpočet posunů. Izolovaně: samotné `find` 28,4 µs, s předčasným koncem 23,2,
-  s tabulkou 21,4, s obojím 14,5 (pokusný build).
-- **Tabulky jsou `const`** (`CODE`, `MULTIPLES`, `MIN_PERIOD`): spočítá je kompilátor, za běhu
-  nestojí nic. V `const` bloku musí být smyčky `while` (jako v [`docs/day02.md`](day02.md)).
+Why, and what we learnt:
+- **Most of the time was in parsing, not in finding the period.** The naive `min_period_naive`
+  alone costs ~49 µs (in the final build), the whole naive solution ~110 µs. The rest (~60 µs) was
+  `lines()`, `trim`, filtering empty lines and the character check `b"roygbv?".contains(&c)` (a
+  pass over seven bytes for every character). Step 2 (just better splitting and a table check)
+  saved ~35 µs.
+- **Bit planes:** parse 23 µs + period 14.4 µs ≈ 37 µs vs. 49 µs naively (in isolation, final
+  build). The speed-up of the period is large (3.4×), but the codes are short (2–8 characters), so
+  building the planes costs more than the computation itself.
+- **A benchmark trap:** the first version of the `planes_parse` benchmark showed 12 µs. But the
+  result of `parse` was never used (only `count()` of the `Some` values), so the compiler could
+  drop the writes to the planes and measure only the character check. After wrapping the result in
+  `black_box` it is 23 µs. Lesson: whatever the benchmark does not use, the compiler may discard.
+- **One pass over the bytes (step 5)** removed both the line splitting and reading the bytes twice:
+  −17 µs. In steps 3–4 (with `split`), line splitting and the per-line overhead took roughly
+  30–40 µs; we do not have an exact breakdown. Hypothesis: mispredicted branches at the end of each
+  line (the lengths 2–8 are random), not verified.
+- **One table for all bytes (step 6):** instead of a `match` with three branches, the most common
+  case (a colour or `?`, 5 out of 6 bytes) is one comparison. −6.5 µs.
+- **Early exit for ≤ 1 known colour:** half of the lines (52 %) have period 1, so they skip the
+  whole shift computation. In isolation: `find` alone 28.4 µs, with the early exit 23.2, with the
+  table 21.4, with both 14.5 (experimental build).
+- **The tables are `const`** (`CODE`, `MULTIPLES`, `MIN_PERIOD`): the compiler computes them, they
+  cost nothing at run time. A `const` block needs `while` loops (as in
+  [`docs/day02.md`](day02.md)).
 
-#### Zamítnuté pokusy
+#### Rejected attempts
 
-| Pokus | Čas | Proč zamítnuto |
+| Attempt | Time | Why rejected |
 |---|---|---|
-| pevných 7 posunů pro délku ≤ 8 (bez větve „≤ 1 barva“) | 46,0 vs. 43,9 (stejný build) | o ~4 % pomalejší, viz A/B test výše |
-| bez `step_by`: pole slotů indexované `j`, které se nuluje při `j == p` (`min_period_slots`) | 66,2 izolovaně vs. 69,2; s dělením řádků 93,4 vs. 75,6 | v izolaci o 4 % rychlejší (na hranici šumu), v celém řešení o 23 % pomalejší. `step_by` tedy nebyl problém. Hypotéza: nulování slotů a víc větví na znak |
-| tabulka `MIN_PERIOD` bez předčasného konce (s dělením řádků) | 78,6 vs. 69,3 bez tabulky | v celém řešení nepomohla, izolovaně ano (21,4 vs. 28,4). Nevysvětleno |
-| tabulka bez předčasného konce v průchodu po bajtech | 46,8 vs. 43,8 | horší než předčasný konec + tabulka |
-| SWAR na surových bajtech (kód ≤ 8 znaků jako jedno `u64`, posun o `8k` bitů, test nenulových bajtů `(v + 0x7f…) & 0x80…`) | 62,1 (s dělením řádků) | rychlejší než roviny ve stejném rámci (66,9), ale pomalejší než průchod po bajtech; funguje jen do 8 znaků a potřeboval by vlastní fallback |
-| `match` na `\n` / `\r` / ostatní v průchodu po bajtech | 50,3 | nahrazeno jednou tabulkou (krok 6) |
+| fixed 7 shifts for length ≤ 8 (without the “≤ 1 colour” branch) | 46.0 vs. 43.9 (same build) | ~4 % slower, see the A/B test above |
+| no `step_by`: an array of slots indexed by `j`, reset when `j == p` (`min_period_slots`) | 66.2 in isolation vs. 69.2; with line splitting 93.4 vs. 75.6 | 4 % faster in isolation (at the noise limit), 23 % slower in the whole solution. So `step_by` was not the problem. Hypothesis: resetting the slots and more branches per character |
+| `MIN_PERIOD` table without the early exit (with line splitting) | 78.6 vs. 69.3 without the table | did not help in the whole solution, did in isolation (21.4 vs. 28.4). Unexplained |
+| table without the early exit in the byte pass | 46.8 vs. 43.8 | worse than early exit + table |
+| SWAR on the raw bytes (a code of ≤ 8 characters as one `u64`, shift by `8k` bits, non-zero byte test `(v + 0x7f…) & 0x80…`) | 62.1 (with line splitting) | faster than the planes in the same setting (66.9), but slower than the byte pass; works only up to 8 characters and would need its own fallback |
+| `match` on `\n` / `\r` / other in the byte pass | 50.3 | replaced by a single table (step 6) |
 
-Nápad „prořezávat kandidáty `p`“ už byl v naivní verzi: `find` končí u prvního platného `p` a
-horní mez je délka kódu. Nový zisk to nepřineslo.
+The idea of “pruning the candidates `p`” was already in the naive version: `find` stops at the
+first valid `p` and the upper bound is the length of the code. It brought no new gain.
 
-### Testy
+### Tests
 
-`cargo test --bin 04` (9 testů části 1; testy části 2 jsou popsané níže):
-- `test_part_one`: příklad ze zadání → 16, naivní i optimalizovaná verze;
-- `test_min_period_examples`: příklady ze zadání + `r?g` → 3 (past „jen posun `p`“), `rr`, `rg`;
-  naivní funkce i `Planes::min_period`;
-- `test_planes_match_naive_on_generated_barcodes`: deterministický pseudonáhodný generátor (sdílený
-  `advent_of_code::rng::XorShift`, bez knihovny `rand`), délky 1–64, 1/2/3/6 barev, 0–95 % `?`. Bitové roviny se musí shodnout
-  s naivní verzí. Pokrývá tabulku (≤ 8) i obecnou cestu (9–64);
-- `test_part_one_matches_naive_on_generated_input`: celé `part_one` vs. `part_one_naive` na
-  vygenerovaném vstupu s délkami 1–100 a explicitně 63, 64, 65 (hranice `u64`);
-- `test_long_barcodes_use_fallback`: kódy delší než 64 pozic (fallback na naivní verzi, i s `\r\n`);
-- `test_input_shape`: prázdný vstup → 0, prázdné řádky, `\r\n`, chybějící koncový `\n`;
-- `test_part_one_rejects_unknown_colours`: neznámý znak (i velké písmeno) → `None`;
-- `test_whitespace_matches_naive`: obě verze odmítnou mezery a tabulátory (`None`) a ignorují
-  `\r` kdekoli v řádku (`\r\n` funguje). Dřív tu byl **známý rozdíl** (naivní verze ořezávala
-  mezery přes `trim` a `\r` ignorovala jen na konci řádku); po code review je naivní verze
-  stejně přísná jako optimalizovaná (dělí podle `\n` a zahodí všechna `\r`), takže porovnávací
-  testy hlídají i tohle. Na skutečný vstup to nemá vliv;
-- `test_tables`: kontrola `MULTIPLES`, `MIN_PERIOD` a `CODE`.
+`cargo test --bin 04` (9 tests for part 1; the tests for part 2 are described below):
+- `test_part_one`: the example from the puzzle → 16, both the naive and the optimised version;
+- `test_min_period_examples`: the examples from the puzzle + `r?g` → 3 (the “only shift `p`”
+  trap), `rr`, `rg`; both the naive function and `Planes::min_period`;
+- `test_planes_match_naive_on_generated_barcodes`: a deterministic pseudo-random generator (the
+  shared `advent_of_code::rng::XorShift`, without the `rand` library), lengths 1–64, 1/2/3/6
+  colours, 0–95 % `?`. The bit planes must agree with the naive version. Covers both the table
+  (≤ 8) and the general path (9–64);
+- `test_part_one_matches_naive_on_generated_input`: the whole `part_one` vs. `part_one_naive` on
+  a generated input with lengths 1–100 and explicitly 63, 64, 65 (the `u64` boundary);
+- `test_long_barcodes_use_fallback`: codes longer than 64 positions (fallback to the naive version,
+  also with `\r\n`);
+- `test_input_shape`: empty input → 0, empty lines, `\r\n`, missing final `\n`;
+- `test_part_one_rejects_unknown_colours`: an unknown character (including an upper-case letter)
+  → `None`;
+- `test_whitespace_matches_naive`: both versions reject spaces and tabs (`None`) and ignore `\r`
+  anywhere in a line (`\r\n` works). There used to be a **known difference** here (the naive
+  version trimmed spaces via `trim` and ignored `\r` only at the end of a line); after the code
+  review the naive version is as strict as the optimised one (it splits on `\n` and drops all
+  `\r`), so the comparison tests guard this too. It has no effect on the real input;
+- `test_tables`: checks `MULTIPLES`, `MIN_PERIOD` and `CODE`.
 
-### Benchmark a profilování
+### Benchmark and profiling
 
-- `cargo bench --bench day04`: měří `min_period_naive`, `planes_parse` a `planes_min_period`
-  (pomocné funkce izolovaně na všech kódech; `planes_min_period` jen na kódech do 64 pozic,
-  delší `Planes::parse` odmítne a benchmark je přes `filter_map` vynechá, dřív by spadl na
-  `unwrap`) a celé `part_one_naive` a `part_one`. Před měřením
-  ověří, že obě verze dávají stejný výsledek. Výsledek `parse` jde přes `black_box`, jinak by
-  kompilátor mohl stavbu rovin vynechat (viz výše).
-- `cargo time 4`: 44,0 µs.
-- `cargo solve 4 --dhat`: **0 B v 0 alokacích**. Roviny (`Planes`, 40 B) jsou na zásobníku,
-  tabulky jsou `const` v binárce a vstup jen čteme. Alokovat by mohl jen fallback pro kódy
-  delší než 64 pozic, a ty v našem vstupu nejsou. Report: `dhat-heap-04-part1.json`.
-  Naivní verze přes DHAT neběží (`cargo solve` volá jen `part_one`). Podle kódu nealokuje
-  (řádky jsou výřezy vstupu; jen řádek s `\r` se zkopíruje bez `\r`), měřené to ale není.
+- `cargo bench --bench day04`: measures `min_period_naive`, `planes_parse` and `planes_min_period`
+  (the helper functions in isolation on all codes; `planes_min_period` only on codes of up to 64
+  positions, `Planes::parse` rejects longer ones and the benchmark skips them via `filter_map`,
+  where before it would have panicked on `unwrap`) and the whole `part_one_naive` and `part_one`.
+  Before measuring it checks that both versions give the same result. The result of `parse` goes
+  through `black_box`, otherwise the compiler could skip building the planes (see above).
+- `cargo time 4`: 44.0 µs.
+- `cargo solve 4 --dhat`: **0 B in 0 allocations**. The planes (`Planes`, 40 B) are on the stack,
+  the tables are `const` in the binary and the input is only read. Only the fallback for codes
+  longer than 64 positions could allocate, and there are none in our input. Report:
+  `dhat-heap-04-part1.json`. The naive version does not run under DHAT (`cargo solve` calls only
+  `part_one`). Judging by the code it does not allocate (the lines are slices of the input; only a
+  line with `\r` is copied without the `\r`), but this is not measured.
 
-### Otevřené otázky
+### Open questions
 
-- Proč má stejná funkce v různých buildech opakovatelně jiný čas (`min_period_naive` 49 vs. 69 µs,
-  finální algoritmus 38,6 vs. 43,8 µs)? Šlo by porovnat vygenerovaný strojový kód
-  (`cargo asm` / `--emit asm`) nebo zkusit `codegen-units = 1`.
-- Proč samotná tabulka `MIN_PERIOD` (bez předčasného konce) izolovaně pomohla, ale v celém
-  řešení s dělením řádků ne? Rozdíl může být šum; přeměřit na nevytíženém stroji.
-- Kolik stojí špatně předvídané větve na konci řádků? Šlo by ověřit čítači výkonu (na macOS
-  např. Instruments), nebo zkusit hledat `\n` bez větví (SIMD/`memchr`) a periody počítat
-  v druhém kroku.
+- Why does the same function repeatedly have a different time in different builds
+  (`min_period_naive` 49 vs. 69 µs, the final algorithm 38.6 vs. 43.8 µs)? We could compare the
+  generated machine code (`cargo asm` / `--emit asm`) or try `codegen-units = 1`.
+- Why did the `MIN_PERIOD` table alone (without the early exit) help in isolation, but not in the
+  whole solution with line splitting? The difference may be noise; re-measure on an idle machine.
+- How much do mispredicted branches at the ends of lines cost? We could check with performance
+  counters (on macOS e.g. Instruments), or try finding `\n` without branches (SIMD/`memchr`) and
+  computing the periods in a second step.
 
-### Výsledek
+### Result
 
-Na našem vstupu `<answer>` instrukcí (přijato na adventofcode.com 8. 12. 2026).
+On our input `<answer>` instructions (accepted on adventofcode.com on 2026-12-08).
 
-## Sekvenční přeměření
+## Sequential re-measurement
 
-Tabulky výše vznikly pod zátěží (pět agentů měřilo souběžně). 8. 12. 2026 jsme všechny
-benchmarky (`cargo bench --bench dayNN`, dny 1–8) spustili znovu postupně, jeden po druhém
-(load average ≈ 2,5–4,5). Medián criterionu:
+The tables above were produced under load (five agents were measuring concurrently). On 2026-12-08
+we ran all benchmarks (`cargo bench --bench dayNN`, days 1–8) again sequentially, one after another
+(load average ≈ 2.5–4.5). Criterion median:
 
-| Měření | Čas |
+| Measurement | Time |
 |---|---|
-| `part_one_naive` | 110,2 µs |
-| `part_one` | **43,95 µs** |
-| `min_period_naive` (všechny kódy) | 48,7 µs |
-| `Planes::parse` | 23,0 µs |
-| `Planes::min_period` | 14,4 µs |
+| `part_one_naive` | 110.2 µs |
+| `part_one` | **43.95 µs** |
+| `min_period_naive` (all codes) | 48.7 µs |
+| `Planes::parse` | 23.0 µs |
+| `Planes::min_period` | 14.4 µs |
 
-Závěry z tabulek výše platí; absolutní čísla se liší jen v jednotkách procent.
+The conclusions from the tables above hold; the absolute numbers differ only by a few per cent.
 
-### Po zjednodušení (8. 12. 2026)
+### After simplification (2026-12-08)
 
-Znovu všech osm benchmarků postupně, jeden po druhém, nic jiného neběželo (load average
-≈ 2,8–3,6), tentokrát **po zjednodušení kódu** (viz „Zjednodušení“ na konci). Obě části, medián
-criterionu; tabulka výše zůstává jako historie.
+All eight benchmarks again, sequentially, one after another, with nothing else running (load
+average ≈ 2.8–3.6), this time **after simplifying the code** (see “Simplification” at the end).
+Both parts, criterion median; the table above stays as history.
 
-| Měření | Čas |
+| Measurement | Time |
 |---|---|
-| `part_one_naive` / `part_one` | 99,77 µs / **43,94 µs** |
-| `part_two_naive` / `part_two` | 87,38 µs / **24,65 µs** |
-| `flatten` / `search_filter4` | 15,39 / 9,94 µs |
+| `part_one_naive` / `part_one` | 99.77 µs / **43.94 µs** |
+| `part_two_naive` / `part_two` | 87.38 µs / **24.65 µs** |
+| `flatten` / `search_filter4` | 15.39 / 9.94 µs |
 
-## Část 2
+## Part 2
 
-**Úloha:** dokument z části 1 není seznam kódů, ale **jeden dlouhý kód**: řádky stačí spojit
-(zahodit konce řádků). Hledáme opět nejkratší seznam instrukcí, tedy nejmenší periodu `p`, při které
-má každá zbytková třída `i mod p` nejvýš jednu známou barvu. Formulace z části 1 platí beze změny,
-jen kód už není krátký. Příklad ze zadání (14 řádků, po spojení 70 znaků) → `16`
-(`data/examples/04-2.txt`).
+**Task:** the document from part 1 is not a list of codes but **one long code**: it is enough to
+join the lines (drop the line endings). Again we look for the shortest list of instructions, i.e.
+the smallest period `p` for which every residue class `i mod p` has at most one known colour. The
+formulation from part 1 holds unchanged, only the code is no longer short. The example from the
+puzzle (14 lines, 70 characters after joining) → `16` (`data/examples/04-2.txt`).
 
-Náš vstup po spojení: **20 000 pozic**, z toho 6 573 známých barev (33 %), zbytek `?`. Barvy jsou
-zastoupené zhruba rovnoměrně (1 010–1 152 výskytů každé). Odpověď je 1 872, tedy pro naivní hledání
-1 871 neplatných kandidátů `p` a jeden platný.
+Our input after joining: **20,000 positions**, of which 6,573 are known colours (33 %), the rest
+`?`. The colours are represented roughly evenly (1,010–1,152 occurrences each). The answer is
+<answer>, so a naive search has <redacted> invalid candidates `p` and one valid one.
 
-### Kde je práce (změřeno skriptem v Pythonu, ještě před optimalizací)
+### Where the work is (measured with a Python script, before optimising)
 
-- **Neplatné `p` padají hned.** Když procházíme třídu po třídě (pozice `r, r+p, r+2p, …`) a
-  končíme u prvního konfliktu, pak 1 801 z 1 871 neplatných `p` selže už ve třídě 0, 65 ve třídě 1
-  a 5 ve třídě 2. Všech 1 871 dohromady prohlédne jen **34 750 pozic** (průměrně ~19 na `p`).
-- **Platné `p` musí projít všechno:** ověřit 1 872 znamená přečíst všech 20 000 pozic.
-- Pořadí hraje roli: kdybychom místo po třídách šli po pozicích zleva doprava (`i = 0, 1, 2, …`,
-  třída `i mod p`), našli bychom konflikt v průměru až po ~950 pozicích, celkem **1 779 016**
-  prohlédnutých pozic, tedy 51× víc.
+- **Invalid `p` fail immediately.** When we go class by class (positions `r, r+p, r+2p, …`) and
+  stop at the first conflict, <redacted> of the <redacted> invalid `p` already fail in class 0, 65 in
+  class 1 and 5 in class 2. All <redacted> together inspect only **34,750 positions** (on average ~19
+  per `p`).
+- **A valid `p` must go through everything:** verifying <answer> means reading all 20,000 positions.
+- The order matters: if instead of class by class we went position by position from left to right
+  (`i = 0, 1, 2, …`, class `i mod p`), we would find the conflict only after ~950 positions on
+  average, **1,779,016** inspected positions in total, i.e. 51× more.
 
-Z toho plyne návrh: neplatné `p` levně vyřadit po třídách a platné `p` ověřit co nejrychleji.
+This suggests the design: rule out invalid `p` cheaply by class, and verify the valid `p` as fast
+as possible.
 
-### Algoritmus (finální)
+### Algorithm (final)
 
-1. **Spojení** (`flatten`): jeden průchod po bajtech přes tabulku `CODE` z části 1. Barvy a `?`
-   se uloží jako kódy 0–6 do jednoho `Vec<u8>`, `\n` a `\r` se přeskočí, cokoli jiného → `None`.
-2. **Kandidáti `p = 1, 2, …`**, první, který projde oběma kontrolami, je odpověď (`p = délka`
-   projde vždy):
-   - **Levný filtr** (`classes_fit`): jen prvních `PREFIX_CLASSES = 4` tříd, každá krokem `p`
-     (`step_by`), konec u prvního konfliktu. Na našem vstupu vyřadí všech 1 871 neplatných `p`.
-   - **Úplná kontrola** (`period_fits`): kód rozdělíme na úseky délky `p` (`chunks(p)`). Pozice
-     `j` v každém úseku patří do třídy `j`, takže stačí pole `slots` délky `p` (barva třídy `j`
-     zatím, 0 = žádná) a úseky postupně „přikládat“ k němu: konflikt, když jsou obě hodnoty
-     nenulové a různé, jinak `slot` převezme barvu. Vnitřní smyčka je **bez větvení** (`&` místo
-     `&&`, `if` jako výběr hodnoty), takže ji kompilátor může převést na SIMD instrukce. Větví se
-     jen jednou za úsek (předčasný konec). Pole `slots` je jedno, znovu používané.
+1. **Joining** (`flatten`): one pass over the bytes via the `CODE` table from part 1. Colours and
+   `?` are stored as codes 0–6 in a single `Vec<u8>`, `\n` and `\r` are skipped, anything else →
+   `None`.
+2. **Candidates `p = 1, 2, …`**, the first that passes both checks is the answer (`p = length`
+   always passes):
+   - **Cheap filter** (`classes_fit`): only the first `PREFIX_CLASSES = 4` classes, each with step
+     `p` (`step_by`), stopping at the first conflict. On our input it rules out all <redacted> invalid
+     `p`.
+   - **Full check** (`period_fits`): we split the code into chunks of length `p` (`chunks(p)`).
+     Position `j` in each chunk belongs to class `j`, so an array `slots` of length `p` is enough
+     (the colour of class `j` so far, 0 = none), and the chunks are “laid onto” it one by one: a
+     conflict when both values are non-zero and different, otherwise the `slot` takes the colour.
+     The inner loop is **branch-free** (`&` instead of `&&`, `if` as a value select), so the
+     compiler can turn it into SIMD instructions. It branches only once per chunk (early exit).
+     There is a single, reused `slots` array.
 
-Proč dvě kontroly: úplná kontrola je rychlá jen pro velké `p` (dlouhé úseky). Pro malé `p` jsou
-úseky krátké (pro `p = 1` jeden bajt) a navíc v pořadí zleva doprava najde konflikt pozdě (viz výše).
-Filtr po třídách je naopak rychlý pro neplatné `p`, ale pomalý pro ověření platného.
+Why two checks: the full check is fast only for large `p` (long chunks). For small `p` the chunks
+are short (one byte for `p = 1`), and moreover the left-to-right order finds the conflict late (see
+above). The class-by-class filter, on the other hand, is fast for invalid `p` but slow for verifying
+a valid one.
 
-**Složitost:** spojení O(n). Hledání v nejhorším případě O(n · odpověď), tedy O(n²) (např. když
-konflikty leží až daleko vpravo). Na našem vstupu je to ~19 pozic na neplatné `p` + jedna úplná
-kontrola O(n). Paměť O(n): spojený kód + pole `slots` o `p` bajtech.
+**Complexity:** joining O(n). The search is O(n · answer) in the worst case, i.e. O(n²) (e.g. when
+the conflicts lie far to the right). On our input it is ~19 positions per invalid `p` + one full
+O(n) check. Memory O(n): the joined code + the `slots` array of `p` bytes.
 
-### Optimalizace a proč
+### Optimisations and why
 
-> **Měřeno pod zátěží:** souběžně běželo dalších sedm agentů (load average během měření 3–20).
-> Srovnávat má smysl jen čísla ze *stejného* běhu criterionu. Finální tabulka je ze dvou běhů po
-> sobě (load ≈ 3–6), které se shodovaly do ~5 %. Lead vše přeměří postupně na klidnějším stroji.
+> **Measured under load:** seven other agents were running concurrently (load average 3–20 during
+> the measurement). It only makes sense to compare numbers from the *same* criterion run. The final
+> table is from two runs in a row (load ≈ 3–6), which agreed to within ~5 %. The lead agent will
+> re-measure everything sequentially on a quieter machine.
 
-**Celé řešení** (medián v µs, skutečný vstup):
+**Whole solution** (median in µs, real input):
 
-| Krok | `part_two` | Co se změnilo |
+| Step | `part_two` | What changed |
 |---|---|---|
-| 1. naivní (`part_two_naive`) | 92,4 / 94,3 | `filter` + `collect` + kontrola `b"roygbv?".contains`, pak `min_period_naive` z části 1 |
-| 2. `flatten` + kontrola všech tříd krokem `p` | 36,7 (pokusný build; ve finálním buildu `flatten` 15,7 + hledání 20,8 ≈ 36,5) | spojení přes tabulku `CODE`; hledání beze změny algoritmu |
-| 3. **finální:** filtr 4 tříd + úplná kontrola po úsecích | **25,0 / 24,6** | platné `p` se ověří vektorově |
+| 1. naive (`part_two_naive`) | 92.4 / 94.3 | `filter` + `collect` + check via `b"roygbv?".contains`, then `min_period_naive` from part 1 |
+| 2. `flatten` + check all classes with step `p` | 36.7 (experimental build; in the final build `flatten` 15.7 + search 20.8 ≈ 36.5) | joining via the `CODE` table; search algorithm unchanged |
+| 3. **final:** filter of 4 classes + full check by chunks | **25.0 / 24.6** | the valid `p` is verified with vector instructions |
 
-**Části zvlášť** (finální build, dva běhy po sobě, medián v µs):
+**Parts separately** (final build, two runs in a row, median in µs):
 
-| Měření | Běh 1 | Běh 2 |
+| Measurement | Run 1 | Run 2 |
 |---|---|---|
-| `flatten` (spojení + kódy) | 15,7 | 15,5 |
-| `min_period_naive` na spojeném kódu (hledání v naivní verzi) | 37,2 | 37,8 |
-| ověření jen odpovědi `p = 1 872`: po třídách (`classes_fit` přes všechny třídy) | 11,0 | 11,5 |
-| ověření jen odpovědi `p = 1 872`: po úsecích (`period_fits`) | **0,81** | **0,81** |
-| celé hledání: jen po třídách (krok 2) | 20,8 | 20,2 |
-| celé hledání: jen po úsecích (žádný filtr) | 99,2 | 99,6 |
-| celé hledání: filtr 1 třídy + úseky | 15,6 | 15,6 |
-| celé hledání: **filtr 4 tříd + úseky (finální)** | **9,9** | **10,0** |
-| celé hledání: filtr 16 tříd + úseky | 10,0 | 10,1 |
+| `flatten` (joining + codes) | 15.7 | 15.5 |
+| `min_period_naive` on the joined code (search in the naive version) | 37.2 | 37.8 |
+| verifying only the answer `p = <answer>`: by class (`classes_fit` over all classes) | 11.0 | 11.5 |
+| verifying only the answer `p = <answer>`: by chunk (`period_fits`) | **0.81** | **0.81** |
+| whole search: by class only (step 2) | 20.8 | 20.2 |
+| whole search: by chunk only (no filter) | 99.2 | 99.6 |
+| whole search: filter of 1 class + chunks | 15.6 | 15.6 |
+| whole search: **filter of 4 classes + chunks (final)** | **9.9** | **10.0** |
+| whole search: filter of 16 classes + chunks | 10.0 | 10.1 |
 
-`cargo time 4` (35 000 opakování): **27,8 µs**. Celkem ≈ **3,7× rychleji** než naivní verze.
+`cargo time 4` (35,000 repetitions): **27.8 µs**. In total ≈ **3.7× faster** than the naive
+version.
 
-Proč a co jsme se naučili:
-- **Naivní verze tráví většinu času přípravou, ne hledáním.** Hledání samo stojí ~37 µs, celek
-  ~93 µs. Zbytek (~55 µs) je `filter` + `collect` a kontrola znaků přes `contains` (pro každý
-  bajt průchod sedmi bajty), stejně jako v části 1. Tabulka `CODE` totéž zvládne za ~16 µs.
-- **Ověření platného `p` po úsecích je 14× rychlejší než po třídách** (0,81 vs. 11 µs, stejná
-  práce: 20 000 pozic). Po třídách je to 1 872 krátkých smyček po ~11 prvcích, s větví na každém
-  prvku a skokem o 1 872 bajtů. Po úsecích je to 11 průchodů polem 1 872 bajtů, souvisle a bez
-  větví. Hypotéza: kompilátor smyčku vektorizoval (16 bajtů naráz). 0,81 µs na 20 000 pozic je
-  ~0,04 ns na pozici, a to by bez SIMD sotva šlo. Vygenerovaný strojový kód jsme ale
-  **nekontrolovali**.
-- **Bez filtru jsou úseky pomalé** (99 µs, 5× pomalejší než hledání jen po třídách a 10× než finální hledání): pro malá `p` jsou úseky krátké a pořadí zleva
-  doprava najde konflikt pozdě (1,78 mil. pozic místo 34 750).
-- **Velikost filtru:** 1 třída nechá projít 70 neplatných `p` a ty pak drahou kontrolou po úsecích
-  stojí ~6 µs navíc. 4 třídy vyřadí na našem vstupu všechna neplatná `p` (podle Pythonu stačí 3);
-  16 tříd nic dalšího nepřinese. Zvolili jsme 4: malá rezerva pro jiné vstupy, bez měřitelné ceny.
-- **Teď převažuje spojení** (`flatten`, ~16 µs z ~25 µs). Hledání stojí ~10 µs, z toho ~9 µs je
-  filtr pro 1 871 neplatných `p` (~5 ns na kandidáta).
+Why, and what we learnt:
+- **The naive version spends most of its time on preparation, not on the search.** The search
+  itself costs ~37 µs, the whole ~93 µs. The rest (~55 µs) is `filter` + `collect` and the
+  character check via `contains` (a pass over seven bytes for every byte), just as in part 1. The
+  `CODE` table does the same in ~16 µs.
+- **Verifying the valid `p` by chunk is 14× faster than by class** (0.81 vs. 11 µs, the same work:
+  20,000 positions). By class it is <answer> short loops of ~11 elements, with a branch on every
+  element and a jump of <answer> bytes. By chunk it is 11 passes over an array of <answer> bytes,
+  contiguous and branch-free. Hypothesis: the compiler vectorised the loop (16 bytes at a time).
+  0.81 µs for 20,000 positions is ~0.04 ns per position, which would hardly be possible without
+  SIMD. But we did **not check** the generated machine code.
+- **Without the filter the chunks are slow** (99 µs, 5× slower than searching by class only and
+  10× slower than the final search): for small `p` the chunks are short and the left-to-right order
+  finds the conflict late (1.78 million positions instead of 34,750).
+- **Filter size:** 1 class lets through 70 invalid `p`, and the expensive check by chunk then costs
+  ~6 µs extra for them. 4 classes rule out all invalid `p` on our input (according to Python, 3
+  are enough); 16 classes bring nothing more. We chose 4: a small margin for other inputs, with no
+  measurable cost.
+- **Joining now dominates** (`flatten`, ~16 µs of ~25 µs). The search costs ~10 µs, of which
+  ~9 µs is the filter for the <redacted> invalid `p` (~5 ns per candidate).
 
-#### Zamítnuté pokusy
+#### Rejected attempts
 
-| Pokus | Čas | Proč zamítnuto |
+| Attempt | Time | Why rejected |
 |---|---|---|
-| bitové roviny z části 1 přes víc slov `u64` (`WidePlanes`: posun `k` = posun přes hranice slov, `p` platí, když žádný násobek není špatný posun) | celé řešení 91,3 vs. 36,7 (krok 2, stejný běh); stavba rovin 57,4, hledání 20,6 | stavba rovin pro 20 000 pozic je drahá (zápis do čtyř polí na každou pozici) a hledání nebylo rychlejší než po třídách |
-| `flatten` bez větví (vždy zapsat, posunout index jen u barvy) | 16,2 vs. 16,0 a 16,5 vs. 16,6 (dva běhy) | žádný měřitelný rozdíl → zůstala jednodušší verze s `push` |
-| jen úplná kontrola po úsecích, bez filtru | 99,2 vs. 9,9 | viz výše |
-| filtr 1 třídy / 16 tříd | 15,6 / 10,0 vs. 9,9 | 1 třída je málo, 16 nepřináší nic |
+| bit planes from part 1 over multiple `u64` words (`WidePlanes`: shift `k` = a shift across word boundaries, `p` holds when no multiple is a bad shift) | whole solution 91.3 vs. 36.7 (step 2, same run); building the planes 57.4, search 20.6 | building the planes for 20,000 positions is expensive (writing to four arrays for every position) and the search was not faster than by class |
+| branch-free `flatten` (always write, advance the index only for a colour) | 16.2 vs. 16.0 and 16.5 vs. 16.6 (two runs) | no measurable difference → the simpler version with `push` stayed |
+| only the full check by chunk, no filter | 99.2 vs. 9.9 | see above |
+| filter of 1 class / 16 classes | 15.6 / 10.0 vs. 9.9 | 1 class is too few, 16 brings nothing |
 
-Pokusné funkce (`WidePlanes`, `flatten_branchless`, `part_two_hybrid`) v repozitáři nezůstaly. Varianty
-filtru jdou dál měřit přímo v benchmarku (`search_filter0/1/4/16`, `search_strided_only`).
+The experimental functions (`WidePlanes`, `flatten_branchless`, `part_two_hybrid`) did not stay in
+the repository. The filter variants can still be measured directly in the benchmark
+(`search_filter0/1/4/16`, `search_strided_only`).
 
-Vedlejší pozorování: `min_period_naive` z části 1 (beze změny kódu) vyšel v tomto buildu 69,5 µs
-místo 48,7 µs, `part_one` ale 44,5 µs jako dřív. Je to další případ jevu „různé buildy nejsou
-srovnatelné“ popsaného u části 1; příčinu neznáme.
+A side observation: `min_period_naive` from part 1 (code unchanged) came out at 69.5 µs in this
+build instead of 48.7 µs, while `part_one` was 44.5 µs as before. This is another case of the
+“different builds are not comparable” effect described in part 1; we do not know the cause.
 
-### Ověření výsledku
+### Verifying the result
 
-- `part_two_naive` a `part_two` dávají na skutečném vstupu stejně `<answer>` (benchmark to před měřením
-  kontroluje přes `assert_eq!`).
-- Nezávislý skript v Pythonu (mimo repozitář) dvěma jinými způsoby: (1) sestaví seznam 1 872
-  instrukcí ze známých barev jednotlivých tříd, rozvine ho na 20 000 pozic a zkontroluje každou
-  známou barvu; (2) úplně jiný algoritmus: všechny špatné posuny přes bitové masky barev
-  (velká celá čísla v Pythonu) a pak síto přes násobky. Oba dávají 1 872, na příkladu 16.
+- `part_two_naive` and `part_two` both give `<answer>` on the real input (the benchmark checks this via
+  `assert_eq!` before measuring).
+- An independent Python script (outside the repository) in two other ways: (1) it builds the list
+  of <answer> instructions from the known colours of the individual classes, unrolls it to 20,000
+  positions and checks every known colour; (2) a completely different algorithm: all bad shifts via
+  bit masks of the colours (Python big integers) and then a sieve over the multiples. Both give
+  <answer>, and 16 on the example.
 
-### Testy
+### Tests
 
-`cargo test --bin 04` (13 testů, z toho 4 pro část 2):
-- `test_part_two`: příklad ze zadání (`data/examples/04-2.txt`) → 16, naivní i optimalizovaná
-  verze;
-- `test_part_two_edge_cases`: prázdný dokument a prázdné řádky → 0 (stejně jako v části 1;
-  naivní `min_period_naive` by pro prázdný kód vrátil 1, proto je to ošetřené zvlášť), samé `?`,
-  jedna barva, perioda přes konce řádků, `\r\n`, neznámý znak a mezera → `None`, `r` + 98× `?`
-  + `g` → 2 (jediný špatný posun je 99, takže padnou všechny jeho dělitele; past „jen posun `p`“
-  z části 1 ve velkém), opakované `rgbyov?` → 7;
-- `test_period_checks_match_reference_for_every_p`: `period_fits` a `classes_fit` pro **každé**
-  `p` (ne jen odpověď) vs. jednoduchá referenční funkce. Je to důležité, protože v `part_two` by
-  filtr zakryl chybu úplné kontroly u neplatných `p`. Délky 1–100 včetně 64/65;
-- `test_part_two_matches_naive_on_generated_input`: náhodné kódy (odpověď ≈ délka) i
-  **periodické** dokumenty (náhodný základ délky 1/3/10/37 opakovaný dokola, část pozic
-  přepsaná na `?`, rozsekaný na řádky 1–8 znaků), takže se testují i malé odpovědi (test hlídá,
-  že odpověď je nejvýš perioda základu). Délky až 1 000.
+`cargo test --bin 04` (13 tests, 4 of them for part 2):
+- `test_part_two`: the example from the puzzle (`data/examples/04-2.txt`) → 16, both the naive and
+  the optimised version;
+- `test_part_two_edge_cases`: an empty document and empty lines → 0 (same as in part 1; the naive
+  `min_period_naive` would return 1 for an empty code, so this is handled separately), all `?`, a
+  single colour, a period across line endings, `\r\n`, an unknown character and a space → `None`,
+  `r` + 98× `?` + `g` → 2 (the only bad shift is 99, so all its divisors fail; the “only shift `p`”
+  trap from part 1 on a large scale), repeated `rgbyov?` → 7;
+- `test_period_checks_match_reference_for_every_p`: `period_fits` and `classes_fit` for **every**
+  `p` (not just the answer) vs. a simple reference function. This matters because in `part_two`
+  the filter would mask a bug in the full check for invalid `p`. Lengths 1–100 including 64/65;
+- `test_part_two_matches_naive_on_generated_input`: random codes (answer ≈ length) as well as
+  **periodic** documents (a random base of length 1/3/10/37 repeated over and over, some positions
+  overwritten with `?`, cut into lines of 1–8 characters), so small answers are tested too (the
+  test checks that the answer is at most the period of the base). Lengths up to 1,000.
 
-### Benchmark a profilování
+### Benchmark and profiling
 
-- `cargo bench --bench day04`: skupina `day04_part2` měří `flatten`, naivní hledání, ověření jen
-  odpovědi oběma způsoby, celé hledání s různou velikostí filtru a celé `part_two_naive` a
-  `part_two`. Před měřením ověří, že se obě verze shodují.
-- `cargo time 4`: 27,8 µs (část 1: 43,3 µs).
-- `cargo solve 4 --dhat`: **25 910 B ve 2 alokacích**, na konci 0 B. Report:
+- `cargo bench --bench day04`: the group `day04_part2` measures `flatten`, the naive search,
+  verifying only the answer both ways, the whole search with different filter sizes, and the whole
+  `part_two_naive` and `part_two`. Before measuring it checks that both versions agree.
+- `cargo time 4`: 27.8 µs (part 1: 43.3 µs).
+- `cargo solve 4 --dhat`: **25,910 B in 2 allocations**, 0 B at the end. Report:
   `dhat-heap-04-part2.json`.
-  - 24 038 B (v reportu alokace přes `Vec::with_capacity`): `flatten` rezervuje `input.len()` bajtů (celý vstup). Konce řádků (4 038 B) se do
-    něj nezapíšou, takže ~16 % zůstane nevyužito; jedna alokace místo postupného zvětšování.
-  - 1 872 B (v reportu alokace přes `reserve`, tedy `extend_from_slice`): pole `slots` pro úplnou kontrolu, přesně `p` = odpověď. To, že je to jediná další
-    alokace, potvrzuje, že filtrem neprošlo žádné menší `p`. Jinak by se `slots` alokovalo
-    dřív s menší kapacitou a pak zvětšovalo (víc bloků).
-  - Naivní verze přes DHAT neběží (`cargo solve` volá jen `part_two`). Podle kódu alokuje jeden
-    `Vec` se spojeným kódem (velikost se zvětšuje postupně), měřené to není.
+  - 24,038 B (in the report an allocation via `Vec::with_capacity`): `flatten` reserves
+    `input.len()` bytes (the whole input). The line endings (4,038 B) are not written into it, so
+    ~16 % stays unused; one allocation instead of growing step by step.
+  - <answer> B (in the report an allocation via `reserve`, i.e. `extend_from_slice`): the `slots`
+    array for the full check, exactly `p` = the answer. That this is the only other allocation
+    confirms that no smaller `p` passed the filter. Otherwise `slots` would have been allocated
+    earlier with a smaller capacity and then grown (more blocks).
+  - The naive version does not run under DHAT (`cargo solve` calls only `part_two`). Judging by the
+    code it allocates one `Vec` with the joined code (growing step by step), but this is not
+    measured.
 
-### Otevřené otázky
+### Open questions
 
-- Je smyčka v `period_fits` opravdu vektorizovaná? Ověřit v `--emit asm` / `cargo asm`
-  (stroj je `arm64`, tedy hledat vektorové instrukce NEON, např. `cmeq`, `bsl`).
-- Spojení (`flatten`) je teď většina času. Šlo by kódy nevytvářet a pracovat přímo s ASCII
-  (`?` místo 0) a kontrolu znaků udělat zvlášť porovnáním bez tabulky (to se vektorizuje), nebo
-  kopírovat celé řádky (`extend_from_slice`). Řádky jsou ale krátké (2–8 znaků), takže zisk
-  je nejistý. Nezkoušeno.
-- Nejhorší případ je O(n²). Existuje vstup, kde filtr nepomůže (konflikty jen daleko vpravo
-  ve vyšších třídách)? Šlo by to obejít výpočtem všech špatných posunů přes FFT (korelace barev,
-  O(n log n)) a sítem přes násobky. Pro náš vstup zbytečné.
-- Volba `PREFIX_CLASSES = 4` je naladěná na náš vstup.
+- Is the loop in `period_fits` really vectorised? Check in `--emit asm` / `cargo asm` (the machine
+  is `arm64`, so look for NEON vector instructions, e.g. `cmeq`, `bsl`).
+- Joining (`flatten`) is now most of the time. We could avoid creating codes and work directly
+  with ASCII (`?` instead of 0) and do the character check separately with a table-free comparison
+  (which vectorises), or copy whole lines (`extend_from_slice`). But the lines are short (2–8
+  characters), so the gain is uncertain. Not tried.
+- The worst case is O(n²). Is there an input where the filter does not help (conflicts only far to
+  the right in higher classes)? It could be avoided by computing all bad shifts via FFT
+  (correlation of the colours, O(n log n)) and a sieve over the multiples. Unnecessary for our
+  input.
+- The choice `PREFIX_CLASSES = 4` is tuned to our input.
 
-### Výsledek
+### Result
 
-Na našem vstupu `<answer>` instrukcí (přijato na adventofcode.com 8. 12. 2026).
+On our input `<answer>` instructions (accepted on adventofcode.com on 2026-12-08).
 
-## Zjednodušení (8. 12. 2026)
+## Simplification (2026-12-08)
 
-Úklid kódu bez změny odpovědí (`tests/answers.rs`: 16/16). Criterion proti uložené baseline
-z téhož dne (medián, µs, nic jiného neběželo).
+Code clean-up without changing the answers (`tests/answers.rs`: 16/16). Criterion against a saved
+baseline from the same day (median, µs, nothing else running).
 
-- Jen testy: generátor kódů `barcode` bere sdílený `XorShift` místo vlastního LCG;
-  `periodic_document` losuje délku řádku (1–8) přímo, „posouvací“ volání `barcode(seed, 1, 1, 0)`
-  zmizelo. Testy pokrývají stejné délky, barvy a podíly `?`. Kód řešení beze změny.
+- Tests only: the code generator `barcode` uses the shared `XorShift` instead of its own LCG;
+  `periodic_document` draws the line length (1–8) directly, the “advancing” call
+  `barcode(seed, 1, 1, 0)` is gone. The tests cover the same lengths, colours and shares of `?`.
+  Solution code unchanged.
