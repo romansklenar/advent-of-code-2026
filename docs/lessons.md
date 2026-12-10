@@ -1,6 +1,6 @@
-# What we learnt (AoC 2026, days 1–9)
+# What we learnt (AoC 2026, days 1–10)
 
-A summary of the lessons from the first nine days: how to solve, verify and optimise puzzles in
+A summary of the lessons from the first ten days: how to solve, verify and optimise puzzles in
 Rust, and how an AI agent works with them. Details with measurements are in `docs/dayNN.md`. Here
 are only the general conclusions and references to the days where they showed up.
 
@@ -16,7 +16,11 @@ are only the general conclusions and references to the days where they showed up
     (day 7) or variables on edges instead of cells (day 9);
   - for search puzzles, **checking the solution itself**, not just the number. On day 9 Python
     walked the whole loop and verified that it is the only one and contains all cells. Rust also
-    verified that no other solution exists.
+    verified that no other solution exists;
+  - when the full check is too slow, **a lower and an upper bound that meet**. On day 10 Python
+    could not search the 12-robot region, but the minimum for a 7-robot subset (a lower bound for
+    the whole region) was 28, and a pruned depth-first search found a 28-instruction sequence that
+    the simulation confirmed (the upper bound).
 - **The naive version stays as a reference.** Tests and benchmarks check `naive == optimised`,
   and since 2026-12-08 CI does so too (`cargo test --benches`). Thanks to this, optimisation can be
   bold, because a regression shows up immediately.
@@ -27,6 +31,11 @@ are only the general conclusions and references to the days where they showed up
   a spanning tree over 2 × 2 blocks, and boards with 0–95 % of the cells hidden also covered the
   backtracking search branch (83 of 210 boards). Random inputs are deterministic (`XorShift` with a
   fixed seed), so every failure can be reproduced.
+- **A correct answer does not prove the code correct.** On day 10 the generated mazes showed that
+  part two assumed the robot was local cell 0 while numbering cells in grid order. In the examples
+  and the real input every robot stood in the top-left cell of its maze, so the accepted answer was
+  right by luck. Generators also test the generator's own assumptions: "every broadcast region is
+  solvable" was false (two mazes may never line up), and IDA* never stops on such a region.
 - **Code review finds different bugs than tests.** Typically it is about how the naive and the fast
   version behave on nonsensical input (day 9: a contradictory board returned `Some` and `None`), or
   about overflow (days 5 and 7). The rule from day 9: a corrupted input crashes with a message
@@ -40,7 +49,13 @@ are only the general conclusions and references to the days where they showed up
   - day 8: mapping the position backwards instead of building the string;
   - day 7: dependency-driven propagation;
   - day 9: realising that narrowing down the shapes is the same as the "degree 2" rule on edges.
-    One solver then handled both parts and was 13× faster.
+    One solver then handled both parts and was 13× faster;
+  - day 10: a search guided by an admissible lower bound instead of a blind BFS over all joint
+    robot positions: 63.5 s → 0.78 s (IDA*) → 44 ms (A*) → 12.5 ms (A* with an array instead of a
+    hash map for small states).
+- **Pick the search by the shape of the problem, not by habit.** IDA* won with many robots and
+  short paths but repeated its work 400 times on a 469-step path; a dense BFS won only there.
+  A* with a bucket queue matched the better of the two everywhere, with one algorithm.
 - **Intuition about speed is often wrong.** These were slower:
   - a stricter parser (day 1);
   - a byte-by-byte parser instead of `lines()` (day 3);
@@ -60,6 +75,9 @@ are only the general conclusions and references to the days where they showed up
   queue, don't push a finished cell back into it) cut 25 % of the time and 80 % of the memory.
 - **DHAT reveals what a benchmark doesn't see:** repeated vector growth and unnecessary
   allocations. On day 9 peak memory dropped from 1 MB to 0.39 MB.
+- **Hashing can dominate a search.** On day 10 A* spent most of its time in the hash map; an array
+  indexed by the packed state (when it fits in 22 bits) cut 35 %. The repo's `FxHasher` mixes
+  poorly for `u64` keys whose varying bits are high, so `u128` keys were faster than `u64`.
 - **Abstractions in Rust are not always free.** On day 9, replacing a hand-unrolled loop with an
   iterator (`cell_edges`) slowed the naive solver down by 45 %. We found out only because we
   re-measured after the refactoring. The cause was found by reverting the changes method by method
@@ -75,7 +93,14 @@ are only the general conclusions and references to the days where they showed up
   came afterwards.
 - **First a straightforward, correct solution.** The first version of day 9 (propagation +
   backtracking search, no optimisations) ran in under 16 ms. Optimising before submitting would
-  only have caused delay.
+  only have caused delay. On day 10 the naive BFS took a minute, which was still faster than
+  writing something clever: part two was accepted 17 minutes after release.
+- **Analyse the input before choosing an algorithm.** A short Python script on day 10 showed that
+  every maze is a tree with exactly one robot and one shelter per component, which made part one a
+  sum of BFS distances and part two collision-free.
+- **Don't commit code that the test suite cannot run.** The submitted day 10 search took a minute
+  in release, and `tests/answers.rs` runs in debug, so it was replaced by the faster search before
+  the part-two commit.
 - **Plan A for hard puzzles:** constraint propagation, and only when it is not enough, backtracking
   search. On day 9 the search never even ran, but it was ready and the tests cover it.
 
