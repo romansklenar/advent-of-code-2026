@@ -43,8 +43,8 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
   tests share them (day 3), otherwise an inline array in the test (e.g. days 2, 4, 7).
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
   Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`;
-  days 5 and 7, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
-  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–9),
+  days 5, 7 and 10, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
+  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–10),
   `advent_of_code::bench_input(day, example_part)` (every `benches/dayNN.rs`: the real input,
   or `data/examples/NN.txt` / `NN-P.txt` when it is missing, e.g. in CI) and the macros
   `include_solution!` / `bench_fns!` (benches and `tests/answers.rs`).

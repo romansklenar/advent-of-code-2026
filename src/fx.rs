@@ -1,6 +1,6 @@
 //! A small, fast, non-cryptographic hasher for `HashMap` / `HashSet` (the idea of rustc's
 //! `FxHasher`): per 8 bytes one rotate, xor and multiply. The default `SipHash` resists
-//! hash-flooding attacks, which our own puzzle inputs don't need. Used by days 5 and 7, and by
+//! hash-flooding attacks, which our own puzzle inputs don't need. Used by days 5, 7 and 10, and by
 //! the fallbacks for large IDs of days 1 and 6.
 
 use std::collections::{HashMap, HashSet};
