@@ -1,5 +1,5 @@
 //! Tiny deterministic xorshift64 generator for the randomised tests (the project has no `rand`
-//! dependency): reproducible "random" inputs from a fixed seed. Used by days 1, 2 and 4–9.
+//! dependency): reproducible "random" inputs from a fixed seed. Used by days 1, 2 and 4–10.
 
 /// xorshift64 (Marsaglia). The seed must not be 0, or every number is 0.
 pub struct XorShift(pub u64);

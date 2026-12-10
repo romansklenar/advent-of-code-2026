@@ -1,3 +1,4 @@
+//! Day 9: Peaceful Parlor. Algorithm, optimisations and measurements: `docs/day09.md`.
 advent_of_code::solution!(9);
 
 // Directions a trace can connect to, in the order `Board::edges_of` uses.
