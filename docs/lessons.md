@@ -1,6 +1,6 @@
-# What we learnt (AoC 2026, days 1–10)
+# What we learnt (AoC 2026, days 1–11)
 
-A summary of the lessons from the first ten days: how to solve, verify and optimise puzzles in
+A summary of the lessons from the first eleven days: how to solve, verify and optimise puzzles in
 Rust, and how an AI agent works with them. Details with measurements are in `docs/dayNN.md`. Here
 are only the general conclusions and references to the days where they showed up.
 
@@ -53,6 +53,12 @@ are only the general conclusions and references to the days where they showed up
   - day 10: a search guided by an admissible lower bound instead of a blind BFS over all joint
     robot positions: 63.5 s → 0.78 s (IDA*) → 44 ms (A*) → 12.5 ms (A* with an array instead of a
     hash map for small states).
+- **Sometimes the problem only becomes small when you run it backwards.** On day 11 the
+  program, run forwards symbolically, split into up to 2^93 pieces and never finished. Run
+  backwards from the single target value, the set of inputs stayed a sorted list of at most
+  74,860 intervals, and the answer took 1 ms. A short proof (every instruction is one-to-one
+  on each of its two half-lines, so at most 2^n preimages) also showed that the answer is
+  always finite, which removed a special case.
 - **Pick the search by the shape of the problem, not by habit.** IDA* won with many robots and
   short paths but repeated its work 400 times on a 469-step path; a dense BFS won only there.
   A* with a bucket queue matched the better of the two everywhere, with one algorithm.
@@ -78,6 +84,13 @@ are only the general conclusions and references to the days where they showed up
 - **Hashing can dominate a search.** On day 10 A* spent most of its time in the hash map; an array
   indexed by the packed state (when it fits in 22 bits) cut 35 %. The repo's `FxHasher` mixes
   poorly for `u64` keys whose varying bits are high, so `u128` keys were faster than `u64`.
+- **A panic message can cost more than the check.** On day 11, a format string with
+  `String::from_utf8_lossy` inside a small parser helper made part one 55 % slower, because it
+  stopped the helper from being inlined. Moving the panic into a `#[cold]` `#[inline(never)]`
+  function left only +10 % for checking every fixed part of each line.
+- **On a busy machine, compare by alternating.** On day 11 the load average was 14–25.
+  Absolute times moved by tens of percent between runs, but measuring the old and the new
+  version alternately, twice each, gave a clear answer.
 - **Abstractions in Rust are not always free.** On day 9, replacing a hand-unrolled loop with an
   iterator (`cell_edges`) slowed the naive solver down by 45 %. We found out only because we
   re-measured after the refactoring. The cause was found by reverting the changes method by method
@@ -95,6 +108,9 @@ are only the general conclusions and references to the days where they showed up
   backtracking search, no optimisations) ran in under 16 ms. Optimising before submitting would
   only have caused delay. On day 10 the naive BFS took a minute, which was still faster than
   writing something clever: part two was accepted 17 minutes after release.
+- **A fast parser must reject what the strict one rejects.** On day 11 the byte parser skipped
+  fixed text by length, so `acc = acc - 5` would have been read as `acc + 5` without any
+  error. Random tests generated only valid programs and could not see it; code review did.
 - **Analyse the input before choosing an algorithm.** A short Python script on day 10 showed that
   every maze is a tree with exactly one robot and one shelter per component, which made part one a
   sum of BFS distances and part two collision-free.
