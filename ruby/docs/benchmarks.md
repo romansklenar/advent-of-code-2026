@@ -1,5 +1,61 @@
 # Benchmarks: Ruby (CRuby + YJIT) and comparison with Rust
 
+## Current numbers: all 12 days after the readability pass (2026-12-12)
+
+The valid table. Measured on 2026-12-12 at 18:29–18:33 with `bundle exec rake bench`, all 12 days
+one after another, after the readability and robustness pass of the same day (see
+[`community.md`](community.md) and each `dayNN.md`). Ruby 4.0.10 with `--yjit`, real inputs.
+The load average was 3.9–6.4 (other sessions on the machine), so the absolute numbers are a few
+percent pessimistic; ratios within the table are reliable. The values come from the
+gem-free runner of `rake spinel:bench`, which matches benchmark-ips within a few percent.
+Rust: the final criterion numbers from `../../rust/docs/dayNN.md`.
+
+| Day | Part | naive | optimised | fast | naive → optimised | Rust | optimised Ruby / Rust |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 622 µs | 207 µs | – | 3.0× | 14.6 µs | 14× |
+| 1 | 2 | 621 µs | 200 µs | – | 3.1× | 14.6 µs | 14× |
+| 2 | 1 | 136 µs | 9.77 µs | – | 14× | 0.85 µs | 11× |
+| 2 | 2 | 460 µs | 1.29 µs | – | 355× | 0.84 µs | 1.5× |
+| 3 | 1 | 39.3 ms | 439 µs | 200 µs | 90× | 18.8 µs | 23× |
+| 3 | 2 | 282 ms | 8.54 ms | 4.97 ms | 33× | 313 µs | 27× |
+| 4 | 1 | 6.76 ms | 1.28 ms | 611 µs | 5.3× | 43.9 µs | 29× |
+| 4 | 2 | 109 ms | 301 µs | 164 µs | 363× | 24.7 µs | 12× |
+| 5 | 1 | 836 µs | 12.1 µs | – | 69× | 0.93 µs | 13× |
+| 5 | 2 | 28.2 ms | 1.93 ms | – | 15× | 311 µs | 6.2× |
+| 6 | 1 | 1.29 ms | 774 µs | – | 1.7× | 42 µs | 18× |
+| 6 | 2 | 1.4 ms | 886 µs | – | 1.6× | 54.7 µs | 16× |
+| 7 | 1 | 24.9 ms | 1.88 ms | – | 13× | 53.1 µs | 35× |
+| 7 | 2 | 25.2 ms | 1.84 ms | – | 14× | 104 µs | 18× |
+| 8 | 1 | 5.41 µs | 2.98 µs | – | 1.8× | 0.4 µs | 7.4× |
+| 8 | 2 | 26.5 µs | 3.97 µs | – | 6.7× | 0.34 µs | 12× |
+| 9 | 1 | 294 ms | 7.21 ms | – | 41× | 268 µs | 27× |
+| 9 | 2 | 12.5 ms | 8.41 ms | – | 1.5× | 313 µs | 27× |
+| 10 | 1 | 1.17 ms | 982 µs | – | 1.2× | 19 µs | 52× |
+| 10 | 2 | 1,207 ms | 76 ms | – | 16× | 12.5 ms | 6.1× |
+| 11 | 1 | – | 101 µs | – | – | 1.97 µs | 51× |
+| 11 | 2 | 92.4 ms | 23.4 ms | 3.04 ms | 4.0× | 970 µs | 24× |
+| 12 | 1 | 691 ms | 164 ms | – | 4.2× | 7.7 ms | 21× |
+
+All 12 days, every part:
+
+- readable optimised versions: Ruby ≈ 299 ms;
+- the fastest version of each part (the `_fast` twins of days 3, 4 and 11): ≈ 274 ms;
+- Rust: ≈ 23 ms.
+
+What the readability pass cost against the previous tables:
+
+- day 11 part 2 readable: 10.8 → 23.4 ms (no `Frame`; `part_two_fast` stays at 3.0 ms);
+- day 7: +20–25 % (strict parsing, no recursion);
+- day 6: +12 % (`uniq!` for wires listed twice);
+- day 8: 1.2–1.5 → 3.0–4.0 µs (letter by letter instead of runs);
+- days 1, 2, 10 and 12 lost their fast twins.
+
+Days 10 and 12 dominate the total.
+
+The sections below are the history of the measurements before the readability pass.
+
+## Before the readability pass (2026-12-09)
+
 Sequential re-measurement on 2026-12-09 after code review and `/simplify`: `bundle exec rake bench`,
 days 1–9 one after another, nothing else running (load average 1.8–2.1). Ruby 4.0.10
 (arm64-darwin25) with `--yjit`, benchmark-ips (warm-up 1 s, measurement 3 s), real inputs.
@@ -33,7 +89,7 @@ from scratch), so the Ruby/Rust ratio compares whole solutions, not the language
 
 All 9 days together (optimised versions, both parts): Ruby ≈ 31 ms, Rust ≈ 1.6 ms.
 
-## Days 10–12 (2026-12-12)
+### Days 10–12 (2026-12-12)
 
 Added on 2026-12-12 and measured the same way (`bundle exec rake 'bench[N]'`, days 10–12 one
 after another, Ruby 4.0.10 with `--yjit`, real inputs), but on a busier machine: load average
@@ -56,7 +112,7 @@ table above. Day 12 has only part 1. Rust: the final criterion numbers from
 - All 12 days together (optimised versions, every part): Ruby ≈ 274 ms, Rust ≈ 23 ms. Days 10
   and 12 dominate both.
 
-## Fast variants (`part_X_fast`, days 1–4)
+### Fast variants (`part_X_fast`, days 1–4)
 
 The user's decision of 2026-12-09: keep both, the readable optimised version and the fastest
 one measured. Variants previously rejected for readability now live as

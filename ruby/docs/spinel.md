@@ -45,7 +45,7 @@ Almost nothing. Eight of the nine days compiled on the first try and without cha
 rules from `README.md` helped (no `eval`, dynamic `send`, refinements or gems in the
 solutions). Spinel also handled things we were not sure about: `Complex` and `Rational`
 (day 7), exceptions as control flow, `dup` with `initialize_copy` and inheritance (day 9),
-regular expressions (days 5, 8, 9), `Struct`, `Set`, recursion and destructuring in parameters.
+regular expressions (days 5, 7, 8, 9, 11), `Struct`, `Set`, recursion and destructuring in parameters.
 
 Days 10–12 (added on 2026-12-12) compiled without changes as well. Day 11 has one change for
 speed, not correctness (`Array#any?`, see the problems below).
@@ -72,6 +72,71 @@ not verified in Spinel.
 
 ## Results
 
+### Current numbers: all 12 days after the readability pass (2026-12-12)
+
+The valid tables. Measured on 2026-12-12 at 18:29–18:39: `rake spinel:bench`, then
+`rake spinel:cold`, all 12 days one after another, after the readability and robustness pass of
+the same day. Same Spinel commit and Ruby as below. The load average was 3.9–6.4 (other sessions
+on the machine), so the absolute numbers are a few percent pessimistic; the ratios hold.
+
+Warm (time of one call):
+
+| Day | Part | Version | CRuby + YJIT | Spinel | CRuby / Spinel |
+|---|---|---|---|---|---|
+| 1 | 1 | readable | 207 µs | 68.1 µs | 3.0× |
+| 1 | 2 | readable | 200 µs | 68.4 µs | 2.9× |
+| 2 | 1 | readable | 9.77 µs | 1.84 µs | 5.3× |
+| 2 | 2 | readable | 1.29 µs | 0.783 µs | 1.7× |
+| 3 | 1 | readable | 439 µs | 203 µs | 2.2× |
+| 3 | 1 | fast | 200 µs | 53.2 µs | 3.8× |
+| 3 | 2 | readable | 8.54 ms | 6.59 ms | 1.3× |
+| 3 | 2 | fast | 4.97 ms | 1.41 ms | 3.5× |
+| 4 | 1 | readable | 1.28 ms | 480 µs | 2.7× |
+| 4 | 1 | fast | 611 µs | 527 µs | 1.2× |
+| 4 | 2 | readable | 301 µs | 143 µs | 2.1× |
+| 4 | 2 | fast | 164 µs | 163 µs | 1.0× |
+| 5 | 1 | readable | 12.1 µs | 7.98 µs | 1.5× |
+| 5 | 2 | readable | 1.93 ms | 1.33 ms | 1.5× |
+| 6 | 1 | readable | 774 µs | 468 µs | 1.7× |
+| 6 | 2 | readable | 886 µs | 589 µs | 1.5× |
+| 7 | 1 | readable | 1.88 ms | 1.48 ms | 1.3× |
+| 7 | 2 | readable | 1.84 ms | 1.51 ms | 1.2× |
+| 8 | 1 | readable | 2.98 µs | 2.87 µs | 1.0× |
+| 8 | 2 | readable | 3.97 µs | 4.97 µs | 0.8× |
+| 9 | 1 | readable | 7.21 ms | 6.7 ms | 1.1× |
+| 9 | 2 | readable | 8.41 ms | 7.45 ms | 1.1× |
+| 10 | 1 | readable | 982 µs | 480 µs | 2.0× |
+| 10 | 2 | readable | 76 ms | 69.6 ms | 1.1× |
+| 11 | 1 | readable | 101 µs | 123 µs | 0.8× |
+| 11 | 2 | readable | 23.4 ms | 9.88 ms | 2.4× |
+| 11 | 2 | fast | 3.04 ms | 599 µs | 5.1× |
+| 12 | 1 | readable | 164 ms | 96.1 ms | 1.7× |
+
+Totals, all 12 days, every part:
+
+| | CRuby + YJIT | Spinel | Rust |
+|---|---|---|---|
+| warm, readable versions | 299 ms | 203 ms (1.5×) | |
+| warm, fastest version of each part | 274 ms | 189 ms (1.4×) | ≈ 23 ms |
+| cold, readable versions (23 runs) | 1,076 ms | 290 ms (3.7×) | |
+| cold start without computing, average | 29.5 ms | 3.1 ms (9.5×) | |
+
+The pattern of the earlier tables still holds:
+
+- **Biggest gains:** `while` loops over flat Integer arrays (day 11 fast 5.1×, day 3 fast
+  3.5–3.8×) and byte-level work (day 2 part 1 5.3×).
+- **Least gain:** memory-heavy searches (days 9 and 10, 1.1×) and regular-expression parsing
+  (day 11 part 1 0.8×).
+- **Day 8** is now 0.8–1.0×: per-letter tracing plus a regex parse. The naive part 2 now
+  searches blocks by binary search, which Spinel runs 7.2× faster than CRuby.
+- **Day 7** now gains only 1.2–1.3× (was 1.7×). *Hypothesis:* the anchored regular expressions of
+  the stricter parser cost more in Spinel's own regex engine; not profiled.
+
+The full per-version tables, including the naive versions and the cold measurements, are the
+output of `rake spinel:bench` and `rake spinel:cold`.
+
+### Before the readability pass (2026-12-09 and 2026-12-12 afternoon)
+
 Re-measured on 2026-12-09 at 12:25, when the machine was quietest all afternoon: 1-minute load
 average 2.1 before the measurement, 3.5–4.4 during the run (our own benchmark plus another
 session on the machine). `rake spinel:bench` and right after it `rake spinel:cold`. Spinel from
@@ -92,7 +157,7 @@ the same file `spinel/dayNN.rb`, so they measure the same thing.
   for spawning the process from Ruby (`Open3`): `/usr/bin/true` takes 2.0 ms the same way, so
   the Spinel binary's own start-up is under 1 ms. CRuby needs ~27.7 ms even for `puts 1`.
 
-### Warm: time of one call
+#### Warm: time of one call
 
 | Day | Part | Version | CRuby + YJIT | Spinel | CRuby / Spinel |
 |---|---|---|---|---|---|
@@ -126,7 +191,7 @@ Naive versions (the full table is the output of `rake spinel:bench`): Spinel 1.0
 except for the naive day 8 part 2 (0.8×, see day 8 below) and one big exception: the naive
 part 2 of day 4 takes **1,037 ms in Spinel versus 107 ms in CRuby** (see below).
 
-### Cold: whole process run
+#### Cold: whole process run
 
 | Day | Part | Version | CRuby + YJIT | Spinel | CRuby / Spinel |
 |---|---|---|---|---|---|
@@ -144,7 +209,7 @@ part 2 of day 4 takes **1,037 ms in Spinel versus 107 ms in CRuby** (see below).
 
 The full table by version, including naive and fast ones, is the output of `rake spinel:cold`.
 
-### Totals for all 9 days, both parts
+#### Totals for all 9 days, both parts
 
 | | CRuby + YJIT | Spinel | Rust |
 |---|---|---|---|
@@ -156,7 +221,7 @@ The full table by version, including naive and fast ones, is the output of `rake
 In the warm measurement days 3 and 9 together account for two thirds of the total time. In the
 cold one CRuby's start-up dominates: 18 × 27 ms = 493 ms of 563 ms.
 
-### Days 10–12 (2026-12-12)
+#### Days 10–12 (2026-12-12)
 
 Measured on 2026-12-12 at 14:36–14:39, one day after another (`rake 'spinel:bench[N]'`, then
 `rake 'spinel:cold[N]'`), the same Spinel commit and Ruby as above. The machine was busier than
@@ -221,8 +286,8 @@ Totals for days 1–12 (both parts, warm, readable versions): CRuby ≈ 275 ms, 
   about as well as generated C. We did not profile it.
 - **Day 8 is slower in Spinel (0.5–0.6×).** Breakdown in a microbenchmark: parsing with a
   regular expression takes 1,337 ns in Spinel versus 452 ns in CRuby (Spinel has its own NFA
-  engine, CRuby the well-tuned Onigmo), the rest is about the same (950 vs. 865 ns, recursion
-  and short strings). The whole solution takes ~1–3 µs, so overhead decides, not computation.
+  engine, CRuby the well-tuned Onigmo), the rest is about the same (950 vs. 865 ns; at that time
+  recursion and short strings, today per-letter tracing). The whole solution takes ~1–3 µs, so overhead decides, not computation.
 - **The naive day 4, part 2, is 10× slower in Spinel.** The naive period check is
   `barcode.each_char.with_index.all? { ... }` and for a wrong period it usually stops after a
   few characters. The CRuby enumerator is lazy: it produces only the characters that `all?`
