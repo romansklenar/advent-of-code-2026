@@ -225,8 +225,8 @@ naive and the optimised version:
   before 2026-12-12; re-checked with the Complex orientations on 2026-12-12: `product([false])`
   fails 6 of the 13 tests).
 
-`test/answers_test.rb` checks both parts on the real input against the accepted answers in
-`data/answers.txt`.
+`test/answers_test.rb` checks both parts on the real input against `data/answers.txt`
+(`<answer>` and `<answer>`).
 
 ## Profiling
 
