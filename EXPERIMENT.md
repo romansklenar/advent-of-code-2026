@@ -58,13 +58,14 @@ not languages on the same code. Days 7, 10, 11 and 12 differ most
 | warm, compared with Rust | 1× | ≈ 2× slower per comparable part (1.6–4.6×) | 13× slower in total (10–30× per day) | 9× slower in total |
 | cold, all 23 parts (23 processes) | ≈ Go | 95 ms | 1,076 ms | 290 ms |
 | start-up of one process | < 2.5 ms | 3–4 ms | ≈ 29 ms | ≈ 3 ms |
-| solution files (comments included) | 7,738 lines (tests inline) | 3,954 lines | 1,995 lines | (the Ruby files) |
-| dependencies | template + a few crates | standard library only | standard library (gems only for tests and tools) | – |
+| solution files (comments included) | 7,500 lines (tests inline) | 3,954 lines | 1,995 lines | (the Ruby files) |
+| dependencies | template + `rustc-hash`, `num-rational` | standard library only | standard library (gems only for tests and tools) | – |
 
 What each language was best at, and what it cost:
 
-- **Rust:** the fastest code for a given algorithm, but the most code, and much of it written by
-  hand.
+- **Rust:** the fastest code for a given algorithm, but the most code. A comparison with a
+  human expert led to dropping hand-written helpers for crates (`rustc-hash`, `num-rational`)
+  and removing micro-optimised variants.
 - **Go:** close to Rust's speed, explicit errors and a small toolchain. It loses where it uses
   maps and allocations and Rust uses flat arrays.
 - **Ruby:** the shortest and most readable code, but 10–30× the run time, and YJIT's quirks
@@ -115,5 +116,6 @@ What each language was best at, and what it cost:
   absolute numbers.
 - The ports differ in algorithms on purpose. This is a comparison of three complete
   solutions, not a language benchmark.
-- Rust's numbers come from its own docs, measured on other days and at lower load. Rust's code
-  kept changing after the Go measurements (e.g. day 7 now uses `num-rational`).
+- Rust's numbers come from its own docs, measured before its simplification of 2026-12-13
+  (crates instead of hand-written helpers, fewer variants). New Rust timings will be added
+  once they are measured on a quiet machine.
