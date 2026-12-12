@@ -178,7 +178,7 @@ states, and A* only inserts and compares most of them, so hashing was the most e
 there. The other three changes together cut about 8 %, and each on its own would be lost in the
 noise.
 
-In the benchmark (warmed-up machine, no process start-up) `part_two` takes 19.2 ms. The benchmark
+In the benchmark (warmed-up machine, no process start-up) `part_two` takes 12.5 ms. The benchmark
 compares the naive BFS only on the example (1.43 ms vs 0.11 ms), because on the real input a single
 measurement would take a minute.
 
