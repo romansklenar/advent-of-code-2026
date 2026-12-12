@@ -33,9 +33,9 @@ single community source (erik).
 
   | Day | Idea | Source | Expected effect |
   |---|---|---|---|
-  | 11 | unsorted boundary deltas instead of our sorted span overlay | erik | simpler *and* faster (README: 23 µs vs our ≈ 450 µs) |
-  | 3 | per-cell prefix-count table instead of binary search; both parts in one pass | erik | faster; it is the "next step" our `day03.md` already names |
-  | 5 | one BFS labelled by depth gives both parts | erik | less code |
+  | 11 | unsorted boundary deltas instead of our sorted span overlay | erik | simpler *and* faster (README: 23 µs vs our ≈ 450 µs) — **adopted**: 440 → 51 µs, 319 → 259 lines |
+  | 3 | per-cell prefix-count table instead of binary search; both parts in one pass | erik | faster; it is the "next step" our `day03.md` already names — **adopted**: part two 0.73 → 0.40–0.49 ms, part one +7 % (it builds the table) |
+  | 5 | one BFS labelled by depth gives both parts | erik | less code — **rejected**: wrong in general (part one has no display limit, so its values can pass through numbers part two's search never visits); the correct shared form was 20 % slower or 3.4× slower, see `day05.md` |
   | 7 | target columns last, forward elimination, back-substitute only the targets | erik | less code, same exactness if done with our fractions |
   | 6 | part one: the last light dequeued by a BFS from the border is the centre | dbut2, shraddhaag | a few lines instead of our layout (but no grid verification) |
   | 2 | part two as a closed form | lucianoq, erik, ayoub | shorter, same speed |
@@ -70,11 +70,11 @@ single community source (erik).
 1. **Day 1.** erik: `[1000]uint32` histogram and a fixed-width parser (IDs < 1000, LF only).
    Others sort with map lookups and break ties in map order. Ours is the only one with a tie rule
    and validation.
-2. **Day 2.** Part two has a closed form in three repositories; ours walks at most six blocks
-   (same speed). Unknown letters: an endless loop (alexchao26), red (dbut2, ayoub), a panic
+2. **Day 2.** Part two has a closed form in three repositories; ours now uses one too (derived
+   and proved in `day02.md`; same speed, 12 lines fewer). Unknown letters: an endless loop (alexchao26), red (dbut2, ayoub), a panic
    (shraddhaag); ours rejects them.
 3. **Day 3.** erik is the strongest: canonical edges, a prefix table and work-stealing
-   goroutines. Ours visits the fewest pairs single-threaded but parses twice and binary-searches.
+   goroutines. Ours visits the fewest pairs single-threaded; it now uses a prefix-count table too.
 4. **Day 4.** Ours and erik's check the period class by class; others use our naive scratch
    array. alexchao26 part one is exponential (a regexp per prefix).
 5. **Day 5.** erik's depth-labelled BFS does both parts but reads single-digit operands only;
@@ -93,7 +93,7 @@ single community source (erik).
 10. **Day 10.** Ours is the most general (cycles, several shelters, no wall border) and the only
     validated one; erik is faster through an unchecked tree-only heuristic and parallel regions.
 11. **Day 11.** erik counts forwards like us but with unsorted deltas over a finite window:
-    strictly simpler and faster than our sorted overlay. Others go backwards (like our Rust and
+    strictly simpler and faster than our former sorted overlay (now adopted). Others go backwards (like our Rust and
     Ruby ports).
 12. **Day 12.** erik uses the same four-door summary plus cached BFS routes, assuming acyclic
     routes and no side doors; ours checks the side-door assumption and stays correct with cycles,
@@ -101,6 +101,14 @@ single community source (erik).
 
 ## What we did with it
 
-Nothing was adopted yet: the comparison is recorded here first, and the candidates (days 11, 3,
-5, 2 above, then the guarded speed levers on days 12 and 10) are proposed for a follow-up, with
-the same rule as everywhere in this port: readability first, measured gains only.
+Following the same rule as everywhere in this port (readability first, measured gains only),
+each candidate was implemented from its description (not by copying code) and kept only if it
+was simpler and not slower, or clearly faster:
+
+- **Adopted:** day 11's unsorted deltas (8× faster, 60 lines fewer; an extreme overflow case
+  now returns `aoc.ErrOverflow` instead of an answer), day 2's closed form (same speed, shorter),
+  day 3's prefix table (part two 1.5–1.8× faster).
+- **Rejected:** day 5's shared BFS (incorrect in general; correct variants slower).
+- **Not attempted:** the guarded speed levers of days 12 (route caching) and 10 (supersequence
+  heuristic). Both need a structural check plus our current algorithm as the fallback, which
+  adds code; with day 12 at 10 ms and day 10 at 8 ms they stay a possible follow-up.

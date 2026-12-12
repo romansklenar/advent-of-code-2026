@@ -12,7 +12,7 @@ sequential measurement and a comparison with community solutions. Numbers are in
 ## 1. Speed: Go between Rust and Ruby, closer to Rust
 
 - **Warm, on comparable parts, Go is about 2× slower than Rust** (1.8–4.6×, a few parts at
-  parity) and **about 14× faster than Ruby + YJIT** (9× faster than Spinel). Over all 23 parts Go's total (21.9 ms)
+  parity) and **about 14× faster than Ruby + YJIT** (10× faster than Spinel). Over all 23 parts Go's total (21.3 ms)
   even equals Rust's (22.8 ms), but only because Go uses cheaper algorithms on days 10 and 11;
   that is the first lesson again, as in Ruby: *the algorithm beats the language*.
 - **Cold, Go and Rust are indistinguishable** for days 1–9: a Go binary starts in 3–4 ms, and
@@ -29,8 +29,9 @@ sequential measurement and a comparison with community solutions. Numbers are in
 
 ## 2. Writing it from scratch again paid off
 
-- **Different algorithms again.** Day 11 counts forwards with at most 132 spans (Rust and Ruby
-  go backwards over 74,860 intervals): 2.3× faster than Rust. Day 7 had to become a full linear
+- **Different algorithms again.** Day 11 counts forwards (Rust and Ruby go backwards over
+  74,860 intervals); with an unsorted delta list borrowed from a community solution it is 19×
+  faster than Rust. Day 7 had to become a full linear
   system, because simple propagation finds one target but not the other on the real input.
   Day 12 found a narrower but checked model. Each independent solution also checks the others.
 - **The rules for agents worked**: an own naive version matching `data/answers.txt` first,
@@ -79,3 +80,9 @@ sequential measurement and a comparison with community solutions. Numbers are in
   assignments and duplicated preludes with plainer code at ±5 %; where readability would have
   cost more (a `big.Rat` day 7 was 5.7× slower, `container/heap` on day 12 1.8×) the faster
   code stayed, with the measurement in the day's doc.
+- **The community comparison paid off in both directions.** Two borrowed ideas made the code
+  shorter *and* faster (day 11: 8×, 60 lines fewer; day 2: a closed form, 12 lines fewer), one
+  made it faster with a small cost elsewhere (day 3), and one turned out to be wrong in general:
+  day 5's "one BFS for both parts" only works because part two's display limit happens not to
+  matter on that author's input. Reading other solutions critically, with our random tests as the
+  referee, was worth more than reading them for speed.
