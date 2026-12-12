@@ -135,7 +135,7 @@ Why, and what we learnt:
     flooding") but is slow on short keys. Fx (after `FxHasher` from rustc) is one rotation, xor
     and multiplication per 8 bytes. We wrote it ourselves (~20 lines) because we did not want to
     add a dependency to `Cargo.toml`. It is now in the library (`src/fx.rs`,
-    `advent_of_code::fx::FxHashMap`) and day 5 shares it too. Gain ~15 % (see the ablation; in the
+    `advent_of_code::fx::FxHashMap`) and day 5 shares it too. (Since 2026-12-13 `src/fx.rs` only re-exports the `rustc-hash` crate; see `docs/lessons.md`, section 6.) Gain ~15 % (see the ablation; in the
     table of steps most of the difference 150 → 115 µs is due to the machine becoming less busy
     between runs).
   - **Word-based parser (step 5):** `split_once(" is ")` searches for a 4-byte pattern (a general

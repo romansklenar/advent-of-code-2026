@@ -93,7 +93,7 @@ Why, and what we learnt:
   did not add an external crate (`rustc-hash`, `ahash`); the Fx hasher is a few lines in the
   library (`src/fx.rs`, `advent_of_code::fx::FxHashSet`), shared with day 7. When it moved into
   the library it got the constant from day 7 (`0xf135…`, previously `0x517c…`) and `#[inline]`;
-  the time did not change (see “Shared code” below).
+  the time did not change (see “Shared code” below). (Since 2026-12-13 `src/fx.rs` only re-exports the `rustc-hash` crate; see `docs/lessons.md`, section 6.)
 - **Pre-allocation (4b, 6)**: both the hash set table and a `Vec` allocate new space and copy when
   they grow. A hash set pre-allocated to 256 elements saved ~0.8 µs; `reserve` for the next level
   (upper bound = level size × number of buttons) ~0.25 µs and 6 allocations.
