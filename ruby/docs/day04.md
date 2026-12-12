@@ -27,7 +27,9 @@ apart form the same class. For `r?g` shift 1 is fine but shift 2 is not, so the 
 Both parts share one function `min_period(barcode)`:
 
 ```ruby
-def min_period(barcode) = (1..barcode.size).find { |period| fits?(barcode, period) }
+def min_period(barcode)
+  (1..barcode.size).find { |period| fits?(barcode, period) }
+end
 
 def fits?(barcode, period)
   period.times { |offset| return false unless one_color?(barcode, offset, period) }
@@ -38,9 +40,11 @@ end
 `one_color?` walks one class (`offset, offset + period, …`) with a `while` loop over
 `String#getbyte` (numbers, no one-character strings) and stops at the first second colour.
 
-- Part 1: `input.split.tally.sum { |barcode, count| min_period(barcode) * count }`.
+- Part 1: `input.split.tally.sum { |(barcode, count)| min_period(barcode) * count }`.
   `split` without an argument handles empty lines and `\r\n`, `tally` merges identical codes
-  (1,880 distinct out of 4,038), so each one is solved only once.
+  (1,880 distinct out of 4,038), so each one is solved only once. The block destructures the
+  pair explicitly (`|(barcode, count)|`, the same as `|barcode, count|` in CRuby) to keep Spinel
+  off a code generation bug, see [Spinel: compiling](#spinel-compiling).
 - Part 2: `min_period(input.delete(" \t\r\n"))`. An empty document returns `nil` (no code to
   print; `(1..0).find` is `nil`). The Rust version returns 0; part 1 returns 0 here too (an empty
   sum).
@@ -148,6 +152,34 @@ load average ≈ 3.6):
 |---|---|---|---|---|
 | 1 | 6.14 ms | 1.18 ms | **542 µs** | 2.2× |
 | 2 | 107 ms | 296 µs | **170 µs** | 1.7× |
+
+### Readability review (2026-12-12)
+
+The user's rule since 2026-12-12: readability mostly outweighs speed, so a `_fast` twin stays only
+for a substantial measured gain and goes for about 1.2× or less, or a saving of a few µs.
+
+**The fast twins stay.** Re-measured in one `rake 'bench[4]'` run (2026-12-12, YJIT, real input;
+other agents were running, load average 14–16, so provisional):
+
+| Part | Naive | Optimised | Fast | Fast vs. optimised |
+|---|---|---|---|---|
+| 1 | 6.34 ms | 1.24 ms | 571 µs | 2.2× (saves ~0.7 ms) |
+| 2 | 111 ms | 308 µs | 175 µs | 1.8× (saves ~130 µs) |
+
+Both gains are well above the ~1.2× threshold and are hundreds of µs, not a few, and they come
+from a known cause (blocks called from C and non-local `return`, see above), not from noise. The
+cost is two short `while` methods (`min_period_fast`, `fits_fast?`) that share `one_color?` with
+the readable version, so the main code path stays the readable one. The decision is close for
+part 2 (130 µs); if the lead prefers fewer variants, both twins go together, since they share
+the same two methods.
+
+**Rejected: a lower bound for the period.** One external solution starts the search at the
+number of distinct known colours (every residue class holds at most one colour, so there are at
+least that many classes). It does not make the code clearer: it needs another expression
+(distinct colours of the code) and a guard, because a code with no known colour (`"???"`) would
+start at 0 and `fits?(barcode, 0)` is vacuously true, returning 0 instead of 1. It could not help
+much either: there are only six colours, so it can only skip periods 1–5, a handful of the ~1,870
+periods part 2 rejects. Not measured, because it fails the readability test first.
 
 ## Tests
 
