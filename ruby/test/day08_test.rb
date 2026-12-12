@@ -23,10 +23,11 @@ class Day08Test < AdventOfCode::DayTest
   def test_tracing_matches_every_letter_and_window_of_the_example
     GROWN_EXAMPLE.each_char.with_index do |letter, position|
       assert_equal letter, solution.letter_at("abcde", position), position
+      assert_equal letter, solution.letter_by_search("abcde", position), position
     end
     (0..GROWN_EXAMPLE.size).each do |from|
       (0..(GROWN_EXAMPLE.size - from)).each do |length|
-        assert_equal GROWN_EXAMPLE[from, length], solution.text("abcde", from, length), [from, length]
+        assert_equal GROWN_EXAMPLE[from, length], traced("abcde", from, length), [from, length]
       end
     end
   end
@@ -75,8 +76,9 @@ class Day08Test < AdventOfCode::DayTest
         from = random.rand(grown.size - 300)
         length = random.rand(0..300)
 
-        assert_equal grown[from, length], solution.text(seed, from, length), [seed, from, length]
+        assert_equal grown[from, length], traced(seed, from, length), [seed, from, length]
         assert_equal grown[from], solution.letter_at(seed, from), [seed, from]
+        assert_equal grown[from], solution.letter_by_search(seed, from), [seed, from]
       end
     end
   end
@@ -98,7 +100,7 @@ class Day08Test < AdventOfCode::DayTest
       [10**12, (10**14) + 1_238, block_start(seed, 14_142_135) - 7].each do |from|
         expected = (from...(from + 20)).map { |position| oracle_letter(seed, prefix, position) }.join
 
-        assert_equal expected, solution.text(seed, from, 20), [seed, from]
+        assert_equal expected, traced(seed, from, 20), [seed, from]
       end
     end
   end
@@ -106,6 +108,7 @@ class Day08Test < AdventOfCode::DayTest
   private
 
   def puzzle(seed, start, length) = "Seed: #{seed}\nPassword start: #{start}\nPassword length: #{length}\n"
+  def traced(seed, from, length) = solution.password(solution::Window.new(seed, from, length))
   def random_seed(random) = Array.new(random.rand(2..8)) { ("a".."z").to_a.sample(random:) }.join
 
   # Where block k (appended by step k + 1) starts.
