@@ -2,7 +2,8 @@
 
 module AdventOfCode
   # Day 10: Icy Expanse. Each region of the input is a maze of walls (`#`), floor (`.`),
-  # robots (`@`) and shelters (`S`); walls split it into rooms, at most one robot per room.
+  # robots (`@`) and shelters (`S`); walls split it into rooms, at most one robot per room
+  # (an assumption about the input: `ArgumentError` otherwise).
   # Part one moves the robots one at a time, so a region needs the sum of every robot's
   # distance to its nearest shelter. Part two broadcasts every move to all robots of the region
   # at once (a robot facing a wall stays put) until all of them stand on a shelter together.
@@ -30,9 +31,6 @@ module AdventOfCode
     # (see `BroadcastNaive`).
     def part_one_naive(input) = product(input) { |rooms| total(rooms.map { |room| shelter_distance_naive(room) }) }
     def part_two_naive(input) = product(input) { |rooms| BroadcastNaive.new(rooms).fewest_moves if sheltered?(rooms) }
-
-    # Speed-first twin of part_two (see `BroadcastFast`).
-    def part_two_fast(input) = product(input) { |rooms| BroadcastFast.new(rooms).fewest_moves if sheltered?(rooms) }
 
     # The fewest moves of every region (the block computes them from its rooms) multiplied
     # together; nil when a region has no answer or there is no region at all.
@@ -75,6 +73,8 @@ module AdventOfCode
         offsets.each do |offset|
           neighbour = tile + offset
           next if tiles[neighbour] == WALL || seen[neighbour]
+          # An input assumption (it holds for our input): with two robots in one room, part one
+          # would be an assignment problem and part two would have to let robots block each other.
           raise ArgumentError, "two robots share a room" if tiles[neighbour] == ROBOT
 
           seen[neighbour] = true
@@ -157,14 +157,14 @@ module AdventOfCode
     # the exact fewest broadcasts that shelter two robots together, looked up in a table for every
     # pair of small rooms (see `Pair`).
     class Broadcast
-      DENSE = 1 << 22
-      PAIRED = 1 << 10
+      DENSE = 1 << 22 # at most this many joint positions: a flat Array (1.2x faster than a Hash)
+      PAIRED = 1 << 10 # a pair table for two rooms whose sizes multiply to at most this
 
       def initialize(rooms)
         @rooms = rooms
         @sizes = rooms.map { |room| room.distances.size }
-        @places = @sizes.each_with_object([1]) { |size, places| places << (places.last * size) }
-        positions = @places.pop
+        @places = @sizes.each_with_object([1]) { |size, places| places << (places.last * size) } # digit values
+        positions = @places.pop # the product of the sizes
         @fewest = positions <= DENSE ? Array.new(positions) : {}
         pair_tables
         @robots = rooms.size
@@ -242,62 +242,6 @@ module AdventOfCode
           a, b = @pairs[pair]
           moves = @tables[pair][(tiles[a] * @sizes[b]) + tiles[b]] or return nil
           remaining = moves if moves > remaining
-        end
-        remaining
-      end
-    end
-
-    # Speed-first twin of `Broadcast` (part_two_fast, ~11 % faster, see docs/day10.md): the same
-    # search, but the loops over robots and pairs are `while` loops over tables kept per robot.
-    class BroadcastFast < Broadcast
-      def initialize(rooms)
-        super
-        @moves = rooms.map(&:moves)
-        @distances = rooms.map(&:distances)
-      end
-
-      private
-
-      def broadcast(direction, made)
-        position = 0
-        robot = 0
-        while robot < @robots
-          tile = @moved[robot] = @moves[robot][direction][@tiles[robot]]
-          position += tile * @places[robot]
-          robot += 1
-        end
-        known = @fewest[position]
-        return if known && known <= made
-
-        remaining = estimate(@moved) or return
-        @fewest[position] = made
-        (@queue[made + remaining] ||= []) << position
-      end
-
-      def unpack(position)
-        robot = 0
-        while robot < @robots
-          size = @sizes[robot]
-          @tiles[robot] = position % size
-          position /= size
-          robot += 1
-        end
-      end
-
-      def estimate(tiles)
-        remaining = 0
-        robot = 0
-        while robot < @robots
-          distance = @distances[robot][tiles[robot]]
-          remaining = distance if distance > remaining
-          robot += 1
-        end
-        pair = 0
-        while pair < @pairs.size
-          a, b = @pairs[pair]
-          moves = @tables[pair][(tiles[a] * @sizes[b]) + tiles[b]] or return nil
-          remaining = moves if moves > remaining
-          pair += 1
         end
         remaining
       end
