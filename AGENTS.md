@@ -59,7 +59,7 @@ holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `be
   `GOCACHE` in `go/.cache/`, as the default cache is not writable in the sandbox.
 - Every part returns `(T, error)`: `aoc.ErrNoAnswer`, `aoc.ErrInput` or `aoc.ErrUnsupported`,
   never a silently wrong value; each part has a naive reference twin checked by
-  `internal/aoctest`.
+  `internal/aoctest` (except day 11 part one, a plain simulation).
 - Measure one benchmark after another on a quiet machine and record the load average.
 
 ## Rust (`rust/`)
