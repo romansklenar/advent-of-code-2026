@@ -5,7 +5,7 @@
 > Zadání ani vstup sem nekopírujeme (AoC to nepovoluje), jen vlastními slovy.
 
 Poslední den akce má jen jednu úlohu. Druhou hvězdu dostane, kdo má všechny ostatní, a získává
-se tlačítkem na stránce, ne odpovědí (viz „Druhá hvězda“ níže). Odpověď byla přijatá
+se tlačítkem na stránce, ne odpovědí (viz „Druhá hvězda“ níže; získaná 12. 12., 24/24). Odpověď byla přijatá
 12. 12. 2026 ve 12:52. Plánovaný běh začal v 6:14 a přerušil ho výpadek sezení
 (scratchpad se smazal), takže dokončení čekalo na ruční „retry“.
 
@@ -161,9 +161,11 @@ to dřív, než se hledá vstup, aby se překlep nepočítal jako „skipped“.
 
 ## Druhá hvězda
 
-Stránka po první části říká, že máme dost hvězd, a nabízí tlačítko (formulář na webu).
-Není to odpověď, kterou by šlo poslat přes `aoc`, takže jsme ji nehádali. Hvězdu je potřeba
-získat ručně na adventofcode.com.
+Když jsou všechny ostatní hvězdy hotové, objeví se pod „Part Two“ tlačítko
+**[Deliver The Supplies]**. Je to formulář s pevnou odpovědí, ne úloha. Při kopírování textu
+stránky (a v Markdownu z aoc-cli) tlačítko zmizí a zbude jen „You have enough stars to .“.
+Plánovaný běh ho proto nestiskl a nechal ho na uživateli. Uživatel ho stiskl 12. 12. 2026:
+**24 z 24 hvězd, celý Advent of Code 2026 hotový.**
 
 ## Výsledek
 
