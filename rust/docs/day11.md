@@ -4,6 +4,12 @@ Solution: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`]
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
+> **Simplified on 2026-12-13:** the hand-written byte parser `parse_fast` (~70 lines and six
+> tests, saving about 7 µs) was removed; both parts use `parse`, which got a strict `number`
+> helper so it still rejects a leading `+`. `part_one` is now the plain simulation, so there is no
+> separate `part_one_naive`. The measurements of `parse_fast` below stay as history. Why:
+> `docs/lessons.md`, section 6.
+
 The "from day 9 on" workflow: solve, pass the examples, verify independently and submit.
 Optimisations, tests, review and this documentation came only after acceptance. The first star was
 accepted at about 6:04, the second at 6:47.
@@ -133,11 +139,11 @@ for the parts where the instruction runs is reused.
 
 - `test_part_one`, `test_part_two`: the example from the puzzle and the samples from the text
   (11 → 8 → 85, condition 90 → 100), in part two also brute force on the example;
-- `test_parsers_agree`: the strict and the fast parser on 500 random programs;
-- `test_fast_parser_rejects_unknown_operator`, `test_fast_parser_rejects_missing_number`,
-  `test_fast_parser_checks_fixed_parts`, `test_fast_parser_checks_the_mirror_form`,
+- `test_parser_rejects_unknown_operator`, `test_parser_rejects_plus_sign`,
+  `test_parser_checks_fixed_parts`, `test_parser_checks_the_mirror_form`,
   `test_strict_parser_rejects_unknown_operator`: a malformed line ends with an error and a message,
-  never with a silently wrong result;
+  never with a silently wrong result (until 2026-12-13 these ran on `parse_fast`, and
+  `test_parsers_agree` compared both parsers on 500 random programs);
 - `test_part_two_versions_agree_on_random_programs`: 1,000 random programs with 1–12 instructions and
   small numbers. The naive and the final backward version must give the same intervals, brute force
   in the window ±400 must match membership in the intervals exactly, the forward piecewise version

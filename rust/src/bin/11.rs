@@ -64,6 +64,16 @@ impl Instruction {
     }
 }
 
+/// A decimal number with an optional `-`; unlike `str::parse` it rejects a leading `+`.
+fn number(text: &str) -> i128 {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    assert!(
+        !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()),
+        "expected a number, found {text:?}"
+    );
+    text.parse().expect("a number")
+}
+
 pub fn parse(input: &str) -> Vec<Instruction> {
     input
         .lines()
@@ -74,7 +84,7 @@ pub fn parse(input: &str) -> Vec<Instruction> {
             let (expr, guard) = match rest.split_once(" if acc ") {
                 Some((e, g)) => {
                     let (op, y) = g.split_once(' ').expect("guard");
-                    let y = y.parse().expect("guard value");
+                    let y = number(y);
                     let guard = match op {
                         "<" => Guard::Below(y),
                         ">" => Guard::Above(y),
@@ -85,10 +95,10 @@ pub fn parse(input: &str) -> Vec<Instruction> {
                 None => (rest, Guard::Always),
             };
             let (negate, x) = if let Some(x) = expr.strip_prefix("acc + ") {
-                (false, x.parse().expect("x"))
+                (false, number(x))
             } else {
                 let x = expr.strip_suffix(" - acc").expect("x - acc");
-                (true, x.parse().expect("x"))
+                (true, number(x))
             };
             Instruction { negate, x, guard }
         })
@@ -104,82 +114,8 @@ pub fn run(program: &[Instruction], mut acc: i128) -> i128 {
     acc
 }
 
-pub fn part_one_naive(input: &str) -> Option<i128> {
-    Some(run(&parse(input), 2026))
-}
-
-/// Reads an optionally negative decimal number at `bytes[*i..]` and moves `*i` past it.
-fn number(bytes: &[u8], i: &mut usize) -> i128 {
-    let negative = bytes[*i] == b'-';
-    if negative {
-        *i += 1;
-    }
-    let start = *i;
-    let mut n: i128 = 0;
-    while let Some(d) = bytes.get(*i).filter(|b| b.is_ascii_digit()) {
-        n = n * 10 + (d - b'0') as i128;
-        *i += 1;
-    }
-    assert!(*i > start, "expected a number at byte {start}");
-    if negative { -n } else { n }
-}
-
-/// Checks that `bytes[*i..]` starts with `text` and moves `*i` past it.
-#[inline(always)]
-fn literal(bytes: &[u8], i: &mut usize, text: &[u8]) {
-    if !bytes[*i..].starts_with(text) {
-        unexpected(text, *i);
-    }
-    *i += text.len();
-}
-
-/// The panic of [`literal`], kept out of line so the check itself stays a few instructions.
-#[cold]
-#[inline(never)]
-fn unexpected(text: &[u8], at: usize) -> ! {
-    panic!("expected {:?} at byte {at}", String::from_utf8_lossy(text))
-}
-
-/// Byte-level parser for the same grammar as [`parse`]: `acc = ` followed by `acc + X` or
-/// `X - acc`, then optionally ` if acc < Y` / ` if acc > Y`. Every fixed part is checked.
-pub fn parse_fast(input: &str) -> Vec<Instruction> {
-    let bytes = input.as_bytes();
-    let mut program = Vec::with_capacity(bytes.len() / 24);
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i].is_ascii_whitespace() {
-            i += 1;
-            continue;
-        }
-        literal(bytes, &mut i, b"acc = ");
-        let negate = !bytes[i..].starts_with(b"acc + ");
-        let x = if negate {
-            let x = number(bytes, &mut i);
-            literal(bytes, &mut i, b" - acc");
-            x
-        } else {
-            i += 6; // "acc + ", checked above
-            number(bytes, &mut i)
-        };
-        let guard = if bytes[i..].starts_with(b" if acc ") {
-            let guard = match bytes[i + 8] {
-                b'<' => Guard::Below,
-                b'>' => Guard::Above,
-                op => panic!("unknown guard operator {:?}", op as char),
-            };
-            i += 9;
-            literal(bytes, &mut i, b" ");
-            guard(number(bytes, &mut i))
-        } else {
-            Guard::Always
-        };
-        program.push(Instruction { negate, x, guard });
-    }
-    program
-}
-
 pub fn part_one(input: &str) -> Option<i128> {
-    Some(run(&parse_fast(input), 2026))
+    Some(run(&parse(input), 2026))
 }
 
 /// A piece of the program's input domain: for every `x` in `lo..=hi` the accumulator
@@ -360,7 +296,7 @@ pub fn inputs_for_merge(program: &[Instruction], target: i128) -> Vec<Interval> 
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    count(&inputs_for_merge(&parse_fast(input), 2026))
+    count(&inputs_for_merge(&parse(input), 2026))
 }
 
 #[cfg(test)]
@@ -390,19 +326,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parsers_agree() {
-        let mut rng = XorShift(0x1111_2026_0000_0001);
-        for _ in 0..500 {
-            let text = random_program(&mut rng);
-            assert_eq!(parse_fast(&text), parse(&text), "{text}");
-        }
-        assert_eq!(
-            parse_fast(&read_file("examples", DAY)),
-            parse(&read_file("examples", DAY))
-        );
-    }
-
-    #[test]
     fn test_part_two_versions_agree_on_random_programs() {
         let mut rng = XorShift(0x1111_2026_0000_0002);
         let mut nonzero = 0;
@@ -428,28 +351,28 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "unknown guard operator")]
-    fn test_fast_parser_rejects_unknown_operator() {
-        parse_fast("acc = acc + 1 if acc == 5\n");
+    fn test_parser_rejects_unknown_operator() {
+        parse("acc = acc + 1 if acc == 5\n");
     }
 
     #[test]
     #[should_panic(expected = "expected a number")]
-    fn test_fast_parser_rejects_missing_number() {
-        parse_fast("acc = acc + +5\n");
+    fn test_parser_rejects_plus_sign() {
+        parse("acc = acc + +5\n");
     }
 
     #[test]
-    #[should_panic(expected = "expected a number")]
-    fn test_fast_parser_checks_fixed_parts() {
+    #[should_panic(expected = "x - acc")]
+    fn test_parser_checks_fixed_parts() {
         // `acc - 5` is not in the grammar; it must not be read as `acc + 5`.
-        parse_fast("acc = acc - 5\n");
+        parse("acc = acc - 5\n");
     }
 
     #[test]
-    #[should_panic(expected = "expected \" - acc\"")]
-    fn test_fast_parser_checks_the_mirror_form() {
+    #[should_panic(expected = "x - acc")]
+    fn test_parser_checks_the_mirror_form() {
         // `5 + acc` must not be read as `5 - acc`.
-        parse_fast("acc = 5 + acc\n");
+        parse("acc = 5 + acc\n");
     }
 
     #[test]
