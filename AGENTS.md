@@ -83,7 +83,7 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 
 ## Ruby port (`ruby/`)
 
-Days 1–9 re-solved from scratch in Ruby (not translated from Rust), and compiled with the Spinel
+Days 1–12 re-solved from scratch in Ruby (not translated from Rust), and compiled with the Spinel
 AOT compiler for a CRuby vs Spinel comparison. `ruby/README.md` holds the conventions and commands;
 the notes are in `ruby/docs/` (`dayNN.md`, `benchmarks.md`, `spinel.md`, `lessons.md`).
 
