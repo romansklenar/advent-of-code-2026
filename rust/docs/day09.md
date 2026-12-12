@@ -116,7 +116,7 @@ All four functions (`part_one`, `part_two` and both naive ones) behave the same 
 
 ### Result
 
-On our input 17,122 shapes are known and the print time is `<answer>` (accepted on
+On our input 17,122 shapes are known and the print time is the accepted answer, kept in the gitignored `data/answers.txt` (accepted on
 adventofcode.com on 2026-12-09). Independent verification: a Python script (`python3 -I`) with the
 same deduction, but written differently (character sets, a queue), gave the same result on all three
 examples and on the input.
@@ -181,7 +181,7 @@ described in part 1.
    - every connector fits its neighbour;
    - walking the loop from the first tile returns after 19,016 steps, i.e. through all free tiles.
 
-   It then independently computed the print time `<answer>`.
+   It then independently computed the same print time.
 
 ### Tests
 
@@ -200,7 +200,7 @@ described in part 1.
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-09).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-09).
 
 ## Benchmark and profiling
 

@@ -197,7 +197,7 @@ Why, and what we learnt:
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted password, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
 
@@ -400,7 +400,7 @@ rewritten, and `test_parse_skips_blank_lines` from the code review):
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted password, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Simplification (2026-12-08)
 

@@ -201,7 +201,7 @@ upper bound (135 slots) instead of the actual 75.
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
 
@@ -361,7 +361,7 @@ above: now both versions handle such a button the same way.
 
 **Independent verification:** a short Python script (outside the repository, `python3 -I`, big
 integers, operations directly on strings as in the puzzle, BFS) gives 4,268 and 35,332,647 on the
-example, <answer> in part 1 and **<answer>** in part 2, the same as both Rust versions.
+example, and on the input the same values as both Rust versions in both parts.
 
 ### Benchmark and profiling
 
@@ -397,7 +397,7 @@ Where the allocations come from:
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Shared code and the large-number fix (code review, 2026-12-08)
 

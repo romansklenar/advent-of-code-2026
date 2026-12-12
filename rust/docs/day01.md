@@ -137,7 +137,7 @@ ID), O(n + k log k) for the `HashMap` branch (k distinct IDs). Memory O(n + m).
 
 **Change in part 1:** counting moved from `part_one` into `count_ids` and the product into
 `product`, so that both parts share them. The behaviour is the same (the part 1 tests pass, the
-answer `<answer>` did not change) and DHAT shows the same allocations as before (20,140 B in
+answer did not change) and DHAT shows the same allocations as before (20,140 B in
 2 blocks).
 
 ### Optimisations and why
@@ -226,9 +226,9 @@ Why (the explanations are **hypotheses**; we did not measure the individual step
 
 ### Result
 
-On our input `<answer>` (= <redacted>), accepted on adventofcode.com on 2026-12-08. Verified
+On our input: the accepted answer (kept in the gitignored `data/answers.txt`), accepted on adventofcode.com on 2026-12-08. Verified
 in two ways: the naive and the final version (and the sorting attempt) give the same result, and an
-independent Python script (`collections.Counter`, sorting by (count, ID)) also gave `<answer>`
+independent Python script (`collections.Counter`, sorting by (count, ID)) also gave the same answer
 and `193050` on the example.
 
 ## Simplification (2026-12-08)
