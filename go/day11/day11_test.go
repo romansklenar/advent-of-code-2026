@@ -72,8 +72,8 @@ func TestMalformed(t *testing.T) {
 		"acc = acc + 5 when acc < 3",
 		"bcc = acc + 5",
 		"acc = acc + 99999999999999999999",
-		"acc = acc + -9223372036854775808",            // MinInt stands for -infinity
-		"acc = acc + 1 if acc < -9223372036854775807", // y-1 would be -infinity
+		"acc = acc + -9223372036854775808",            // MinInt: |X| does not fit
+		"acc = acc + 1 if acc < -9223372036854775807", // MinInt+1: refused like MinInt
 	} {
 		partOne.ExpectErr(t, input, aoc.ErrInput)
 		partTwo.ExpectErr(t, input, aoc.ErrInput)
@@ -83,10 +83,9 @@ func TestMalformed(t *testing.T) {
 func TestOverflow(t *testing.T) {
 	input := "acc = acc + 9223372036854775000\nacc = acc + 9223372036854775000"
 	partOne.ExpectErr(t, input, aoc.ErrOverflow)
-	// Inputs are unbounded integers: the one preimage, 2026 - 2X, lies outside int, but it exists.
-	// The brute force's window overflows.
-	aoctest.One("optimised", PartTwo).Expect(t, input, 1)
-	aoctest.One("naive", PartTwoNaive).ExpectErr(t, input, aoc.ErrOverflow)
+	// The one preimage, 2026 - 2X, lies outside int: the window that must hold every preimage
+	// (bound) overflows, for both versions.
+	partTwo.ExpectErr(t, input, aoc.ErrOverflow)
 }
 
 // randomProgram has 1–10 instructions with constants and thresholds around ±2026, so that guards

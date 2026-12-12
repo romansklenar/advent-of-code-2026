@@ -5,9 +5,7 @@
 package day11
 
 import (
-	"cmp"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -27,7 +25,7 @@ func PartOne(input string) (int, error) {
 }
 
 // PartTwo counts the integers the program maps to 2026: it follows how many inputs reach each
-// acc value, as a short list of spans with a count each.
+// acc value, as a short unsorted list of the places where that count changes.
 func PartTwo(input string) (int, error) {
 	prog, err := parse(input)
 	if err != nil {
@@ -76,6 +74,11 @@ type instruction struct {
 	y    int
 }
 
+// runs reports whether the instruction's guard lets it run on acc.
+func (in instruction) runs(acc int) bool {
+	return in.cond == 0 || in.cond == '<' && acc < in.y || in.cond == '>' && acc > in.y
+}
+
 type program []instruction
 
 // parse reads one instruction per line: "acc = acc + X" or "acc = X - acc", optionally followed by
@@ -118,8 +121,8 @@ func parse(input string) (program, error) {
 	return prog, nil
 }
 
-// parseNumber reads an int. MinInt and MaxInt stand for the infinities, so they and their
-// neighbours are refused: a guard's y-1 or y+1 must stay finite.
+// parseNumber reads an int. The two values at each end of the int range are refused, so that a
+// guard's y+1 and every |X| (bound) fit.
 func parseNumber(s string) (int, error) {
 	n, err := strconv.Atoi(s)
 	if err != nil || n <= math.MinInt+1 || n >= math.MaxInt-1 {
@@ -131,7 +134,7 @@ func parseNumber(s string) (int, error) {
 // run executes the program on acc, failing if a value leaves the int range.
 func (p program) run(acc int) (int, error) {
 	for _, in := range p {
-		if in.cond == '<' && acc >= in.y || in.cond == '>' && acc <= in.y {
+		if !in.runs(acc) {
 			continue
 		}
 		var ok bool
@@ -160,155 +163,92 @@ func (p program) bound(target int) (int, error) {
 	return b, nil
 }
 
-// span says that every acc value in [lo, hi] is reached by exactly count inputs (so far into the
-// program). lo = MinInt and hi = MaxInt stand for -inf and +inf.
-type span struct{ lo, hi, count int }
+// delta says that, from acc value at upwards, count more inputs reach each value (count < 0:
+// fewer). The number of inputs reaching v is the sum of the counts of all deltas at <= v.
+type delta struct{ at, count int }
 
-const (
-	minusInf = math.MinInt
-	plusInf  = math.MaxInt
-)
-
-// countPreimages follows how many inputs reach each acc value. It starts with every integer
-// reached once, a single span; then each instruction moves the spans it runs on (shift or
-// reflection) and lays them over the ones it skips, adding the counts where they overlap. Each
-// instruction adds at most a few span boundaries, so the list stays short. At the end the count
-// of the span holding target is the answer.
+// countPreimages follows how many inputs reach each acc value, as an unsorted list of deltas. Only
+// inputs with |x| <= bound can reach target, so it starts with each of them reached once: +1 at
+// -bound, -1 just after +bound. Each instruction moves the deltas on the side of its guard where
+// it runs (a shift, or a mirror image) and leaves the others; a guard cuts the count at its
+// boundary, which takes one delta on each side (so the list grows by at most two per guard and
+// needs no sorting or merging). At the end the count at target is the answer.
+// (Idea seen in community solutions, see community.md.)
 func (p program) countPreimages(target int) (int, error) {
-	spans := []span{{minusInf, plusInf, 1}}
-	var moved, stayed []span
+	b, err := p.bound(target)
+	if err != nil {
+		return 0, err
+	}
+	end, ok := aoc.Add(b, 1)
+	if !ok {
+		return 0, aoc.ErrOverflow
+	}
+	deltas := []delta{{-b, 1}, {end, -1}}
 	for _, in := range p {
-		moved, stayed = moved[:0], stayed[:0]
-		for _, s := range spans {
-			run, skip := s.cut(in)
-			if !run.empty() {
-				r, err := run.apply(in)
-				if err != nil {
+		// cut is the first value above the guard's boundary; below counts the inputs that reach
+		// cut-1, the count the boundary cuts off.
+		cut, below := in.y, 0
+		if in.cond == '>' {
+			cut++ // the parser keeps y+1 finite
+		}
+		for i, d := range deltas {
+			if d.at < cut {
+				if below, ok = aoc.Add(below, d.count); !ok {
+					return 0, aoc.ErrOverflow
+				}
+			}
+			if in.runs(d.at) {
+				if deltas[i], err = d.move(in); err != nil {
 					return 0, err
 				}
-				moved = append(moved, r)
-			}
-			if !skip.empty() {
-				stayed = append(stayed, skip)
 			}
 		}
-		var err error
-		if spans, err = overlay(spans[:0], stayed, moved); err != nil {
-			return 0, err
-		}
-	}
-	for _, s := range spans {
-		if s.lo <= target && target <= s.hi {
-			return s.count, nil
-		}
-	}
-	return 0, nil
-}
-
-// cut splits s at the instruction's guard into the part where it runs and the part where it is
-// skipped. Either part may be empty.
-func (s span) cut(in instruction) (run, skip span) {
-	run, skip = s, s
-	switch in.cond {
-	case '<': // runs below y
-		run.hi = min(s.hi, in.y-1)
-		skip.lo = max(s.lo, in.y)
-	case '>': // runs above y
-		run.lo = max(s.lo, in.y+1)
-		skip.hi = min(s.hi, in.y)
-	default: // runs everywhere
-		skip.count = 0
-	}
-	return run, skip
-}
-
-// empty: the span holds no values, or no inputs reach them.
-func (s span) empty() bool { return s.lo > s.hi || s.count == 0 }
-
-// apply runs the instruction on every value of the span: a shift moves it, a reflection
-// x - acc mirrors it (and swaps the infinities).
-func (s span) apply(in instruction) (span, error) {
-	if in.flip {
-		lo, err := reflect(in.x, s.hi)
-		if err != nil {
-			return s, err
-		}
-		hi, err := reflect(in.x, s.lo)
-		return span{lo, hi, s.count}, err
-	}
-	lo, err := shift(s.lo, in.x)
-	if err != nil {
-		return s, err
-	}
-	hi, err := shift(s.hi, in.x)
-	return span{lo, hi, s.count}, err
-}
-
-// shift is v + x for a finite v; the infinities stay. A finite result must not reach the sentinels.
-func shift(v, x int) (int, error) {
-	if v == minusInf || v == plusInf {
-		return v, nil
-	}
-	r, ok := aoc.Add(v, x)
-	if !ok || r == minusInf || r == plusInf {
-		return 0, aoc.ErrOverflow
-	}
-	return r, nil
-}
-
-// reflect is x - v for a finite v; -inf and +inf swap.
-func reflect(x, v int) (int, error) {
-	switch v {
-	case minusInf:
-		return plusInf, nil
-	case plusInf:
-		return minusInf, nil
-	}
-	r, ok := aoc.Sub(x, v)
-	if !ok || r == minusInf || r == plusInf {
-		return 0, aoc.ErrOverflow
-	}
-	return r, nil
-}
-
-// overlay adds two lists of disjoint spans pointwise and appends the result, in order and with
-// equal neighbours merged, to dst. A sweep over the span ends: +count where a span starts,
-// -count just after it ends.
-func overlay(dst, a, b []span) ([]span, error) {
-	type event struct{ at, delta int }
-	events := make([]event, 0, 2*(len(a)+len(b)))
-	for _, list := range [2][]span{a, b} {
-		for _, s := range list {
-			events = append(events, event{s.lo, s.count})
-			if s.hi != plusInf {
-				events = append(events, event{s.hi + 1, -s.count})
-			}
-		}
-	}
-	slices.SortFunc(events, func(x, y event) int { return cmp.Compare(x.at, y.at) })
-	count := 0
-	for i := 0; i < len(events); {
-		at := events[i].at
-		for ; i < len(events) && events[i].at == at; i++ {
-			var ok bool
-			if count, ok = aoc.Add(count, events[i].delta); !ok {
-				return nil, aoc.ErrOverflow
-			}
-		}
-		end := plusInf
-		if i < len(events) {
-			end = events[i].at - 1
-		}
-		if count == 0 {
+		if in.cond == 0 || below == 0 {
 			continue
 		}
-		if n := len(dst); n > 0 && dst[n-1].count == count && dst[n-1].hi+1 == at {
-			dst[n-1].hi = end
+		// The count drops by below at cut on the lower side and rises by below at cut on the
+		// upper side; the delta on the side where the instruction runs moves with it.
+		// below is a count of inputs, 0 <= below <= 2*bound+1, so -below cannot overflow.
+		lower, upper := delta{cut, -below}, delta{cut, below}
+		if in.cond == '<' {
+			lower, err = lower.move(in)
 		} else {
-			dst = append(dst, span{at, end, count})
+			upper, err = upper.move(in)
+		}
+		if err != nil {
+			return 0, err
+		}
+		deltas = append(deltas, lower, upper)
+	}
+	count := 0
+	for _, d := range deltas {
+		if d.at <= target {
+			if count, ok = aoc.Add(count, d.count); !ok {
+				return 0, aoc.ErrOverflow
+			}
 		}
 	}
-	return dst, nil
+	return count, nil
+}
+
+// move applies the instruction to a delta: a shift moves it by x; the mirror image acc -> x - acc
+// turns a step at at (between at-1 and at) into the opposite step between x-at and x-at+1.
+func (d delta) move(in instruction) (delta, error) {
+	if !in.flip {
+		at, ok := aoc.Add(d.at, in.x)
+		if !ok {
+			return d, aoc.ErrOverflow
+		}
+		return delta{at, d.count}, nil
+	}
+	at, ok := aoc.Sub(in.x, d.at)
+	if ok {
+		at, ok = aoc.Add(at, 1)
+	}
+	if !ok {
+		return d, aoc.ErrOverflow
+	}
+	return delta{at, -d.count}, nil
 }
 
 func abs(a int) int {
