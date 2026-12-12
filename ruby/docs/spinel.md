@@ -2,7 +2,7 @@
 
 [Spinel](https://github.com/matz/spinel) is an AOT compiler for Ruby by Matz. It reads the
 whole program, infers the type of every value, generates C and compiles it with the system
-`cc`. The resulting binary does not need Ruby, only libc and libm. Here we compiled all 9 days
+`cc`. The resulting binary does not need Ruby, only libc and libm. Here we compiled all 12 days
 with it and compared them with CRuby + YJIT (agreed on 2026-12-09: the variant without YJIT is
 not measured).
 
@@ -47,7 +47,10 @@ solutions). Spinel also handled things we were not sure about: `Complex` and `Ra
 (day 7), exceptions as control flow, `dup` with `initialize_copy` and inheritance (day 9),
 regular expressions (days 5, 8, 9), `Struct`, `Set`, recursion and destructuring in parameters.
 
-The only change is in day 4. `input.split.tally.sum { |barcode, count| ... }` generated C that
+Days 10–12 (added on 2026-12-12) compiled without changes as well. Day 11 has one change for
+speed, not correctness (`Array#any?`, see the problems below).
+
+The only change needed for correctness is in day 4. `input.split.tally.sum { |barcode, count| ... }` generated C that
 did not compile (`passing 'const char *' to parameter of incompatible type
 'sp_RbVal'`). The bug is in Spinel's code generation for `Hash#sum` with a two-parameter block
 over a hash with string keys. The smallest program that triggers it:
@@ -62,7 +65,8 @@ path. There is a comment about it in the code. `tally.to_a.sum { ... }` would wo
 just with an extra array allocation.
 
 Verification: `rake spinel:check` compares the binaries' answers with CRuby on the real inputs
-and all examples (23 inputs), and all match. We do not run the Minitest tests in Spinel,
+and all examples (29 inputs for days 1–12), and all match. CI runs the same check on the
+examples (the `spinel` job, Spinel pinned to the measured commit). We do not run the Minitest tests in Spinel,
 because minitest is a gem. Edge cases from the tests (empty inputs, input errors) are therefore
 not verified in Spinel.
 
@@ -152,6 +156,41 @@ The full table by version, including naive and fast ones, is the output of `rake
 In the warm measurement days 3 and 9 together account for two thirds of the total time. In the
 cold one CRuby's start-up dominates: 18 × 27 ms = 493 ms of 563 ms.
 
+### Days 10–12 (2026-12-12)
+
+Measured on 2026-12-12 at 14:36–14:39, one day after another (`rake 'spinel:bench[N]'`, then
+`rake 'spinel:cold[N]'`), the same Spinel commit and Ruby as above. The machine was busier than
+on 2026-12-09: load average 3.6–4.9 during the runs (other sessions on the machine), so the
+absolute numbers are a few percent pessimistic; the ratios hold.
+
+| Day | Part | Version | warm CRuby + YJIT | warm Spinel | warm ratio | cold CRuby + YJIT | cold Spinel | cold ratio |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 1 | readable | 953 µs | 471 µs | 2.0× | 29.7 ms | 3.5 ms | 8.6× |
+| 10 | 2 | readable | 72.3 ms | 67.4 ms | 1.1× | 113.6 ms | 71.9 ms | 1.6× |
+| 10 | 2 | fast | 62.0 ms | 65.5 ms | **0.9×** | 103.2 ms | 69.1 ms | 1.5× |
+| 11 | 1 | readable | 97.7 µs | 119 µs | **0.8×** | 27.8 ms | 2.8 ms | 10× |
+| 11 | 2 | readable | 10.7 ms | 5.48 ms | 2.0× | 50.7 ms | 9.2 ms | 5.5× |
+| 11 | 2 | fast | 3.14 ms | 0.58 ms | 5.4× | 37.2 ms | 4.3 ms | 8.7× |
+| 12 | 1 | readable | 159 ms | 93.4 ms | 1.7× | 206 ms | 99.5 ms | 2.1× |
+| 12 | 1 | fast | 154 ms | 87.5 ms | 1.8× | 186 ms | 92.7 ms | 2.0× |
+
+Start without computing: CRuby 26.2–27.1 ms, Spinel 2.6–3.2 ms. Naive versions (warm): day 10
+part 2 1,120 vs 356 ms (3.1×), day 11 part 2 84.7 vs 63.2 ms (1.3×), day 12 673 vs 249 ms
+(2.7×).
+
+- **Day 10 part 2 barely gains (1.1×), and its fast variant is slower in Spinel than in CRuby.**
+  The A\* search spends its time in a bucket queue, a Hash or a large Array of costs and
+  packed Integer states: memory work, like day 9, which YJIT already handles well.
+- **Day 11 part 1 is slower in Spinel (0.8×)**: it is ~100 µs of parsing with one regular
+  expression per line, the same pattern as day 8. Part 2 fast, a `while` loop over a flat
+  array of Integers, gains 5.4×: the clearest win in the whole set.
+- **Day 12 gains 1.7–1.8×**: Dijkstra over Integer node ids with a sorted Array queue.
+- **Days 10–12 are long-running**, so the cold measurement no longer hides everything behind
+  CRuby's start-up: for day 12 it is 2× rather than 10×.
+
+Totals for days 1–12 (both parts, warm, readable versions): CRuby ≈ 275 ms, Spinel ≈ 191 ms
+(1.4×); days 10 and 12 alone are four fifths of it. Rust: ≈ 23 ms.
+
 ## What follows
 
 - **The answer depends on what we measure.** In the cold run, i.e. how AoC solutions are really
@@ -201,7 +240,10 @@ cold one CRuby's start-up dominates: 18 × 27 ms = 493 ms of 563 ms.
    stop early (`all?`, `any?`, `find`) first converts the whole string into an array. The
    result is O(n) instead of O(1) work per call.
 3. **Performance:** a simple regular expression over short text is ~3× slower than in CRuby.
-4. **Minor:** `spinel -v` built from a tarball inside another git repository reports the
+4. **Performance:** `Array#any?` without a block scans the whole array (CRuby stops at the first
+   truthy element). On day 11 it made the naive version quadratic, 4.09 s in Spinel against
+   97 ms in CRuby; nil checks on `first`/`last` fixed it (comment in `day11.rb`).
+5. **Minor:** `spinel -v` built from a tarball inside another git repository reports the
    revision of this repository (`unreleased (6ee3d01)`), not the revision of Spinel.
 
 We have not reported any of this upstream.
