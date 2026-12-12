@@ -183,6 +183,11 @@ input hard-coded, rejected answers noted in comments.
   that run in microseconds anyway (day 1: 90 lines for 59 → 17 µs; day 2: four kept variants of
   a 1 µs problem; the day 5 `Seen` bitmap for 94 values; the day 11 byte parser for ~7 µs). Rule:
   **optimise only what takes milliseconds**, keep **one** naive reference per part.
+- **What the simplification cost** (A/B against the previous commit, 2026-12-13): day 7 part
+  two 68 → 148 µs (`num-rational` has no fast path for whole numbers), day 11 part one 2 → 11 µs
+  (no byte parser), day 2 part two 0.55 → 0.91 µs. Everything else, including every day that uses
+  the Fx hash (1, 5, 6, 7 part one, 10), is unchanged. That is ~0.1 ms in total for ~300 fewer
+  lines, the trade the comparison recommended.
 - **Libraries before hand-written code.** He uses `hashbrown` + `fxhash` through one alias
   (`type Map<K, V> = HashMap<K, V, FxBuildHasher>`), `itertools` (`counts`,
   `multi_cartesian_product`), `pathfinding` (`bfs`, `astar`), `rayon` and z3. We wrote our own

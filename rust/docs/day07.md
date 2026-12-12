@@ -605,3 +605,23 @@ baseline from the same day (median, µs, nothing else running).
   104.3 µs. `solve_linear_ids` (intermediate step) 96.1 → 98.7 µs (+3 %, shared `reduce`; a
   trial with a sentinel instead of `Option` changed nothing), `solve_linear` 55.5 → 55.9 µs
   (noise).
+
+## Shared code and simplification (2026-12-13)
+
+After the comparison with a human-written solution (`docs/lessons.md`, section 6) the
+hand-written `Ratio` was replaced by `num_rational::Ratio<i64>` with the `num-traits` `Checked*`
+traits (~90 lines fewer; the overflow and division-by-zero tests pass unchanged), and `src/fx.rs`
+now re-exports the `rustc-hash` crate. A/B measurement on 2026-12-13: the commit before the simplification and the simplified code,
+built side by side and run alternately (criterion, 1 s warm-up + 3 s, two rounds each; load
+6–17 on 12 cores, so only the ratios matter; both rounds agreed within 3 %).
+
+| Measurement | before | after |
+|---|---|---|
+| `part_one` | 34.3 / 34.1 µs | 33.6 / 33.7 µs |
+| `part_two` | 68.6 / 68.0 µs | 146.3 / 149.7 µs |
+
+- `part_one` is unchanged: `rustc-hash` hashes as fast as our copy.
+- **`part_two` is 2.2× slower, and we accept that.** `num-rational` reduces every result with a
+  generic gcd; our type had two fast paths (whole numbers and a 64-bit gcd), and those were the
+  2.1× of step 4 above. The cost is ~80 µs per run, far below anything worth ~90 lines of code.
+

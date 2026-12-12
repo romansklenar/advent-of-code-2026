@@ -9,6 +9,9 @@ Solution: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`]
 > helper so it still rejects a leading `+`. `part_one` is now the plain simulation, so there is no
 > separate `part_one_naive`. The measurements of `parse_fast` below stay as history. Why:
 > `docs/lessons.md`, section 6.
+> A/B measurement against the previous commit (alternating runs, two rounds): `part_one`
+> 2.1–2.2 → 10.8–11.1 µs (the parser is now `split_once` + `str::parse` again), `part_two`
+> unchanged (1.02–1.06 → 1.01–1.02 ms). We accept the ~9 µs.
 
 The "from day 9 on" workflow: solve, pass the examples, verify independently and submit.
 Optimisations, tests, review and this documentation came only after acceptance. The first star was
