@@ -1,6 +1,6 @@
-# What we learnt (AoC 2026, days 1–11)
+# What we learnt (AoC 2026, days 1–12)
 
-A summary of the lessons from the first eleven days: how to solve, verify and optimise puzzles in
+A summary of the lessons from all twelve days: how to solve, verify and optimise puzzles in
 Rust, and how an AI agent works with them. Details with measurements are in `docs/dayNN.md`. Here
 are only the general conclusions and references to the days where they showed up.
 
@@ -59,6 +59,16 @@ are only the general conclusions and references to the days where they showed up
   74,860 intervals, and the answer took 1 ms. A short proof (every instruction is one-to-one
   on each of its two half-lines, so at most 2^n preimages) also showed that the answer is
   always finite, which removed a special case.
+- **Summarise what the outside world can see.** On day 12 the map had a side of 19^10 cells.
+  Each block of the recursive map was replaced by its "ports" (border cells a path can pass
+  through) and the distances between them, computed level by level from the children's
+  summaries. It is exact, and fast only because every block keeps at most one live port per
+  side. A test now pins that assumption, because random rooms with doors anywhere on the
+  border grew to 494 ports and made the same method crawl.
+- **When the naive version cannot run on the real input, give it a size parameter.** Day 12's
+  brute force (`solve_naive(input, expansions)`) builds the map and runs a BFS for 0–2
+  expansions; the hierarchical solution must match it there, on the example, on the real input
+  and on 300 random schematics.
 - **Pick the search by the shape of the problem, not by habit.** IDA* won with many robots and
   short paths but repeated its work 400 times on a 469-step path; a dense BFS won only there.
   A* with a bucket queue matched the better of the two everywhere, with one algorithm.
@@ -111,6 +121,12 @@ are only the general conclusions and references to the days where they showed up
 - **A fast parser must reject what the strict one rejects.** On day 11 the byte parser skipped
   fixed text by length, so `acc = acc - 5` would have been read as `acc + 5` without any
   error. Random tests generated only valid programs and could not see it; code review did.
+- **The last star may not be an answer at all.** Day 12's second star is a button on the
+  website once all other stars are collected; it cannot be submitted through aoc-cli, so the
+  scheduled run reported it instead of guessing.
+- **The scratchpad can disappear.** On day 12 the session paused and the scratchpad was wiped,
+  taking the Python prototype with it. Results that matter (independent-check numbers) belong
+  in the docs or the commit message, not only in temporary files.
 - **Analyse the input before choosing an algorithm.** A short Python script on day 10 showed that
   every maze is a tree with exactly one robot and one shelter per component, which made part one a
   sum of BFS distances and part two collision-free.
