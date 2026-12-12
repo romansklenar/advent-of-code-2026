@@ -20,8 +20,9 @@ module AdventOfCode
     def part_one(input) = password(parse(input))
     def part_two(input) = password(parse(input, shift: PART_TWO_SHIFT))
 
-    # The first straightforward versions: part one builds the text, part two (where the text
-    # would be 100 TB) traces every letter of the window back to the seed on its own.
+    # Independent cross-checks: part one builds the text; part two (where the text would be
+    # 100 TB) traces each letter too, but finds its block by binary search over the triangular
+    # numbers instead of the square root (docs/day08.md).
     def part_one_naive(input)
       window = parse(input)
       grown(window.seed, window.start + window.width)&.slice(window.start, window.width)
@@ -29,9 +30,8 @@ module AdventOfCode
 
     def part_two_naive(input)
       window = parse(input, shift: PART_TWO_SHIFT)
-      return unless traceable?(window)
-
-      Array.new(window.width) { |i| letter_at(window.seed, window.start + i) }.join
+      positions = window.start...(window.start + window.width)
+      positions.map { |position| letter_by_search(window.seed, position) }.join if traceable?(window)
     end
 
     # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF.
@@ -41,36 +41,20 @@ module AdventOfCode
       Window.new(seed, Integer(start, 10) - 1 + shift, Integer(length, 10))
     end
 
+    # Every letter of the window traced back to the seed on its own.
     def password(window)
-      text(window.seed, window.start, window.width) if traceable?(window)
+      return unless traceable?(window)
+
+      positions = window.start...(window.start + window.width)
+      positions.map { |position| letter_at(window.seed, position) }.join
     end
 
     # A one-letter seed cannot take step 2 (it needs the 2nd and 3rd letters of a 2-letter text),
     # so only its first two letters exist. Every longer seed always has the letters a step needs.
     def traceable?(window) = window.seed.size > 1 || window.start + window.width <= 2
 
-    # The `length` letters from `from` on, traced back run by run: a run that lies in one block
-    # is the reversed copy of an equally long run further back, so it costs one block lookup
-    # however long it is. 16 letters at 10**14 stay one run until the blocks get short.
-    def text(seed, from, length)
-      return +"" if length.zero?
-
-      run = from < seed.size ? seed[from, length] : copied_run(seed, from, length)
-      run.size == length ? run : run << text(seed, from + run.size, length - run.size)
-    end
-
-    # The part of the window that lies in the block of `from`: the reversed copy of the run
-    # that block copied.
-    def copied_run(seed, from, length)
-      appended = from - seed.size
-      block = block_of(appended)
-      offset = appended - triangle(block)
-      run = [block + 1 - offset, length].min
-      text(seed, (2 * block) - offset - run + 1, run).reverse!
-    end
-
-    # One letter at a time: jump to the position it was copied from until we land in the seed.
-    # Each jump takes roughly the square root, so even 10**14 needs only five or six.
+    # Jumps to the position a letter was copied from until it lands in the seed. Each jump
+    # takes roughly the square root, so even 10**14 needs only five or six.
     def letter_at(seed, position)
       while position >= seed.size
         appended = position - seed.size
@@ -85,6 +69,18 @@ module AdventOfCode
     # which an integer square root solves exactly (and without allocating, unlike a [k, j] pair).
     def block_of(appended) = (Integer.sqrt((8 * appended) + 1) - 1) / 2
     def triangle(block) = block * (block + 1) / 2
+
+    # `letter_at` with the block found by binary search instead of the square root. The block
+    # number has at most about half the bits of `appended` (k * k / 2 <= appended), which keeps
+    # every triangle(k) the search tries within 64 bits.
+    def letter_by_search(seed, position)
+      while position >= seed.size
+        appended = position - seed.size
+        block = (0..(1 << ((appended.bit_length / 2) + 1))).bsearch { |k| triangle(k + 1) > appended }
+        position = (2 * block) - (appended - triangle(block))
+      end
+      seed[position]
+    end
 
     # The text grown until it has `size` letters (the naive part one), or nil if it cannot grow.
     def grown(seed, size)

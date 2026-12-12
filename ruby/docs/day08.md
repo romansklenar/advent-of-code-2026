@@ -31,24 +31,26 @@ def block_of(appended) = (Integer.sqrt((8 * appended) + 1) - 1) / 2
 So we can trace every letter back to the seed. One jump takes roughly the square root of the
 position (`p ≈ k²/2` jumps to `≤ 2k`), so even from 10¹⁴ five to six jumps are enough.
 
-**Final version (both parts):** `text(seed, from, length)` does not trace letters one by one
-but in *runs*. A run of the window that lies within one block is a reversed copy of an equally
-long run somewhat earlier. So one square root per run is enough, however long the run is:
+**Final version (both parts), since 2026-12-12:** every letter of the window is traced back
+to the seed on its own (`password` maps the window's positions through `letter_at`):
 
 ```ruby
-def text(seed, from, length)
-  return +"" if length.zero?
-
-  run = from < seed.size ? seed[from, length] : copied_run(seed, from, length)
-  run.size == length ? run : run << text(seed, from + run.size, length - run.size)
+def letter_at(seed, position)
+  while position >= seed.size
+    appended = position - seed.size
+    block = block_of(appended)
+    position = (2 * block) - (appended - triangle(block))
+  end
+  seed[position]
 end
 ```
 
-`copied_run` finds the block and offset of the first position, cuts the run off at the end of
-the block, recursively gets the source run built and reverses it in place (`reverse!`). The
-rest of the window (beyond the block boundary) is handled by the next call to `text`. At the
-10¹⁴ level the blocks have ~1.4 · 10⁷ letters, so a 16-letter password stays a single run
-until the blocks shrink to a few hundred letters. Only there does it split up.
+Until 2026-12-12 the final version traced the window in *runs* (`text` / `copied_run`, see
+[the revision section](#readability-and-robustness-revision-2026-12-12) and the history
+below): a run of the window that lies within one block is a reversed copy of an equally long
+run somewhat earlier, so one square root per run was enough. It was 2.4–2.8× faster on the
+real puzzle, but that is ~2 µs, and it was the harder code to follow; it was removed for
+readability.
 
 **Input:** one regular expression for all three lines (`INPUT`). The `\s+` between them also
 swallows blank lines and `\r\n`. A start of `0` or a missing line ends with `ArgumentError`.
@@ -58,19 +60,29 @@ So only the first two letters exist, and a longer window returns `nil` (`traceab
 seed of length ≥ 2 every step always has its letters available (`2n − 1 ≤ s + (n − 1)n/2`
 holds for all `n` when `s ≥ 2`).
 
-**Naive version:**
+**Naive versions** (independent cross-checks):
 - `part_one_naive` really builds the string (`grown`: `text << text[step - 1, step].reverse`
   until it is long enough) and cuts out the window. For our input that is 50 steps and 1,283
   letters.
-- `part_two_naive`: building is not possible, so it traces each letter separately
-  (`letter_at`, a loop of jumps). That was my first version for part 2. I added tracing by
-  runs only afterwards.
+- `part_two_naive`: building is not possible. My first version for part 2 traced each letter
+  separately (`letter_at`), which is now the main version, so a naive twin identical to it would
+  check nothing. Since 2026-12-12 `part_two_naive` traces each letter too, but finds the block
+  by **binary search** over the triangular numbers (`letter_by_search`, `Range#bsearch`)
+  instead of the `Integer.sqrt` formula. The search range is capped at `2^(bits/2 + 1)`
+  (a block number has about half the bits of the position): with the plain range
+  `0..appended` the first probe computes `triangle(5·10¹³)` ≈ 10²⁷, which CRuby handles as a
+  Bignum but the Spinel binary stops with `integer overflow in * (RangeError)`.
+  Strictly speaking this is not a "first version"; it is the most independent check that
+  still runs at 10¹⁴.
 
 **Complexity:** building is O(`start + length`) in time and memory. Tracing by letters
-O(`length · log log start`), by runs O(`runs · log log start + length`). For a short password
+O(`length · log log start`) (the removed tracing by runs: O(`runs · log log start + length`)). For a short password
 this is practically constant, independent of `start`.
 
 ## Optimisations and measurements
+
+**History:** the tables below are from 2026-12-09, when tracing by runs was the final version.
+For the current state see the revision section at the end.
 
 Ruby 4.0.10, YJIT on, benchmark-ips, real input (seed of 8 letters, password of 16 letters).
 **Preliminary, measured on 2026-12-09 on a busy machine** (load average 4–8, other agents were
@@ -141,29 +153,33 @@ benchmark (after warm-up) this does not show.
 
 ## Tests
 
-`bundle exec rake test TEST=test/day08_test.rb` (12 tests, ~5,000 checks). Where it makes
+`bundle exec rake test TEST=test/day08_test.rb` (12 tests, 6,226 checks). Where it makes
 sense, they run for both the naive and the optimised version:
 
 - examples from the puzzle: `dceacbed` and `edebcaac`;
 - `grown` goes through the intermediate states after steps 1–3 and the whole 71-letter string
   after the 11 steps from the puzzle;
-- `letter_at` for every position and `text` for **every** window of that string (including
-  empty ones);
+- `letter_at` and `letter_by_search` for every position and `password` for **every** window
+  of that string (including empty ones);
 - windows from the 1st letter, inside the seed, across the end of the seed, an empty window;
 - seed of length 1 (`xx`, then `nil`), a seed of length 2 grows forever;
 - blank lines and `\r\n`; bad input (empty, start 0, missing line) → `ArgumentError`
   (deliberately: this is not "no answer exists" but input of a different shape); a length
   with a leading zero (`08`) is read as decimal, not octal;
-- 20 random seeds × 50 windows against a built string of 20,000 letters (`Random.new(2026)`);
+- 20 random seeds × 50 windows (and letters, by both tracers) against a built string of
+  20,000 letters (`Random.new(2026)`);
 - 200 random inputs: optimised version == naive version in both parts (`Random.new(8)`);
 - far windows (10¹², 10¹⁴ + 1,238 and a window across a block boundary near 10¹⁴) against an
   **independent oracle**: it finds the block with binary search (`bsearch`) over the triangular
   numbers, not with a square root, and jumps until the letter lies in the built beginning
-  (100,000 letters).
+  (100,000 letters). It is the same idea as `part_two_naive`, but written separately in the
+  test (its own `block_start`, no cap, lands in a built prefix instead of the seed).
 
 `test/answers_test.rb` checks both parts on the real input against `data/answers.txt`.
 
 ## Profiling
+
+Profiled with tracing by runs (before 2026-12-12; not re-profiled since).
 
 `bundle exec rake 'profile[8]'` (stackprof, wall clock; in more detail
 `bundle exec stackprof tmp/stackprof-08-partP.dump --text`):
@@ -197,12 +213,13 @@ The solution does not use ActiveSupport.
   for part 2. That is far below 2⁶³ ≈ 9.2 · 10¹⁸, so Int64 is enough. It would overflow only
   for a password start above ~1.15 · 10¹⁸ (`8q` > 2⁶³). The puzzle has no such input. Ruby
   would handle it via Bignum, Spinel would not.
-- **Constructs used:** `Struct` (`Window`), `Regexp#match` + `captures`, `Integer.sqrt`,
+- **Constructs used** (as of 2026-12-09; since 2026-12-12 also `Range#bsearch` and `Integer#bit_length` in `part_two_naive`, and no recursion or `reverse!`): `Struct` (`Window`), `Regexp#match` + `captures`, `Integer.sqrt`,
   recursion, `String#reverse!`, `+""`, endless methods. No requires, `send` or
   metaprogramming. What Spinel really supports (mainly regexes and `Integer.sqrt`) needs to be
   checked when compiling. If the regex does not work, parse can be rewritten with
   `split(":")`; if `Integer.sqrt` is missing, a short Newton's method will do.
-- Recursion of `text`: the measured depth is 8 (part 1), 12 (part 2) and 70 for a password of
+- (Gone since 2026-12-12 together with `text`: the main version has no recursion.) Recursion
+  of `text`: the measured depth is 8 (part 1), 12 (part 2) and 70 for a password of
   10,000 letters. It grows with the number of levels and mainly with the number of runs the
   window splits into on one level (the rest of the window is a tail call, which Ruby does not
   optimise). For short passwords it is therefore shallow, but a very long window near the
@@ -221,3 +238,38 @@ On 2026-12-09 the day compiled with Spinel without changes and the binary gives 
 answers as CRuby (on the real input and the examples). The concerns in the section above
 therefore did not materialise for this code. Measurements of CRuby + YJIT vs. Spinel:
 [`spinel.md`](spinel.md).
+
+## Readability and robustness revision (2026-12-12)
+
+Decision of 2026-12-12: readability mostly outweighs speed; a `*_fast` twin stays only for a
+substantial measured gain.
+
+- **Per-letter tracing is the main version** (`password` + `letter_at`, ~10 lines), exact
+  thanks to `Integer.sqrt`. Tracing by runs (`text` + `copied_run`, recursive, `reverse!`,
+  splitting the window at block boundaries) is **removed, rejected for readability**.
+- **Measured gain of runs, re-measured in one process** (old and new code side by side,
+  benchmark-ips, YJIT, **provisional: load average 13–14, other agents running**):
+
+  | | runs (old main) | letters (new main) |
+  |---|---|---|
+  | part 1 (16 letters at ~1,240) | 1.26 µs | 3.01 µs |
+  | part 2 (16 letters at 10¹⁴) | 1.47 µs | 4.09 µs |
+  | 10,000 letters at 10¹⁴ | 0.63 ms | 2.10 ms |
+
+  So runs are 2.4–2.8× faster, not "~0.5 µs" as the task note assumed; but the absolute gain
+  on the real puzzle is ~2–3 µs, invisible next to process start-up (tens of milliseconds).
+  Not substantial enough for a `_fast` twin. The removed code was 19 lines plus a recursion
+  depth caveat (see Spinel above). If speed ever matters, it is in the history of this file
+  and in git.
+- **`part_two_naive` is now genuinely independent** (binary search instead of the square
+  root, see "Naive versions"). `rake 'bench[8]'`: 26.4 µs for part 2, ~6× the main version (each of ~90 jumps runs a
+  binary search of ~25 steps). (An earlier draft without the cap measured 58 µs.)
+- **Kept:** input validation (`ArgumentError`), the one-letter-seed rule (`traceable?`), every
+  test (examples, every window of the 71-letter example, the bsearch oracle at 10¹⁴, random
+  fuzzing against a built text). The tests that called `text` now call `password` with a
+  `Window` directly.
+- `rake 'bench[8]'` right after: part 1 2.95 µs (naive build 5.63 µs), part 2 4.10 µs (naive
+  bsearch 26.4 µs).
+- Lines: `day08.rb` 102 → 98, tests 121 → 124.
+- **Spinel (2026-12-12):** compiles, same answers as CRuby on the real input and the example,
+  after the overflow fix above.
