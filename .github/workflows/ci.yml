@@ -61,3 +61,39 @@ jobs:
             - name: rake bench:check (naive == optimised == fast)
               run: bundle exec rake bench:check
 
+    spinel:
+        runs-on: ubuntu-latest
+        name: Spinel (every day compiles, answers == CRuby)
+        env:
+            # The Spinel commit the Ruby port was measured with (ruby/docs/spinel.md); bump deliberately.
+            SPINEL_REF: f7e67117770576313fc7f209bf51f3a9de0f219d
+        defaults:
+            run:
+                working-directory: ruby
+        steps:
+            - uses: actions/checkout@v4
+            - name: Set up Ruby (version from ruby/.ruby-version, gems cached)
+              uses: ruby/setup-ruby@v1
+              with:
+                ruby-version: .ruby-version
+                working-directory: ruby
+                bundler-cache: true
+            - name: Cache the Spinel build
+              id: spinel-cache
+              uses: actions/cache@v4
+              with:
+                path: ruby/vendor/spinel
+                key: ${{ runner.os }}-spinel-${{ env.SPINEL_REF }}
+            - name: Build Spinel
+              if: steps.spinel-cache.outputs.cache-hit != 'true'
+              run: |
+                mkdir -p vendor/spinel
+                curl -sSL "https://codeload.github.com/matz/spinel/tar.gz/$SPINEL_REF" \
+                  | tar xz -C vendor/spinel --strip-components=1
+                make -C vendor/spinel deps
+                make -C vendor/spinel -j"$(nproc)"
+            # Compiles every spinel/dayNN.rb and compares the binary's answers with CRuby's on every
+            # example (the real inputs are not committed).
+            - name: rake spinel:check
+              run: bundle exec rake spinel:check
+
