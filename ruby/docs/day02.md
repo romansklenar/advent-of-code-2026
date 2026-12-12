@@ -86,8 +86,8 @@ return LAP * program.size unless last_color # only reds: a lap each, ending on r
 
 `String#include?` is a search in C, at most five passes and usually just one.
 Check on the examples: `rybryb` (n = 6, lowest y = 2) → 30 + 2 = 32; `groovyyoyo`
-(n = 10, o = 1) → 54 + 1 = 55. Our input has <redacted> letters and contains orange:
-6 · <redacted> + 1 = **<answer>**.
+(n = 10, o = 1) → 54 + 1 = 55. Our input contains orange, so its answer is 6 · (n − 1) + 1,
+the accepted answer (see `data/answers.txt`).
 
 The naive version (`part_two_naive`) literally simulates the greedy rule: counts of the remaining
 letters in a hash (`chars.tally`), at each step `max_by` distance over the remaining colours, remove
@@ -214,8 +214,8 @@ tests and the last two, each test runs for both versions (naive and optimised):
 - 200 random programs of length 0–500 (`Random.new(2026)`), each from a random subset of colours,
   so that programs without orange or with only one colour also occur.
 
-`test/answers_test.rb` checks both parts on the real input against `data/answers.txt`
-(<answer> and <answer>).
+`test/answers_test.rb` checks both parts on the real input against the accepted answers in
+`data/answers.txt`.
 
 ## Profiling
 
