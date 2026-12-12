@@ -100,3 +100,28 @@ jobs:
             - name: rake spinel:check
               run: bundle exec rake spinel:check
 
+
+    go:
+        runs-on: ubuntu-latest
+        name: Go
+        defaults:
+            run:
+                working-directory: go
+        steps:
+            - uses: actions/checkout@v4
+            - name: Set up Go (version from go/go.mod, build cache)
+              uses: actions/setup-go@v5
+              with:
+                go-version-file: go/go.mod
+                # No go.sum (standard library only), so key the cache on go.mod.
+                cache-dependency-path: go/go.mod
+            - name: gofmt
+              run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+            - name: go vet
+              run: go vet ./...
+            # Unit tests; TestAcceptedAnswers skips every day here, as the inputs are not committed.
+            - name: go test
+              run: go test ./...
+            # Every benchmark once (no timing) on the examples: each first checks naive == optimised.
+            - name: go test -bench (naive == optimised)
+              run: go test ./... -run '^$' -bench . -benchtime 1x
