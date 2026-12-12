@@ -197,8 +197,8 @@ input hard-coded, rejected answers noted in comments.
   `isqrt` beats a new z3 solver per step.
 - **Without tests, the input decides.** His code crashed on our input on day 2 (a trailing
   newline). On day 4 it cannot give our answer: an exponential search with `CUTOFF = 17` ran for
-  more than 120 s and printed a wrong value. On day 4 he also submitted a wrong answer
-  (the `?rg` trap our notes describe). We submitted no wrong answer; the tests against naive
+  more than 120 s and printed a wrong value. His comments record rejected answers on several
+  days (e.g. "too high" on days 3 and 4). We submitted no wrong answer; the tests against naive
   versions and independent checks paid for themselves. Where both solutions use the same
   algorithm (days 9 part one, 10 and 11), his gave the same answers, ours in ms instead of seconds.
 - **Idioms worth adopting:**
