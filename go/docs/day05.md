@@ -65,6 +65,32 @@ Ruby + YJIT 14.2 µs and 1.76 ms. Part two in Go and Rust run the same bitmap se
 speed; the remaining part-one gap is Go's `map[int]struct{}` against Rust's bitmap + Fx hash. We
 stopped there: part one is far below a millisecond (repo rule: no micro-optimising there).
 
+### Rejected: one depth-labelled BFS for both parts
+
+Idea seen in community solutions, see [`community.md`](community.md): part one's set is the
+first three levels of a breadth-first search, so one search could serve both parts. It cannot be
+the part-two search cut at depth 3: part one has no display limit, so its values go far past
+9,999 (`[9999] [*2]`: 1,000,500,059,988 against 9,999), and the shortest way to a small value can
+pass through a large one. On our input and the example three presses happen to stay within four
+digits, so a cut part-two search would pass the example and the accepted answers and still be
+wrong; the `[12]` and `[9999] [*2]` tests and the random comparison catch it.
+
+The general version is one helper `reach(buttons, maxPresses, ceiling)` (level-by-level search,
+a press beyond `ceiling` does nothing): part one `reach(b, 3, MaxInt)`, part two
+`reach(b, MaxInt, 9999)`. Both variants passed every test; old and new test binaries run
+alternately (`-bench /optimised -count 3`, two rounds, load 5.4–5.9):
+
+| Visited set | Part one | Part two | `day05.go` |
+|---|---|---|---|
+| current: map per level / `[10000]bool` + pre-allocated queue | 4.3–4.5 µs, 27 allocs | 248–256 µs, 83 kB, 5 allocs | 300 lines |
+| shared, `map[int]bool` | 4.0 µs, 27 allocs | 838–867 µs, 826 kB, 187 allocs | 293 lines |
+| shared, `[10000]bool` for ≤ 9,999 + map above | 1.2 µs, 18 allocs | 301–304 µs, 234 kB, 108 allocs | 308 lines |
+
+The map makes part two 3.4× slower for 7 lines less; the hybrid speeds part one up (no map for
+the small values) but makes part two 20 % slower (growing level slices instead of one
+pre-allocated queue) and the file longer, with a three-way switch in the hot loop. Neither is
+both simpler and not slower, so both parts keep their own search.
+
 ## Profiling
 
 `make profile DAY=05`:
