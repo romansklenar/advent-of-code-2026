@@ -12,14 +12,19 @@
 use std::collections::HashMap;
 use std::fmt::Display;
 
-/// `days!(day01 = "../src/bin/01.rs", …)`: includes every listed solution as a module and
-/// generates `solve`, which finds the day by the module name (`dayNN` for day `NN`) and runs
-/// both parts.
+/// `days!(day01 = "../src/bin/01.rs", …; part one only: day12 = "../src/bin/12.rs")`:
+/// includes every listed solution as a module and generates `solve`, which finds the day by
+/// the module name (`dayNN` for day `NN`) and runs its parts. The last day of the event has
+/// only part one (no `part_two` function), so it goes in the second list.
 /// Adding a day means adding one entry. (The path has to be spelled out: `#[path]` takes only
 /// a plain literal, see `include_solution!` in `src/lib.rs`.)
 macro_rules! days {
-    ($($module:ident = $path:literal),* $(,)?) => {
+    (
+        $($module:ident = $path:literal),* $(,)?;
+        part one only: $($last:ident = $last_path:literal),* $(,)?
+    ) => {
         $(advent_of_code::include_solution!($module = $path);)*
+        $(advent_of_code::include_solution!($last = $last_path);)*
 
         /// Runs one part of one day on its real input; `None` if the day or part is unknown.
         fn solve(day: &str, part: &str, input: &str) -> Option<String> {
@@ -28,6 +33,14 @@ macro_rules! days {
                     return match part {
                         "1" => Some(render($module::part_one(input))),
                         "2" => Some(render($module::part_two(input))),
+                        _ => None,
+                    };
+                }
+            )*
+            $(
+                if stringify!($last).strip_prefix("day") == Some(day) {
+                    return match part {
+                        "1" => Some(render($last::part_one(input))),
                         _ => None,
                     };
                 }
@@ -48,7 +61,9 @@ days!(
     day08 = "../src/bin/08.rs",
     day09 = "../src/bin/09.rs",
     day10 = "../src/bin/10.rs",
-    day11 = "../src/bin/11.rs",
+    day11 = "../src/bin/11.rs";
+    part one only:
+    day12 = "../src/bin/12.rs",
 );
 
 fn render<T: Display>(answer: Option<T>) -> String {
