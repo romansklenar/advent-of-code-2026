@@ -9,11 +9,11 @@ nothing is copied here.
 Go 1.27.5 (`go.mod`; `mise.toml` pins it for mise):
 
 ```sh
-mise install            # or put any Go >= 1.27 on PATH
+mise install            # or put Go 1.27.5 on PATH (go.mod asks for it; the Makefile sets GOTOOLCHAIN=local)
 ```
 
-No dependencies to download. Where the default build cache is not writable (a sandbox), the
-`Makefile` points `GOCACHE`/`GOMODCACHE` to `go/.cache/` (gitignored).
+No dependencies to download. Unless `GOCACHE`/`GOMODCACHE` are set, the `Makefile` points them
+to `go/.cache/` (gitignored), so it also works where the default cache is not writable (a sandbox).
 
 ## Commands
 
@@ -61,7 +61,7 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
     Exception: day 11 part one is a plain simulation with no naive twin.
   - Helpers stay unexported; a day needs nothing outside its package except `internal/aoc`.
 - `dayNN/dayNN_test.go`: the examples, edge cases, a seeded random naive == optimised check,
-  `TestAcceptedAnswers` and one `Benchmark` per part. The versions of a part are listed once,
+  `TestAcceptedAnswers` and one `Benchmark` per part (day 12 adds `BenchmarkNoExpansion` for its brute-force oracle). The versions of a part are listed once,
   `partOne := aoctest.NaiveAndOptimised(PartOneNaive, PartOne)`, then
   `partOne.Expect(t, input, want)`, `partOne.ExpectErr(t, input, aoc.ErrNoAnswer)`,
   `partOne.Agree(t, input)` and `partOne.Bench(b, aoc.BenchInput(day, 0))` check every version.

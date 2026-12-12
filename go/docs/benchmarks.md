@@ -52,7 +52,7 @@ Notes on rows that do not compare like for like:
    than Rust is the algorithm, not the language.
 3. **Day 12:** Go solves a narrower model: a block is summarised by its four middle doors, and
    inputs where a side door matters are refused (`aoc.ErrUnsupported`). Rust and Ruby solve
-   those inputs too. Part of the gap to Rust (1.3×) is therefore *in Go's favour*.
+   those inputs too. So the 1.3× gap to Rust *understates* the difference: Go solves the easier problem.
 4. **Day 10:** the same idea (A* over packed states) with a different heuristic and cost
    storage; Go part two is faster than Rust (0.6×) because of those choices.
 
@@ -69,7 +69,9 @@ gain is in part two (12×).
 ## Cold: the whole process, start-up included
 
 `make cold` (each part 20× as its own process via `cmd/cold`, median). A Go binary starts in
-**3–4 ms** (Rust 2.5–3 ms, Spinel 2.6–3.2 ms, CRuby + YJIT 26–27 ms).
+**3–4 ms** (Spinel 3.1 ms and CRuby + YJIT 29.5 ms in the Ruby session's run, both including
+≈ 2 ms for spawning from Ruby; a whole Rust run of day 1 takes 2.5 ms, so its start-up is below
+that).
 
 | | Go | Spinel | CRuby + YJIT |
 |---|---|---|---|
@@ -99,16 +101,17 @@ profiles of every day's benchmarks into one `.cache/merged.pgo` and builds each 
 `-pgo=off` and with that profile (median of three, alternating days).
 
 - **In total: no effect** (21.72 ms without, 21.67 ms with, 1.00×).
-- **Day 3 part two: 1.22× faster** (740 → 607 µs), confirmed by alternating runs: PGO inlines
-  the hot binary search into the pair loop.
-- **Day 6: 1.4× slower** (175 → 250 µs), confirmed by alternating runs. Allocations go from 17
-  to 6,297 per call: with the profile, the compiler no longer inlines `strings.SplitSeq` in
-  `parse`, so the iterator's closure and state escape to the heap, twice per line
-  (`go build -gcflags=-m` shows `func literal escapes to heap` only with `-pgo`).
+- **Day 3 part two: 1.22× faster** (740 → 607 µs), confirmed by alternating runs.
+  *Hypothesis, not checked:* PGO inlines the hot binary search into the pair loop.
+- **Day 6: 1.4× slower** (175 → 250 µs), confirmed by alternating runs. Measured: allocations
+  go from 17 to 6,297 per call, and the allocation profile of the PGO build puts them in
+  `strings.SplitSeq` called from `parse` (about two per line). *Hypothesis, not verified with
+  `-gcflags=-m`:* with the profile the compiler no longer inlines that call, so the iterator's
+  closure and state escape to the heap.
 - Everything else moves by ±5 %, within the noise of this machine.
 
-So PGO is not a free win: it reshuffles inlining, and allocation-free iterator code depends on
-inlining. We do not ship a `default.pgo`.
+So PGO is not a free win: it changes the compiler's inlining decisions, and code whose
+allocation-freedom depends on inlining (iterators like `SplitSeq`) can get worse. We do not ship a `default.pgo`.
 
 ## Summary
 

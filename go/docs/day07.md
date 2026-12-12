@@ -60,6 +60,9 @@ inputs never hit this (both answers agree), and `TestContradictionsAreMalformed`
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (790 lines, 891 names), `go test -bench . -benchmem`, load
 average ≈ 12–17 (several agents running in parallel), so **provisional**:
 

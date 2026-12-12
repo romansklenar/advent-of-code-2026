@@ -59,6 +59,9 @@ of rotating and flipping the grid), at no cost. `PartTwo` passes the statement's
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (1,569 lines, 1,681 lights = 41²), `go test -bench . -benchmem`,
 load average ≈ 20–26 (several agents running in parallel), so **provisional**:
 

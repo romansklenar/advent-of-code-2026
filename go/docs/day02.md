@@ -38,6 +38,9 @@ handful of steps, so the formula would not be measurable.
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (<redacted> instructions), `go test -bench -benchmem
 -count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
 
