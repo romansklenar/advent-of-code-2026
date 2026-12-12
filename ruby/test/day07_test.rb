@@ -57,11 +57,22 @@ class Day07Test < AdventOfCode::DayTest
     assert_location nil, "", :SHOVEL
   end
 
-  # Built back to front, so every location is solved only once the anchor at the end arrives.
+  def test_rejects_malformed_lines
+    ["A is between B", "A is between B and C and D", "A is foo", "A is at 1", "A is at 1,2,3",
+     "A is +1,+2 from", "A is +1 from B", "A at 1,2", "A is at 1,2 now", "A is at x,y"].each do |line|
+      input = "SHOVEL is at 1,1\nX is at 2,2\n#{line}\n"
+
+      assert_part_raises 1, input
+      assert_part_raises 2, input
+    end
+  end
+
+  # Built back to front, so every location is solved only once the anchor at the end arrives,
+  # through a chain of 10 000 stale rows (a recursive update ran out of stack at ~3 500).
   # Naive Gauss-Jordan clears every new pivot from all earlier rows, quadratic on this chain
   # (0.5 s for 1 000 links), so it only gets the short one.
   def test_long_chain_in_reverse_order
-    assert_answer "1000,2000", :locate, reverse_chain(1_000), :A1000
+    assert_answer "10000,20000", :locate, reverse_chain(10_000), :A10000
     assert_location "200,400", reverse_chain(200), :A200
   end
 

@@ -12,6 +12,11 @@ module AdventOfCode
     # one equation carries both coordinates and they are solved together.
     Equation = Struct.new(:terms, :value)
 
+    # The three kinds of line, matched whole: anything else is an ArgumentError.
+    AT = /\A(\w+) is at (-?\d+),(-?\d+)\z/
+    OFFSET = /\A(\w+) is ([+-]?\d+),([+-]?\d+) from (\w+)\z/
+    BETWEEN = /\A(\w+) is between (\w+) and (\w+)\z/
+
     module_function
 
     def part_one(input) = locate(input, :SHOVEL)
@@ -35,16 +40,21 @@ module AdventOfCode
       coordinates(row.value) if row&.terms&.one?
     end
 
-    def equations(input) = input.each_line.filter_map { |line| equation(line.split) }
+    def equations(input) = input.each_line.map(&:strip).reject(&:empty?).map { |line| equation(line) }
 
     # "A is at 1,2"  /  "B is +3,-4 from A"  /  "C is between A and B"
-    def equation(words)
-      name, _is, how, *others = words
-      case how
-      when nil then nil
-      when "at" then Equation.new(terms([name, 1]), point(others.first))
-      when "between" then Equation.new(terms([name, 2], [others.first, -1], [others.last, -1]), 0)
-      else Equation.new(terms([name, 1], [others.last, -1]), point(how))
+    def equation(line)
+      if (at = AT.match(line))
+        name, x, y = at.captures
+        Equation.new(terms([name, 1]), Complex(x.to_i, y.to_i))
+      elsif (offset = OFFSET.match(line))
+        name, dx, dy, other = offset.captures
+        Equation.new(terms([name, 1], [other, -1]), Complex(dx.to_i, dy.to_i))
+      elsif (between = BETWEEN.match(line))
+        name, first, second = between.captures
+        Equation.new(terms([name, 2], [first, -1], [second, -1]), 0)
+      else
+        raise ArgumentError, "unknown line: #{line.inspect}"
       end
     end
 
@@ -54,11 +64,6 @@ module AdventOfCode
       sum = Hash.new(0)
       pairs.each { |name, coefficient| sum[name.to_sym] += coefficient }
       sum.delete_if { |_, coefficient| coefficient.zero? }
-    end
-
-    def point(text)
-      x, y = text.split(",")
-      Complex(x.to_i, y.to_i)
     end
 
     # "x,y", or nil when a midpoint left the location between two grid points.
@@ -88,17 +93,22 @@ module AdventOfCode
     # Prefers a name with coefficient ±1: dividing by it keeps Integers Integers.
     def unit_pivot(row) = (row.terms.find { |_, coefficient| coefficient.abs == 1 } || row.terms.first).first
 
-    # Replaces every pivot in `row` except `own` with that pivot's row. Each pivot row is
-    # brought up to date first, in place, so it holds only free names, one pass is enough
-    # and the next reader of that row finds it done. The recursion is as deep as the longest
-    # chain of stale rows: 7 on the real input; thousands would overflow (docs/day07.md).
+    # Replaces every pivot in `row` except `own` with that pivot's row. A pivot row may itself
+    # mention pivots added after it, so it is brought up to date first, in place: then one
+    # pass is enough and the next reader of that row finds it done. Rows only ever mention
+    # newer pivots, so this cannot go round in a circle. An explicit stack of rows waiting
+    # for an update instead of recursion: a chain of stale rows can be thousands long.
     def substitute_pivots(row, rows, own = nil)
-      row.terms.keys.each do |name| # rubocop:disable Style/HashEachMethods -- `cancel` edits the hash
-        pivot_row = rows[name] unless name == own
-        next unless pivot_row
-
-        substitute_pivots(pivot_row, rows, name)
-        cancel(row, name, pivot_row)
+      stack = [[row, own]]
+      until stack.empty?
+        current, pivot = stack.last
+        stale = current.terms.keys.find { |name| name != pivot && rows.key?(name) }
+        if stale
+          stack.push([rows[stale], stale]) # update that row first
+        else
+          stack.pop # `current` mentions free names only: substitute it where it was found
+          cancel(stack.last.first, pivot, current) unless stack.empty?
+        end
       end
     end
 
