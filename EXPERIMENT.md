@@ -70,6 +70,10 @@ What each language was best at, and what it cost:
   maps and allocations and Rust uses flat arrays.
 - **Ruby:** the shortest and most readable code, but 10–30× the run time, and YJIT's quirks
   shape the code. Spinel gains 1.5× warm and 3.7× cold; almost all of the cold gain is start-up.
+  All twelve days compile with Spinel unchanged (no workaround since Spinel 83f314c0a8, which
+  CI pins; the numbers were measured with f7e6711777). Two Spinel performance problems remain
+  open (an eager `each_char`, ≈ 200×, and regular expressions, ≈ 4.7×; see
+  [`ruby/docs/spinel.md`](ruby/docs/spinel.md)), not yet reported upstream.
 
 ## What we learnt across the three ports
 
