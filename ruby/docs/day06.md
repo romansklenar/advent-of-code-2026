@@ -10,7 +10,8 @@ Rust version: [`rust/docs/day06.md`](../../rust/docs/day06.md)
 
 The lights form a square grid and each one is wired to its horizontal and vertical neighbours.
 The input is scrambled: the line `A-B,C,…` says that light `A` is connected to lights `B`, `C`, …
-The wires work both ways, and in our input each one is listed only once, from one side.
+The wires work both ways, and in our input each one is listed only once, from one side. The
+code does not rely on that: since 2026-12-12 a wire listed from both ends, or twice, counts once.
 Neither the order of the lines nor the light numbers reveal anything. Some lights have no line of
 their own and appear only in the lists of other lights.
 
@@ -51,21 +52,36 @@ here = (graph[left] & graph[right]).find { |light| light != previous }
 After `side / 2` steps we stand in the middle. An even side, or a number of lights that is not a
 square, returns `nil`.
 
-**Part 2: orientation** (`place`). `ORIENTATIONS` are 8 2 × 2 matrices (rotations and flips),
-made from `[1, -1].product([1, -1])`. For each matrix we compute the offset
-`anchor − M · (our position)` for all three anchors; it fits when only one comes out
-(`uniq.one?`). The answer is `M · target position + offset`. When several matrices fit and the
-target would end up in different places (the anchors lie on one line), the answer is ambiguous →
-`nil`. When the target lies on that line, the answer is unambiguous and we return it. Missing IDs,
-or anchors that fit no orientation, also return `nil`.
+**Part 2: orientation** (`place`). A spot is the Complex number `x + yi` (since 2026-12-12; the
+idea comes from an external solution). A quarter turn is a multiplication by `i` and a flip
+(`y → −y`) is the complex conjugate, so the 8 orientations are the rotations `1, i, −1, −i`, each
+with or without a flip first:
 
-`part_two(input)` calls `locate(input, ANCHORS, TARGET)`. The tests call `locate` (and
-`locate_naive`) with the anchors from the example, so the `part_two(input)` interface stays the
+```ruby
+ORIENTATIONS = [1, 1i, -1, -1i].product([false, true]).freeze
+
+def orient(spot, (rotation, flip)) = (flip ? spot.conj : spot) * rotation
+```
+
+For each orientation we compute the shift `anchor − orient(our spot)` for all three anchors; it
+fits when only one comes out (`uniq.one?`). The answer is `orient(target spot) + shift`, written as
+`rect.join(",")`. When several orientations fit and the target would end up in different places
+(the anchors lie on one line), the answer is ambiguous → `nil`. When the target lies on that line,
+the answer is unambiguous and we return it. Missing IDs, or anchors that fit no orientation, also
+return `nil`.
+
+`part_two(input)` calls `locate(input, ANCHORS, TARGET)` (anchors as `{ light => Complex }`).
+The tests call `locate` (and `locate_naive`) with the anchors from the example, so the `part_two(input)` interface stays the
 same as on the other days.
 
 **Complexity:** parsing O(input length), layout O(lights), walking the diagonal O(n) steps
-for an n × n grid, orientation O(1) (8 matrices × 3 anchors). Finding 4 lights in the rows
+for an n × n grid, orientation O(1) (8 orientations × 3 anchors). Finding 4 lights in the rows
 O(lights) (`Array#index` in C). Memory O(lights + wires).
+
+**Wires listed twice.** `wiring` ends with `graph.each { |wired| wired&.uniq! }` (the naive
+`wiring_naive` with `each_value(&:uniq!)`): every neighbour list keeps each light once, so the
+corner (≤ 2 wires) and edge (< 4 wires) tests also hold for `1-2` plus `2-1`, for `1-2,2` and for a
+repeated line. Before 2026-12-12 any of these broke every method with a `TypeError`.
 
 **Naive version** (`part_one_naive`, `part_two_naive`): neighbours in a `Hash` with a default
 block, a line is split with `strip.split("-")` and the list with `split(",").map(&:to_i)`. The
@@ -112,7 +128,7 @@ Breakdown of the final version and rejected variants (microbenchmark, one shared
 | | 2 × BFS from two adjacent corners (coordinates from `x + y` and `n − 1 − x + y`) | 220 µs |
 | positions of 4 lights | **`rows.index { include? }` + `row.index`** (final) | 11 µs |
 | | hash of the positions of all lights (naive) | 98 µs |
-| orientation | `place` (8 matrices) | 17 µs (including finding the positions) |
+| orientation | `place` (8 matrices; Complex numbers since 2026-12-12, see below) | 17 µs (including finding the positions) |
 
 More parser attempts (another run, µs): final 627, `input.tr("\n", "-").split("-").each_slice(2)`
 591, `input.split("\n") { }` 674, `split(",").map!(&:to_i)` + `concat` 796,
@@ -149,9 +165,40 @@ Rejected:
 - **Walking the diagonal for part 2 as well:** it cannot tell us the positions of 4 arbitrary
   lights; we need the full layout.
 
+### Readability and robustness review (2026-12-12)
+
+The user's rule since 2026-12-12: readability mostly outweighs speed. Two changes:
+
+- **Orientations as Complex numbers** instead of `ORIENTATIONS` as 4-tuples `[a, b, c, d]` of a
+  matrix plus the helpers `turn`, `add` and `subtract` over `[x, y]` pairs. A spot is `x + yi`,
+  so the shift is a plain `-` and `+`, and `orient` is one line that says "flip, then rotate".
+  The behaviour is the same: all 8 orientations are tried, and the answer is `nil` when the anchors
+  fit none or several that disagree (anchors in a line). `place` alone: 7.6 µs vs. 5.9 µs with
+  matrices (same run), i.e. ~2 µs slower, which does not matter. Spinel compiles `1i`, `conj`,
+  `rect` and `uniq` over Complex values and gives the same answers.
+- **Robustness: wires are deduplicated** (see "Wires listed twice" above). The input names every
+  wire once, but nothing in the code guaranteed it, and one wire listed from both ends made a
+  corner look like an edge light, so `corner`/`top_edge` failed and every method raised a
+  `TypeError` (verified on the old code with the new test inputs). The `uniq!` pass costs ~90 µs
+  (measured alone on the real wiring; 1,681 short arrays), ~12 % of part 1. Checking
+  `include?` before each append was as slow (782 vs. 763 µs for `wiring`) and longer, so the one
+  `uniq!` line stays.
+
+Before / after, the old and the new module raced in one benchmark-ips run (2026-12-12, YJIT, real
+input; other agents were running, load average 17–22, so provisional):
+
+| | Part 1 | Part 2 |
+|---|---|---|
+| before | 694 µs | 850 µs |
+| after (`uniq!`, Complex) | 776 µs (+12 %) | 956 µs (+12 %) |
+
+`rake 'bench[6]'` right after (load average ~15): part 1 763 µs (naive 1.45 ms), part 2 945 µs
+(naive 1.48 ms). Lines in `day06.rb`: 153 before, 154 after (the 4-tuple constant and three
+helpers became one constant and `orient`; plus the `uniq!` lines and comments).
+
 ## Tests
 
-`bundle exec rake test TEST=test/day06_test.rb` (12 tests, ~300 assertions). The tests run for the
+`bundle exec rake test TEST=test/day06_test.rb` (13 tests, ~310 assertions). The tests run for the
 naive and the optimised version:
 
 - the puzzle example: middle `6`, light `7` → `12,22`, and also all 9 lights of the example
@@ -165,18 +212,26 @@ naive and the optimised version:
 - anchors on one line (the left column): a target on the line has an answer, a target off it
   `nil`;
 - empty lines and `\r\n`;
+- wires listed twice: the example with every wire also written from its other end, the example
+  twice, and every line's first wire repeated (`7-8,8`), plus a random 9 × 9 grid with every wire
+  from both ends: middle `6` / light `7` → `12,22` / the true middle (both versions);
 - **60 random grids** (`Random.new(2026)`, sides 3–15, odd and even): the generator builds a grid
   from random IDs, writes each wire once from a random end and shuffles the lines. The anchors get
-  coordinates from a random matrix out of the 8 and a random offset. Both versions must return the
+  coordinates from a random orientation out of the 8 and a random offset. Both versions must return the
   position and the middle that the generator knows (not just agree with each other, because they
   share `layout` and `place`). The generator skips anchors on one line (`redo`).
 - A check that the tests guard something (verified on the final code): a broken walk (returning
-  the corner) fails 4 tests, `ORIENTATIONS` without flips 5 tests.
+  the corner) fails 4 tests, `ORIENTATIONS` without flips 5 tests (checked with the matrices
+  before 2026-12-12; re-checked with the Complex orientations on 2026-12-12: `product([false])`
+  fails 6 of the 13 tests).
 
 `test/answers_test.rb` checks both parts on the real input against `data/answers.txt`
 (`<answer>` and `<answer>`).
 
 ## Profiling
+
+The profile and memory numbers below are from 2026-12-09, before the `uniq!` pass and the Complex
+spots (the `uniq!` pass allocates little; its cost is in the review above).
 
 `bundle exec rake 'profile[6]'`, stackprof (wall clock, printed via
 `bundle exec stackprof tmp/stackprof-06-partP.dump --text`):
@@ -225,8 +280,11 @@ also runs a regular expression over the string because of Unicode whitespace.
 - **Numbers:** IDs ≤ 2026, coordinates in the tens, no intermediate result comes close to 2⁶³.
   No risk of bignums or Int64 overflow.
 - An array indexed by ID (`graph[id] ||= []`) with gaps (`nil`) and `compact`; `Integer.sqrt`.
-- Destructuring of parameters in a method definition: `def turn((a, b, c, d), (x, y))`. If Spinel
-  cannot handle it, it is enough to rewrite it with indices.
+- Destructuring of parameters in a method definition: `def orient(spot, (rotation, flip))`
+  (until 2026-12-12 `def turn((a, b, c, d), (x, y))`). Spinel handles it.
+- `Complex` (`1i` literals, `conj`, `rect`, `uniq` over Complex values): compiled and checked
+  against CRuby on 2026-12-12 (real input, example, and the real input with every wire from both
+  ends).
 - `&.`, `or return`, endless `def`.
 - Only the naive version: `Hash.new { |hash, light| hash[light] = [] }` (a default block). Whether
   Spinel supports it needs checking; the fast version does not need it. No regex is used anywhere.

@@ -7,11 +7,13 @@ module AdventOfCode
   # is turned and flipped; report where light 2026 lands, as "x,y".
   # Notes and measurements: docs/day06.md.
   module Day06
-    ANCHORS = { 1 => [47, 30], 2 => [29, 59], 3 => [56, 35] }.freeze
+    # A spot on the grid is the Complex number x + yi.
+    ANCHORS = { 1 => Complex(47, 30), 2 => Complex(29, 59), 3 => Complex(56, 35) }.freeze
     TARGET = 2026
 
-    # The 8 ways to turn and flip the grid, as matrices [a, b, c, d]: (x, y) -> (ax + by, cx + dy).
-    ORIENTATIONS = [1, -1].product([1, -1]).flat_map { |p, q| [[p, 0, 0, q], [0, p, q, 0]] }.freeze
+    # The 8 ways to turn and flip the grid. A quarter turn is a multiplication by i and a flip
+    # (y -> -y) is the complex conjugate, so each way is a rotation, with or without a flip first.
+    ORIENTATIONS = [1, 1i, -1, -1i].product([false, true]).freeze
 
     module_function
 
@@ -24,7 +26,7 @@ module AdventOfCode
     def part_two(input) = locate(input, ANCHORS, TARGET)
     def part_two_naive(input) = locate_naive(input, ANCHORS, TARGET)
 
-    # Where `target` sits, given where the anchors ({ light => [x, y] }) are. Separate from
+    # Where `target` sits, given where the anchors ({ light => x + yi }) are. Separate from
     # part_two so the tests can use the example's anchors.
     def locate(input, anchors, target)
       graph = wiring(input)
@@ -44,13 +46,13 @@ module AdventOfCode
     def locate_naive(input, anchors, target)
       grid = grid_naive(wiring_naive(input)) or return
       spots = {}
-      grid.each_with_index { |row, y| row.each_with_index { |light, x| spots[light] = [x, y] } }
+      grid.each_with_index { |row, y| row.each_with_index { |light, x| spots[light] = Complex(x, y) } }
       place(spots, anchors, target)
     end
 
     # The wires as an Array indexed by light ID: wiring[light] lists the lights wired to it, both
-    # ways round (the input names each wire once); nil for IDs that are not lights. IDs are small,
-    # so this beats a Hash, see docs/day06.md.
+    # ways round, each once (`uniq!`: a wire listed from both ends, or twice, must not count twice);
+    # nil for IDs that are not lights. IDs are small, so this beats a Hash, see docs/day06.md.
     def wiring(input)
       graph = []
       input.each_line(chomp: true) do |line|
@@ -65,7 +67,7 @@ module AdventOfCode
           (graph[other] ||= []) << light
         end
       end
-      graph
+      graph.each { |wired| wired&.uniq! }
     end
 
     def square_side(count)
@@ -108,30 +110,29 @@ module AdventOfCode
       top
     end
 
-    # [x, y] of a light in the rows, nil when it is not there.
+    # x + yi of a light in the rows, nil when it is not there.
     def position(rows, light)
       y = rows.index { |row| row.include?(light) } or return
-      [rows[y].index(light), y]
+      Complex(rows[y].index(light), y)
     end
 
-    # Where `target` lands once every anchor sits at its coordinates, as "x,y". `spots` maps
-    # lights to their [x, y] in our own layout. nil when a light is missing, or when the anchors
-    # fit no orientation, or fit several that disagree about the target (anchors in a line).
+    # Where `target` lands once every anchor sits at its spot, as "x,y". `spots` maps lights to
+    # where they are in our own layout. An orientation fits when it moves every anchor by the same
+    # shift. nil when a light is missing, or when the anchors fit no orientation, or fit several
+    # that disagree about the target (anchors in a line).
     def place(spots, anchors, target)
       return unless [target, *anchors.keys].all? { |light| spots[light] }
 
-      landings = ORIENTATIONS.filter_map do |matrix|
-        shifts = anchors.map { |light, spot| subtract(spot, turn(matrix, spots[light])) }.uniq
-        add(turn(matrix, spots[target]), shifts.first) if shifts.one?
+      landings = ORIENTATIONS.filter_map do |orientation|
+        shifts = anchors.map { |light, spot| spot - orient(spots[light], orientation) }.uniq
+        orient(spots[target], orientation) + shifts.first if shifts.one?
       end.uniq
-      landings.first.join(",") if landings.one?
+      landings.first.rect.join(",") if landings.one?
     end
 
-    def turn((a, b, c, d), (x, y)) = [(a * x) + (b * y), (c * x) + (d * y)]
-    def add((x, y), (dx, dy)) = [x + dx, y + dy]
-    def subtract((x, y), (dx, dy)) = [x - dx, y - dy]
+    def orient(spot, (rotation, flip)) = (flip ? spot.conj : spot) * rotation
 
-    # { light => [wired lights] }, both ways round.
+    # { light => [wired lights] }, both ways round, each once.
     def wiring_naive(input)
       graph = Hash.new { |hash, light| hash[light] = [] }
       input.each_line do |line|
@@ -142,7 +143,7 @@ module AdventOfCode
         graph[light.to_i].concat(wired)
         wired.each { |other| graph[other] << light.to_i }
       end
-      graph
+      graph.each_value(&:uniq!)
     end
 
     def grid_naive(graph)

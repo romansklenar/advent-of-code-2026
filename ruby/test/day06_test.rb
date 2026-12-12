@@ -7,7 +7,7 @@ class Day06Test < AdventOfCode::DayTest
 
   # The example grid as drawn in the puzzle, and the anchors the puzzle gives for it.
   EXAMPLE_GRID = [[4, 9, 2], [1, 6, 5], [3, 8, 7]].freeze
-  EXAMPLE_ANCHORS = { 1 => [11, 20], 2 => [10, 22], 3 => [12, 20] }.freeze
+  EXAMPLE_ANCHORS = { 1 => Complex(11, 20), 2 => Complex(10, 22), 3 => Complex(12, 20) }.freeze
 
   def test_part_one_example
     assert_part 1, 6, example
@@ -51,12 +51,12 @@ class Day06Test < AdventOfCode::DayTest
 
   def test_missing_lights
     assert_location nil, example, EXAMPLE_ANCHORS, 10
-    assert_location nil, example, EXAMPLE_ANCHORS.merge(10 => [0, 0]), 7
+    assert_location nil, example, EXAMPLE_ANCHORS.merge(10 => Complex(0, 0)), 7
     assert_location nil, "", EXAMPLE_ANCHORS, 7
   end
 
   def test_anchors_that_fit_no_orientation
-    twice_as_far = EXAMPLE_ANCHORS.merge(2 => [9, 24])
+    twice_as_far = EXAMPLE_ANCHORS.merge(2 => Complex(9, 24))
 
     assert_location nil, example, twice_as_far, 7
   end
@@ -64,7 +64,7 @@ class Day06Test < AdventOfCode::DayTest
   def test_anchors_in_a_line
     # 4, 1 and 3 form the left column: mirroring along it keeps them in place. The lights on that
     # line still have one answer, the others have two.
-    column = { 4 => [0, 0], 1 => [0, 1], 3 => [0, 2] }
+    column = { 4 => Complex(0, 0), 1 => Complex(0, 1), 3 => Complex(0, 2) }
 
     assert_location "0,1", example, column, 1
     assert_location nil, example, column, 6
@@ -75,6 +75,21 @@ class Day06Test < AdventOfCode::DayTest
 
     assert_part 1, 6, input
     assert_location "12,22", input, EXAMPLE_ANCHORS, 7
+  end
+
+  # The puzzle names each wire once, but nothing breaks if a wire comes from both ends (`1-2` and
+  # `2-1`), twice in one list (`1-2,2`) or on a repeated line: the corner and edge tests count wires.
+  def test_tolerates_wires_listed_twice
+    from_the_other_end = "8-7\n9-6\n8-6\n4-1\n6-1\n7-5\n6-5\n2-5\n2-9\n4-9\n1-3\n3-8"
+    first_wire_twice = example.gsub(/-(\d+)/, '-\\1,\\1') # 7-8,8 and so on
+    [[example, from_the_other_end].join("\n"), [example, example].join("\n"), first_wire_twice].each do |input|
+      assert_part 1, 6, input
+      assert_location "12,22", input, EXAMPLE_ANCHORS, 7
+    end
+
+    input, grid = random_grid(Random.new(8), 9, both_ends: true)
+
+    assert_part 1, middle_of(grid), input
   end
 
   def test_both_versions_find_the_true_spot_on_random_grids
@@ -99,12 +114,15 @@ class Day06Test < AdventOfCode::DayTest
   end
 
   # A side x side grid of distinct random IDs (always including 1, 2 and 3), written the way the
-  # puzzle does: every wire once, from a random end, lines shuffled.
-  def random_grid(random, side)
+  # puzzle does: every wire once, from a random end, lines shuffled. `both_ends:` lists every wire
+  # from both of its ends instead.
+  def random_grid(random, side, both_ends: false)
     ids = ([1, 2, 3] + (4..(side * side * 4)).to_a.sample(side * side, random: random)).first(side * side)
     grid = ids.shuffle(random: random).each_slice(side).to_a
-    lines = wires_of(grid).group_by { |wire| wire.shuffle!(random: random).first }.map do |light, wires|
-      "#{light}-#{wires.map(&:last).join(',')}"
+    wires = wires_of(grid).map { |wire| wire.shuffle(random: random) }
+    wires += wires.map(&:reverse) if both_ends
+    lines = wires.group_by(&:first).map do |light, from_light|
+      "#{light}-#{from_light.map(&:last).join(',')}"
     end
     [lines.shuffle(random: random).join("\n"), grid]
   end
@@ -119,17 +137,18 @@ class Day06Test < AdventOfCode::DayTest
   def middle_of(grid) = (grid[grid.size / 2][grid.size / 2] if grid.size.odd?)
 
   def spots_of(grid)
-    grid.each_with_index.flat_map { |row, y| row.each_with_index.map { |light, x| [light, [x, y]] } }.to_h
+    grid.each_with_index.flat_map { |row, y| row.each_with_index.map { |light, x| [light, Complex(x, y)] } }.to_h
   end
 
-  def in_a_line?((ax, ay), (bx, by), (cx, cy)) = (bx - ax) * (cy - ay) == (by - ay) * (cx - ax)
+  # The cross product of the two steps from the first spot is zero.
+  def in_a_line?(first, second, third) = ((second - first).conj * (third - first)).imaginary.zero?
 
   # Anchors 1, 2, 3 under a random orientation and shift, a random target and where it truly lands.
   def random_orientation(random, spots)
-    matrix = solution::ORIENTATIONS.sample(random: random)
-    shift = [random.rand(-50..50), random.rand(-50..50)]
-    land = ->(light) { solution.add(solution.turn(matrix, spots[light]), shift) }
+    orientation = solution::ORIENTATIONS.sample(random: random)
+    shift = Complex(random.rand(-50..50), random.rand(-50..50))
+    land = ->(light) { solution.orient(spots[light], orientation) + shift }
     target = spots.keys.sample(random: random)
-    [[1, 2, 3].to_h { |light| [light, land.call(light)] }, target, land.call(target).join(",")]
+    [[1, 2, 3].to_h { |light| [light, land.call(light)] }, target, land.call(target).rect.join(",")]
   end
 end
