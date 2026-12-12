@@ -2,7 +2,7 @@
 
 Solution: [`lib/advent_of_code/day07.rb`](../lib/advent_of_code/day07.rb) ·
 tests: [`test/day07_test.rb`](../test/day07_test.rb) · benchmark: [`bench/day07.rb`](../bench/day07.rb) ·
-Rust version: [`docs/day07.md`](../../docs/day07.md)
+Rust version: [`rust/docs/day07.md`](../../rust/docs/day07.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

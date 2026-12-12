@@ -6,7 +6,7 @@ days 1–9 one after another, nothing else running (load average 1.8–2.1). Rub
 This is the baseline CRuby measurement for the later comparison with Spinel (agreed: CRuby + YJIT
 vs. Spinel, the variant without YJIT is not measured).
 
-Rust: final criterion medians from `../../docs/dayNN.md` (sequential re-measurement after
+Rust: final criterion medians from `../../rust/docs/dayNN.md` (sequential re-measurement after
 simplification, 2026-12-08, day 9 from 2026-12-09). The algorithms differ (we wrote Ruby again
 from scratch), so the Ruby/Rust ratio compares whole solutions, not the languages on the same code.
 

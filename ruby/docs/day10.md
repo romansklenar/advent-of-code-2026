@@ -2,7 +2,7 @@
 
 Solution: [`lib/advent_of_code/day10.rb`](../lib/advent_of_code/day10.rb) ·
 tests: [`test/day10_test.rb`](../test/day10_test.rb) · benchmark: [`bench/day10.rb`](../bench/day10.rb) ·
-Rust version: [`docs/day10.md`](../../docs/day10.md)
+Rust version: [`rust/docs/day10.md`](../../rust/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -242,7 +242,7 @@ answers (<answer> and <answer> here) is far from the limit too.
 
 ## Comparison with Rust
 
-The Rust solution (`docs/day10.md`) also ends with A\* over packed joint positions and a bucket
+The Rust solution (`rust/docs/day10.md`) also ends with A\* over packed joint positions and a bucket
 queue, but with the "farthest robot" estimate only and a `u128` key; it takes 12.5 ms for
 part 2. Ruby with pair tables expands far fewer positions in region 2 (1,597 vs 59,746), and still
 needs ~80 ms, most of it in region 5 (2 robots, 132,375 expansions), where neither language has a
