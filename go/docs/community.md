@@ -84,7 +84,7 @@ single community source (erik).
    and does not check exactness; ours is a checked similarity.
 7. **Day 7.** Forward propagation (dbut2, pemoreau) finds one target and not the other, as our
    doc's rejected attempt says. erik uses float64 with truncation; shraddhaag an LP solver over
-   cgo that drops minus signs. Only ours and ayoub's are exact.
+   cgo whose number helper ignores non-numeric characters (so, most likely, minus signs too). Only ours and ayoub's are exact.
 8. **Day 8.** erik maps a whole window back at once (the run mapping of our Rust and Ruby ports);
    ours maps letter by letter, which for a 16-letter password costs nothing measurable.
 9. **Day 9.** Part one is equivalent everywhere; dbut2's 30-line sweep is the simplest correct

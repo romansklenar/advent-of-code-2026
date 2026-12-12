@@ -34,6 +34,9 @@ wins, which reads like a sort key `(count, id)`.
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (2,018 lines, 500 distinct IDs), `go test -bench -benchmem`,
 load average ≈ 7 (other sessions running, so provisional):
 

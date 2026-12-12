@@ -68,6 +68,9 @@ in the worst case: Hamiltonian cycles are NP-complete in general).
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (140 × 140), `go test -bench . -benchmem`, load average
 ≈ 11–17 (other agents running, so **provisional**):
 
@@ -107,7 +110,8 @@ below about a millisecond).
 
 ## Profiling
 
-`make profile DAY=09` (all four benchmarks together):
+`make profile DAY=09` (all four benchmarks together; profiled before the `/simplify` pass, so the
+shares describe the earlier code):
 
 - **CPU:** the naive `board.prune` dominates (≈ 37 %, called from the sweeps); the optimised
   `solver.run` with its branch-free `solver.prune` is ≈ 23 % plus `push`/`set` ≈ 11 %. Runtime
@@ -137,7 +141,7 @@ below about a millisecond).
   fallback is exercised; plus 300 boards of random tiles (mostly contradictory);
 - the accepted answers on the real input (skipped without it).
 
-Breaking the optimised version on purpose: a missing direction in `prune` fails six tests.
+Breaking the optimised version on purpose (before the `/simplify` pass): a missing direction in `prune` fails six tests.
 Allowing any loop to close in `join` is not caught, nor is dropping the short-loop rule: each
 check alone keeps the answers right (the short-loop rule removes the closing edge before it can be
 joined; without it, the closure check rejects short loops and the search does the rest, 256 ms).

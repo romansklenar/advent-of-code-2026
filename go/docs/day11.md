@@ -70,6 +70,9 @@ Both were measured on the real input with a throwaway test before the span versi
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (185 instructions, 93 guarded, 73 mirrors),
 `go test -bench . -benchmem -count 3`. The load average was ≈ 9–11 (other agents running), so
 these numbers are **provisional**:

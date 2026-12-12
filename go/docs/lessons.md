@@ -23,8 +23,9 @@ sequential measurement and a comparison with community solutions. Numbers are in
   background work), while Rust uses flat arrays. Where Go matches Rust (days 2, 5, 8) the code
   is table lookups and integer loops with zero allocations.
 - **PGO is not a free win.** On the whole set it changed nothing (1.00×); it sped day 3 part two
-  up by 1.22× and slowed day 6 down by 1.4×, because a different inlining decision made an
-  iterator closure (`strings.SplitSeq`) escape to the heap: 17 → 6,297 allocations per call.
+  up by 1.22× and slowed day 6 down by 1.4×: 17 → 6,297 allocations per call, all in
+  `strings.SplitSeq` inside `parse`, most likely because the profile changed an inlining
+  decision and the iterator's closure escaped (a hypothesis; the allocations are measured).
 
 ## 2. Writing it from scratch again paid off
 
@@ -49,10 +50,11 @@ sequential measurement and a comparison with community solutions. Numbers are in
   removed special cases from four days.
 - **`testing.B.Loop` + `-benchmem` + pprof are enough.** No external benchmark library was
   needed; `b.ReportAllocs()` made allocation counts the main optimisation signal, as in Ruby.
-- **Iterators are allocation-free only while inlined**: `strings.FieldsSeq`, `strings.Lines`
-  and `SplitSeq` read well and cost nothing, until the compiler decides not to inline (PGO,
-  or a closure passed somewhere that escapes: day 6's first `/simplify` version gained one
-  allocation per call from an escaping helper closure).
+- **Allocation-free code depends on inlining and escape analysis.** `strings.FieldsSeq`,
+  `strings.Lines` and `SplitSeq` read well and cost nothing while they are inlined; once
+  something escapes they allocate (most likely what PGO caused on day 6, see above). Day 6's
+  first `/simplify` version gained one allocation per call from a helper closure that escaped
+  into a struct; a plain function fixed it.
 - **Overflow is silent in Go.** Unlike Rust's debug checks, `int` wraps. The review found
   day 1 returning a wrapped product; the port now has `aoc.Mul/Add/Sub` (tested against
   `math/big`) and returns `aoc.ErrOverflow` instead of a wrong number.

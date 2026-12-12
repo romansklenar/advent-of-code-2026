@@ -55,6 +55,9 @@ off.
 
 ## Measurements
 
+The numbers below were taken while the day was written (often under load from parallel agents).
+The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+
 Go 1.27.5, Apple M4 Pro, real input (seed of 8 letters, password of 16 letters), `go test -bench .
 -benchmem`, load average ≈ 12–16 (other agents running, so **provisional**):
 
@@ -79,7 +82,7 @@ variant was tried, so there is no rejected attempt with numbers for this day.
 
 ## Profiling
 
-`make profile DAY=08`:
+`make profile DAY=08` (profiled before the `/simplify` pass; the shares may have moved a little):
 
 - **CPU:** `letterAt` and `letterAtLinear` take ≈ 23 % each; the linear walk takes as much time as
   the closed form although its benchmark runs ≈ 250,000× fewer iterations. Then the runtime
@@ -102,7 +105,7 @@ random seeds and windows where the optimised part one must agree with the naive 
 30th for part two, with a password of 1–3 letters, since the naive part two takes ≈ 8 ms per
 letter), and the accepted answers on the real input (skipped without it).
 
-Breaking the optimised version on purpose: an off-by-one in the jump of `letterAt` fails the
+Breaking the optimised version on purpose (before the `/simplify` pass): an off-by-one in the jump of `letterAt` fails the
 example and the back-mapping tests (some positions then never reach the seed, so the run also hits
 the test timeout); an off-by-one in `solve` fails five tests. Removing the downward ±1 correction
 is not caught: `math.Sqrt` does not overshoot for the positions we test. It stays as a guard,
