@@ -194,3 +194,9 @@ the whole array, whereas CRuby stops at the first truthy element. `normalise` ca
 (`rake 'spinel:bench[11]'`, load average ≈ 8–9, provisional.) As on other days, Spinel gains
 most on the `fast` variant (Integer arrays and blocks over Integers), and is slower on part 1,
 which is all regular expressions.
+
+## Sequential re-measurement
+
+The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+and [`spinel.md`](spinel.md).

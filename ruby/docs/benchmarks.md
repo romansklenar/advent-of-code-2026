@@ -33,6 +33,29 @@ from scratch), so the Ruby/Rust ratio compares whole solutions, not the language
 
 All 9 days together (optimised versions, both parts): Ruby ≈ 31 ms, Rust ≈ 1.6 ms.
 
+## Days 10–12 (2026-12-12)
+
+Added on 2026-12-12 and measured the same way (`bundle exec rake 'bench[N]'`, days 10–12 one
+after another, Ruby 4.0.10 with `--yjit`, real inputs), but on a busier machine: load average
+3.9–4.4 (other sessions running), so these numbers are a few percent pessimistic next to the
+table above. Day 12 has only part 1. Rust: the final criterion numbers from
+`../../rust/docs/dayNN.md`.
+
+| Day | Part | Ruby naive | Ruby optimised | Ruby fast | speed-up naive → optimised | Rust | optimised Ruby / Rust |
+|---|---|---|---|---|---|---|---|
+| 10 | 1 | 1.11 ms | 940 µs | – | 1.2× | 19.0 µs | 49× |
+| 10 | 2 | 1.11 s | 72.3 ms | 60.6 ms | 15× | 12.5 ms | 5.8× |
+| 11 | 1 | – | 94.9 µs | – | – | 1.97 µs | 48× |
+| 11 | 2 | 86.1 ms | 10.8 ms | 3.01 ms | 8.0× | 0.97 ms | 11× |
+| 12 | 1 | 670 ms | 158 ms | 152 ms | 4.2× | 7.7 ms | 21× |
+
+- The fast variants gain 1.19× (day 10), 3.6× (day 11, a flat array of bounds instead of
+  `Range` objects) and 1.04× (day 12).
+- Day 10 part 1 and day 11 part 1 are mostly parsing, so their naive and optimised versions
+  differ little (day 11 part 1 has only one version).
+- All 12 days together (optimised versions, every part): Ruby ≈ 274 ms, Rust ≈ 23 ms. Days 10
+  and 12 dominate both.
+
 ## Fast variants (`part_X_fast`, days 1–4)
 
 The user's decision of 2026-12-09: keep both, the readable optimised version and the fastest

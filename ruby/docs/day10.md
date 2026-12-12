@@ -247,3 +247,9 @@ queue, but with the "farthest robot" estimate only and a `u128` key; it takes 12
 part 2. Ruby with pair tables expands far fewer positions in region 2 (1,597 vs 59,746), and still
 needs ~80 ms, most of it in region 5 (2 robots, 132,375 expansions), where neither language has a
 better estimate.
+
+## Sequential re-measurement
+
+The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+and [`spinel.md`](spinel.md).

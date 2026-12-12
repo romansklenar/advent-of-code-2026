@@ -228,3 +228,9 @@ most 6.3 · 10¹⁷ on our input (measured), 14.7× below 2⁶³. Two more expan
 templates, would overflow it in Spinel. CRuby would switch to Bignums and stay correct. The
 readable and naive versions only ever add distances, so they would overflow only near 2⁶³
 steps.
+
+## Sequential re-measurement
+
+The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+and [`spinel.md`](spinel.md).

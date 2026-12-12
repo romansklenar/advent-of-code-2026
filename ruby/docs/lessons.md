@@ -1,4 +1,4 @@
-# What we learnt: the Ruby version and Spinel (2026-12-09)
+# What we learnt: the Ruby version and Spinel (2026-12-09, days 10–12 on 2026-12-12)
 
 Summary of the experiment: days 1–9 written again from scratch in Ruby (with tests, benchmarks
 and optimisation), then compiled with the Spinel AOT compiler and compared with CRuby + YJIT and
@@ -75,6 +75,12 @@ The order of magnitude of the levers, measured on the same tasks:
 - **The binaries' correctness can be verified even without tests.** Minitest is a gem, so it
   does not run in Spinel. `rake spinel:check` therefore compares the binaries' answers with
   CRuby on all inputs and examples. Edge cases from the tests are not verified in Spinel.
+
+- **Days 10–12 (added 2026-12-12) confirmed it.** All three compiled unchanged; Spinel gains
+  1.1–5.4× warm. Memory-heavy searches (day 10's A\*, like day 9) gain least, a `while` loop
+  over a flat Integer array (day 11 fast) gains most. One more CRuby-cheap, Spinel-expensive
+  method: `Array#any?` without a block scans the whole array, which made day 11's naive
+  version 40× slower until it checked `first`/`last` instead.
 
 ## 5. Measurement: first be clear about what is measured
 
