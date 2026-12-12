@@ -190,7 +190,7 @@ On a valid odd square grid they agree (tests). They differ on invalid inputs:
 
 ### Result
 
-On our input, light `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted light, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
 
@@ -287,7 +287,7 @@ computation.
 
 ### Verifying the answer
 
-- `cargo solve 6 --release`: `<answer>`; the naive and final versions give the same on the real
+- `cargo solve 6 --release`: the accepted answer; the naive and final versions give the same on the real
   input (the benchmark checks this with an `assert` before measuring, both
   `locate_naive == locate` and `part_two_naive == part_two`).
 - **Independent script** in Python (run with `python3 -I`, kept only outside the repository): its
@@ -410,7 +410,7 @@ new ones):
 
 ### Result
 
-On our input light `2026` lies at `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted position of light `2026`, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Simplification (2026-12-08)
 

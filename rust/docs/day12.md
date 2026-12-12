@@ -108,7 +108,7 @@ while inserting the edges.
 1. **Brute force on the real input:** BFS on the built map gave 1,216 steps for 0 expansions and
    36,418 steps for 1 expansion, the same as the hierarchical computation.
 2. **A Python prototype** (the same idea, independent code, ports as dictionaries) gave 40 and
-   19,472,200 on the example and the same `<answer>` on the input.
+   19,472,200 on the example and the same answer on the input.
 3. **Example:** brute force and the hierarchy for 0, 1 and 2 expansions, the hierarchy also for
    eight.
 
@@ -174,4 +174,4 @@ run therefore did not press it and left it to the user. The user pressed it on 2
 
 ## Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-12).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-12).

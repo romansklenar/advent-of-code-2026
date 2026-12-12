@@ -54,7 +54,7 @@ the same number on the input.
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-11).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-11).
 
 ## Part 2
 
@@ -106,7 +106,7 @@ Complexity: O(n · m log m), where m is the number of intervals (sorting in ever
 1. **Brute force on the example:** all 40 numbers in the window ±20,000 (412 to 507) lie in the found
    intervals.
 2. **Python:** its own backward computation (a different representation, Python integers, ∞ as 10⁴⁰)
-   gave the same 74,860 intervals and the sum `<answer>`.
+   gave the same 74,860 intervals and the same sum.
 3. **Checking the bounds with forward runs:** for each of the 74,860 intervals the program gave 2026
    at both ends and at 50 random points inside, and a different value just past both ends. This
    verifies that the intervals are neither too wide nor cut short.

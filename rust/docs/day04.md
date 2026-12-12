@@ -215,7 +215,7 @@ first valid `p` and the upper bound is the length of the code. It brought no new
 
 ### Result
 
-On our input `<answer>` instructions (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted number of instructions, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
 
@@ -254,16 +254,16 @@ formulation from part 1 holds unchanged, only the code is no longer short. The e
 puzzle (14 lines, 70 characters after joining) → `16` (`data/examples/04-2.txt`).
 
 Our input after joining: **20,000 positions**, of which 6,573 are known colours (33 %), the rest
-`?`. The colours are represented roughly evenly (1,010–1,152 occurrences each). The answer is
-<answer>, so a naive search has <redacted> invalid candidates `p` and one valid one.
+`?`. The colours are represented roughly evenly (1,010–1,152 occurrences each). The answer `p` is
+in the low thousands, so a naive search has `p − 1` invalid candidates and one valid one.
 
 ### Where the work is (measured with a Python script, before optimising)
 
 - **Invalid `p` fail immediately.** When we go class by class (positions `r, r+p, r+2p, …`) and
-  stop at the first conflict, <redacted> of the <redacted> invalid `p` already fail in class 0, 65 in
-  class 1 and 5 in class 2. All <redacted> together inspect only **34,750 positions** (on average ~19
+  stop at the first conflict, 96 % of the invalid `p` already fail in class 0, 3.5 % in
+  class 1 and 0.3 % in class 2. All of them together inspect only **34,750 positions** (on average ~19
   per `p`).
-- **A valid `p` must go through everything:** verifying <answer> means reading all 20,000 positions.
+- **A valid `p` must go through everything:** verifying the answer means reading all 20,000 positions.
 - The order matters: if instead of class by class we went position by position from left to right
   (`i = 0, 1, 2, …`, class `i mod p`), we would find the conflict only after ~950 positions on
   average, **1,779,016** inspected positions in total, i.e. 51× more.
@@ -279,7 +279,7 @@ as possible.
 2. **Candidates `p = 1, 2, …`**, the first that passes both checks is the answer (`p = length`
    always passes):
    - **Cheap filter** (`classes_fit`): only the first `PREFIX_CLASSES = 4` classes, each with step
-     `p` (`step_by`), stopping at the first conflict. On our input it rules out all <redacted> invalid
+     `p` (`step_by`), stopping at the first conflict. On our input it rules out all `p − 1` invalid
      `p`.
    - **Full check** (`period_fits`): we split the code into chunks of length `p` (`chunks(p)`).
      Position `j` in each chunk belongs to class `j`, so an array `slots` of length `p` is enough
@@ -319,8 +319,8 @@ O(n) check. Memory O(n): the joined code + the `slots` array of `p` bytes.
 |---|---|---|
 | `flatten` (joining + codes) | 15.7 | 15.5 |
 | `min_period_naive` on the joined code (search in the naive version) | 37.2 | 37.8 |
-| verifying only the answer `p = <answer>`: by class (`classes_fit` over all classes) | 11.0 | 11.5 |
-| verifying only the answer `p = <answer>`: by chunk (`period_fits`) | **0.81** | **0.81** |
+| verifying only the answer `p`: by class (`classes_fit` over all classes) | 11.0 | 11.5 |
+| verifying only the answer `p`: by chunk (`period_fits`) | **0.81** | **0.81** |
 | whole search: by class only (step 2) | 20.8 | 20.2 |
 | whole search: by chunk only (no filter) | 99.2 | 99.6 |
 | whole search: filter of 1 class + chunks | 15.6 | 15.6 |
@@ -336,8 +336,8 @@ Why, and what we learnt:
   character check via `contains` (a pass over seven bytes for every byte), just as in part 1. The
   `CODE` table does the same in ~16 µs.
 - **Verifying the valid `p` by chunk is 14× faster than by class** (0.81 vs. 11 µs, the same work:
-  20,000 positions). By class it is <answer> short loops of ~11 elements, with a branch on every
-  element and a jump of <answer> bytes. By chunk it is 11 passes over an array of <answer> bytes,
+  20,000 positions). By class it is `p` short loops of ~11 elements, with a branch on every
+  element and a jump of `p` bytes. By chunk it is 11 passes over an array of `p` bytes,
   contiguous and branch-free. Hypothesis: the compiler vectorised the loop (16 bytes at a time).
   0.81 µs for 20,000 positions is ~0.04 ns per position, which would hardly be possible without
   SIMD. But we did **not check** the generated machine code.
@@ -349,7 +349,7 @@ Why, and what we learnt:
   are enough); 16 classes bring nothing more. We chose 4: a small margin for other inputs, with no
   measurable cost.
 - **Joining now dominates** (`flatten`, ~16 µs of ~25 µs). The search costs ~10 µs, of which
-  ~9 µs is the filter for the <redacted> invalid `p` (~5 ns per candidate).
+  ~9 µs is the filter for the `p − 1` invalid candidates (~5 ns per candidate).
 
 #### Rejected attempts
 
@@ -370,13 +370,13 @@ build instead of 48.7 µs, while `part_one` was 44.5 µs as before. This is anot
 
 ### Verifying the result
 
-- `part_two_naive` and `part_two` both give `<answer>` on the real input (the benchmark checks this via
+- `part_two_naive` and `part_two` both give the accepted answer on the real input (the benchmark checks this via
   `assert_eq!` before measuring).
 - An independent Python script (outside the repository) in two other ways: (1) it builds the list
-  of <answer> instructions from the known colours of the individual classes, unrolls it to 20,000
+  of `p` instructions from the known colours of the individual classes, unrolls it to 20,000
   positions and checks every known colour; (2) a completely different algorithm: all bad shifts via
   bit masks of the colours (Python big integers) and then a sieve over the multiples. Both give
-  <answer>, and 16 on the example.
+  the accepted answer, and 16 on the example.
 
 ### Tests
 
@@ -407,7 +407,7 @@ build instead of 48.7 µs, while `part_one` was 44.5 µs as before. This is anot
   - 24,038 B (in the report an allocation via `Vec::with_capacity`): `flatten` reserves
     `input.len()` bytes (the whole input). The line endings (4,038 B) are not written into it, so
     ~16 % stays unused; one allocation instead of growing step by step.
-  - <answer> B (in the report an allocation via `reserve`, i.e. `extend_from_slice`): the `slots`
+  - `p` B (in the report an allocation via `reserve`, i.e. `extend_from_slice`): the `slots`
     array for the full check, exactly `p` = the answer. That this is the only other allocation
     confirms that no smaller `p` passed the filter. Otherwise `slots` would have been allocated
     earlier with a smaller capacity and then grown (more blocks).
@@ -431,7 +431,7 @@ build instead of 48.7 µs, while `part_one` was 44.5 µs as before. This is anot
 
 ### Result
 
-On our input `<answer>` instructions (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted number of instructions, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Simplification (2026-12-08)
 

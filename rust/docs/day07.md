@@ -26,7 +26,7 @@ names get resolved), and the rules can form cycles (`B` from `C`, `C` from `B`).
 appeared a second time (`if rules.insert(name, rule).is_some() { return None; }`). On the real
 input `part_one` therefore printed no answer; the recursion itself never failed, it never even
 ran. Diagnosis:
-1. an independent computation in Python with exact fractions gave `<answer>`;
+1. an independent computation in Python with exact fractions gave the same answer;
 2. `uniq -d` on the names showed 192 repeated names;
 3. forward propagation in Python confirmed that no two rules contradict each other.
 
@@ -235,7 +235,7 @@ silently overflowed in release.
 
 ### Result
 
-On our input `<answer>` (also verified independently in Python with exact fractions;
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (also verified independently in Python with exact fractions;
 accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
@@ -555,7 +555,7 @@ Rust (naive and final versions) and Python give the same answer.
 
 ### Result
 
-On our input `<answer>` (naive == final; independently verified in Python with exact
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (naive == final; independently verified in Python with exact
 fractions; **accepted on adventofcode.com on 2026-12-08**).
 
 ## Shared code and overflow fix (code review, 2026-12-08)

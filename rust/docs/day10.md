@@ -62,11 +62,12 @@ not pay off.
 ### Independent verification
 
 A Python script (`python3 -I`) works differently: it finds the components, checks that each has
-one robot and one shelter, and adds up the BFS distances between them. The result is the same: <redacted>, product `<answer>`.
+one robot and one shelter, and adds up the BFS distances between them. The result is the same: the
+same distance for every region and the same product.
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-10).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-10).
 
 ## Part 2
 
@@ -102,7 +103,7 @@ Layer-by-layer breadth-first search with an `FxHashSet` of visited states. The g
 shelter) is checked as soon as a state is inserted. It is correct and simple, but the number of
 reachable states grows exponentially with the number of robots. The second region (12 robots, each
 in a maze of 17 tiles, 17¹² ≈ 5.8 · 10¹⁴ possible states) took **62 s**. The whole computation took
-63.5 s, and the answer `<answer>` was correct.
+63.5 s, and the answer was correct.
 
 ### Independent verification before submitting
 
@@ -110,7 +111,7 @@ The whole second region could not be computed directly in Python, so the verific
 parts:
 
 1. **Regions 1, 3, 4 and 5:** a separate BFS in Python (a different representation: tuples, tiles
-   numbered by BFS) gave <redacted>. I simulated the command sequences it found directly on
+   numbered by BFS) gave the same minimum for each of them. I simulated the command sequences it found directly on
    the grid, and all of them end with the robots in shelters.
 2. **Lower bound for region 2:** the minimum for any subset of robots is a lower bound for the whole
    region. I greedily kept adding the robot that raised the subset minimum the most. A subset of 7
@@ -119,7 +120,7 @@ parts:
    shelter found the sequence `DDDDRRDDRUULLUURRRDRDDLLDDRR` (28 commands). A simulation on the
    grid confirmed it.
 
-Both the lower and the upper bound are 28, so the product <redacted> = `<answer>` is
+Both the lower and the upper bound are 28, so the product of the five region minima (the accepted answer) is
 verified.
 
 ### Algorithm 2: IDA* (`broadcast_ida`, the version in the part two commit)
@@ -210,7 +211,7 @@ stands. Now the tiles are ordered by distance from the robot.
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-10).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-10).
 
 ## Tests
 

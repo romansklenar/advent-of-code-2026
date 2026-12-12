@@ -91,7 +91,7 @@ Why, and what we learnt:
 
 ### Result
 
-On our input `<answer>` squares (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted number of squares, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Sequential re-measurement
 
@@ -225,7 +225,7 @@ Why, and what we learnt:
 - An independent Python script (outside the repository) with a **different algorithm**: every pair
   of trees as a *diagonal*; from the midpoint and half the diagonal rotated by 90° it computes the
   other two corners and looks them up in a set; every square has 2 diagonals, hence result / 2. It
-  also gives `<answer>` and matches the examples from the puzzle (6, 6, 5, 196, 1).
+  also gives the accepted answer and matches the examples from the puzzle (6, 6, 5, 196, 1).
 
 ### Tests
 
@@ -266,7 +266,7 @@ Compared to part 1 (4,536 B, 2 allocations) only two extra copies of the map wer
 
 ### Result
 
-On our input `<answer>` squares (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted number of squares, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Simplification (2026-12-08)
 

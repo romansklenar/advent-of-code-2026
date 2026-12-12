@@ -95,7 +95,7 @@ remain (a greedy rule). Compute how far the program rearranged this way travels,
 red. Example from the puzzle `rybryb` → `rrbbyy` → `32`; further examples `vrvbvg` → 33,
 `groovyyoyo` → 55, `roygbvroygbvroygbv` → 103.
 
-Our input: <redacted> instructions, colours r, o, g, b, v (there is no yellow in it).
+Our input: colours r, o, g, b, v (there is no yellow in it).
 
 ### Algorithm (final: a closed formula)
 
@@ -117,8 +117,8 @@ distance from red backwards to the last visited colour, i.e. to the lowest non-r
 > **result = 6 · n − (6 − c)**, or **6 · n** when the program contains only red.
 
 Check on the examples: `rybryb` has n = 6 and lowest colour y (c = 2), so 36 − 4 = 32.
-`groovyyoyo` has n = 10 and o (c = 1), so 60 − 5 = 55. Our input contains orange:
-6 · <redacted> − 5 = **<answer>**.
+`groovyyoyo` has n = 10 and o (c = 1), so 60 − 5 = 55. Our input contains orange, so its answer is 6 · n − 5
+(the value is in the gitignored `data/answers.txt`).
 
 So we only need to know the **number of instructions** and **which colours occur**. We do not even
 need to build the rearranged program. Complexity O(n) (one pass for the count and the letter
@@ -184,12 +184,12 @@ all four versions (`part_two`, `part_two_histogram`, `part_two_counts`, `part_tw
 
 ### Verifying the result
 
-- On the real input all four versions give `<answer>` (the benchmark checks this with `assert_eq!`
+- On the real input all four versions give the accepted answer (the benchmark checks this with `assert_eq!`
   before measuring).
 - An independent Python script (outside the repository, run with `python3 -I`) literally simulates
   the greedy rule over a list of the remaining letters, verifies the four examples from the puzzle
-  and also returns `<answer>` on the input.
-- Manual calculation with the formula: 6 · <redacted> − 5 = <answer>.
+  and also returns the accepted answer on the input.
+- Manual calculation with the formula 6 · n − 5 gives the same value.
 
 ### Benchmark and profiling
 
@@ -199,7 +199,7 @@ all four versions (`part_two`, `part_two_histogram`, `part_two_counts`, `part_tw
 - `cargo time 2`: part 1 and part 2 both 1.2 µs.
 - `cargo solve 2 --dhat`: `dhat-heap-02-part2.json` shows **0 B in 0 allocations**. The final
   version only keeps a mask and a counter on the stack. (The naive version would allocate a
-  `Vec<usize>` with the remaining colours, an estimated <redacted> × 8 B. That is a calculation,
+  `Vec<usize>` with the remaining colours, an estimated n × 8 B. That is a calculation,
   not a measurement: DHAT profiles only `part_two`.)
 
 ### Open questions
@@ -212,7 +212,7 @@ all four versions (`part_two`, `part_two_histogram`, `part_two_counts`, `part_tw
 
 ### Result
 
-On our input `<answer>` (accepted on adventofcode.com on 2026-12-08).
+On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-08).
 
 ## Simplification (2026-12-08)
 
