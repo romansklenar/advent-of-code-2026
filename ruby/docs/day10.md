@@ -42,8 +42,9 @@ the robot is tile 0 of its room, and then a `Room` holds:
   from all shelters at once; nil when the room has none);
 - `shelters`: the room's shelter tiles.
 
-`flood` raises `ArgumentError` when it meets a second robot: two robots in one room are outside
-our model (they could block each other, see "Model limits").
+`flood` raises `ArgumentError` when it meets a second robot. **One robot per room is an
+assumption about the input**, not something the task guarantees: our input and the example
+satisfy it, and the code checks it rather than silently giving a wrong answer (see "Model limits").
 
 **Part 1:** `rooms.sum { |room| room.distances[0] }` per region, nil when a robot has no shelter.
 O(tiles) per region.
@@ -77,9 +78,15 @@ space is the product of the room sizes); in practice A\* with these estimates ex
 
 ### Model limits (deliberate)
 
-- **One robot per room.** Two robots in one room raise `ArgumentError` in *both* parts. Part 1
-  could ignore collisions and solve an assignment problem (the Rust version does, with a bitmask
-  DP), but part 2 cannot, and our input never has it. We prefer one model for both parts.
+- **One robot per room (an input assumption).** Two robots in one room raise `ArgumentError` in
+  *both* parts, so a general input with shared rooms is rejected, not solved. Part 1 has a known
+  general solution: the robots are interchangeable and blocking does not change the total (two
+  robots that would pass each other can swap roles), so it is a minimum-cost assignment of robots
+  to shelters. The Rust version solves it with a bitmask DP; raul-glezz's Ruby solution
+  (`Day_10_Icy_Expanse/icy_expanse.rb`, lines 28–77) with the Hungarian algorithm. Part 2 has no
+  such shortcut (robots in one room block each other under a shared instruction), and our input
+  never has a shared room, so we keep one model for both parts. We did not add the assignment for
+  part 1 alone: about 50 lines of index bookkeeping for a case the input does not contain.
 - **A room without a shelter** gives nil in both parts; **a region without robots** needs
   0 instructions, so the product is 0 (the literal reading of the task); **no region at all**
   (empty input) gives nil.
@@ -109,7 +116,7 @@ benchmarks (up to 19 during an early measurement, which we repeated). The lead r
 | + pair tables (pairs ≤ 2¹⁵ tiles) | ~210 ms | 2.7 ms | 26 ms | 2.7 ms | 12 ms | 167 ms² |
 | + `Integer#times` instead of `each_with_index`, no `divmod` | 76–82 ms | 2.0 ms | 13.7 ms | 2.4 ms | 11.7 ms | 50 ms |
 | **final** `part_two` (pairs ≤ 1,024) | **79.7 ms** (bench) | 1.9 ms | 13.7 ms | 2.4 ms | 11.9 ms | 50 ms |
-| `part_two_fast` (`while` loops) | **71.7 ms** (bench, 1.11× faster) | 1.8 ms | 12.4 ms | 2.3 ms | 9.8 ms | 41 ms |
+| `part_two_fast` (`while` loops), **removed for readability on 2026-12-12** | 71.7 ms (bench, 1.11× faster) | 1.8 ms | 12.4 ms | 2.3 ms | 9.8 ms | 41 ms |
 
 ² Region 5 has no pair tables, so this is the same search as the row above; that run was taken
 at load 11, the row above at a quieter moment.
@@ -130,15 +137,15 @@ Why:
   version, which made it faster but did not change the algorithm.)
 - **Integers instead of Arrays as positions (3–4×).** No Array per position, no hashing of
   Arrays, and for up to 2²² positions no hashing at all: a flat Array indexed by the position.
-- **Pair tables (region 2: 188 → 33 ms).** The farthest robot is a weak estimate when twelve
+- **Pair tables (region 2: 188 → 26 ms).** The farthest robot is a weak estimate when twelve
   robots must agree on one instruction sequence; the hardest pair is much closer to the truth
   (37× fewer expansions in region 2). The 66 tables of 289 entries cost about 4 ms to build.
 - **`Integer#times` instead of `each_with_index` (2.7×).** `Integer#times` is written in Ruby, so
   YJIT compiles the loop together with its block; `each_with_index` is C that calls the block, and
   `position.divmod(size)` allocated a two-element Array per robot per position. This was the
   single biggest constant-factor gain, the same lesson as on day 4.
-- **`while` loops (`part_two_fast`, 1.11–1.15×).** The remaining overhead of the block calls.
-  Kept as the fast twin (project convention); the readable version stays the main one.
+- **`while` loops (`part_two_fast`, 1.11–1.15× here).** The remaining overhead of the block calls.
+  It was kept as the fast twin at first and removed on 2026-12-12 (see "Readability pass" below).
 
 #### Rejected attempts
 
@@ -147,7 +154,7 @@ Why:
 - **Pair tables for the 127-tile rooms (limit 2¹⁵ instead of 2¹⁰).** Region 4 then expands 255
   instead of 22,351 positions, but building the three 16,129-entry tables costs as much as it
   saves (12.4 vs 11.7 ms); in total 82 vs 79 ms.
-- **Hash only (no dense Array).** 93 vs 81 ms: region 5 is 66 vs 50 ms with a Hash. Region 4 is the
+- **Hash only (no dense Array).** 93 vs 81 ms (re-measured on 2026-12-12: 95.9 vs 80.1 ms): region 5 is 66 vs 50 ms with a Hash. Region 4 is the
   other way round (9.3 ms with a Hash vs 11.7 ms with a 2-million-entry Array, which costs more to
   allocate than its few positions need). We kept one threshold rather than tuning it to our input.
 - **Last in, first out within a bucket** (dive towards the goal on the current cost contour):
@@ -168,10 +175,29 @@ Why:
 `String#[]` makes a new one-character String for every tile we look at; an Array of Integers
 does not allocate. Part 1 is almost only parsing: building the rooms takes ~95 % of it.
 
+### Readability pass (2026-12-12)
+
+The user's rule since 2026-12-12: readability mostly outweighs speed. A `_fast` twin stays only
+for a substantial measured gain; at about 1.2× or less it goes.
+
+- **`part_two_fast` / `BroadcastFast` removed** (rejected for readability). It repeated
+  `broadcast`, `unpack` and `estimate` as `while` loops over per-robot tables, about 55 lines, for
+  1.11–1.15× in the provisional runs above, 1.19× in the sequential re-measurement (60.6 vs
+  72.3 ms, [`benchmarks.md`](benchmarks.md)) and about 1.0× in Spinel (65.5 vs 67.4 ms,
+  [`spinel.md`](spinel.md)). The earlier code comment and this doc said 1.11× ("~11 % faster"),
+  from the loaded runs; the old numbers stay in the tables above as history.
+- **The dense Array for ≤ 2²² positions stays.** It is one line (`positions <= DENSE ? Array.new
+  : {}`), and dropping it was measured again in one process: 80.1 ms with it, 95.9 ms with a Hash
+  only (1.20×, load average ≈ 9, provisional). One line for 1.2× is a different trade from 55.
+- **Smaller tidy-ups:** the input assumption (one robot per room) is stated in the module comment
+  and at the `raise`; `DENSE` and `PAIRED` say what they limit.
+- `part_two` itself is unchanged: 79.0 vs 82.8 ms before/after in one process (noise; load ≈ 9,
+  provisional). Solution file: 355 → 299 lines.
+
 ## Tests
 
 `bundle exec rake test TEST=test/day10_test.rb` (15 tests, ~0.1 s). Every assertion runs the
-naive, optimised and (part 2) fast version:
+naive and the optimised version:
 
 - the example (48,384 and 11,424) and each of its three regions on its own (28/36/48, 21/16/34);
 - small hand-made regions: one robot in a corridor; two robots that need opposite moves (part 1:
@@ -181,7 +207,8 @@ naive, optimised and (part 2) fast version:
 - malformed regions raise `ArgumentError`: ragged rows, an unknown tile, two robots in one room
   (next to each other and further apart);
 - six rooms of 13 tiles (13⁶ > 2²² positions), so the Hash branch runs even without the real
-  input (the only real region that uses it, region 2, is skipped when the input is missing);
+  input (the real regions that use it, region 2 with 17¹² and region 3 with 31⁵ ≈ 2.9 · 10⁷
+  positions, are skipped when the input is missing);
 - **an independent oracle:** 150 random regions (`Random.new(10)`: one to four rooms side by
   side, random walls, the robot anywhere in its room, mostly one or two shelters, sometimes none)
   checked against a plain breadth-first search over grid coordinates that knows nothing about
@@ -215,8 +242,8 @@ None. Everything used is core Ruby (`String#bytes`, `Array#combination`, `Array#
 `bundle exec rake 'spinel:check[10]'` passes: the day compiled with Spinel **unchanged**, and the
 binary gives CRuby's answers on the real input and the example. (Only those two inputs run under
 Spinel: the nil answers, `ArgumentError` and the region without robots are tested in CRuby only.) Constructs no earlier day had
-used all worked: classes with instance variables and a subclass (`BroadcastFast < Broadcast`)
-inside a `module_function` module, an instance variable that is an Array or a Hash depending on
+used all worked: classes with instance variables and (until the readability pass) a subclass,
+`BroadcastFast < Broadcast`, inside a `module_function` module, an instance variable that is an Array or a Hash depending on
 the size, Arrays walked with `each` while they grow, `yield` from nested blocks, `String#bytes`,
 `Array#combination` and `#product`.
 
@@ -228,7 +255,12 @@ Warm times (`rake 'spinel:bench[10]'`, same load as above, provisional):
 | 1 | naive | 1.21 ms | 0.69 ms | 1.8× |
 | 2 | optimised | 77.7 ms | 72.7 ms | 1.1× |
 | 2 | naive | 1,265 ms | 413 ms | 3.1× |
-| 2 | fast | 67.3 ms | 69.8 ms | 1.0× |
+| 2 | fast (removed 2026-12-12) | 67.3 ms | 69.8 ms | 1.0× |
+
+After the readability pass (2026-12-12) the day was compiled again (a copy of the entry without
+the `part_two_fast` line): the binary gives CRuby's answers on the real input and the example;
+part 2 took 70.7 ms warm (load ≈ 8, provisional). `spinel/day10.rb` still calls `part_two_fast`
+until `rake spinel:entries` regenerates it.
 
 Part 2 hardly gains from Spinel: once YJIT compiles the `times`/`while` loops over small Integer
 Arrays, there is little left that native code does better.
@@ -253,3 +285,5 @@ better estimate.
 The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
 10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
 and [`spinel.md`](spinel.md).
+That re-measurement predates the readability pass of 2026-12-12: its `part_two_fast` row is of
+the removed variant; `part_two` itself did not change.
