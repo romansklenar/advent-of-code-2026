@@ -117,5 +117,7 @@ What each language was best at, and what it cost:
 - The ports differ in algorithms on purpose. This is a comparison of three complete
   solutions, not a language benchmark.
 - Rust's numbers come from its own docs, measured before its simplification of 2026-12-13
-  (crates instead of hand-written helpers, fewer variants). New Rust timings will be added
-  once they are measured on a quiet machine.
+  (crates instead of hand-written helpers, fewer variants). An A/B measurement of that change
+  (alternating runs) found it costs ~0.1 ms in total: day 7 part two 68 → 148 µs, day 11 part
+  one 2 → 11 µs, day 2 part two 0.55 → 0.91 µs, the rest unchanged. The warm total therefore
+  becomes ≈ 22.9 ms ([`rust/docs/lessons.md`](rust/docs/lessons.md) §6).
