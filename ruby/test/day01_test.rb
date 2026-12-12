@@ -16,6 +16,13 @@ class Day01Test < AdventOfCode::DayTest
 
     assert_part 1, 1 * 7 * 9, input
     assert_part 2, 3 * 5 * 7, input
+
+    # Ties at the edge of the top three in both parts: 10 occurs four times, 20, 40 and 70
+    # three times each, 30 and 50 twice.
+    input = %w[70 10 40 30 20 10 70 50 40 10 20 30 70 10 50 40 20].join("\n")
+
+    assert_part 1, 10 * 20 * 40, input
+    assert_part 2, 30 * 50 * 20, input
   end
 
   def test_needs_three_distinct_ids
@@ -35,7 +42,6 @@ class Day01Test < AdventOfCode::DayTest
   end
 
   def test_huge_and_negative_ids
-    # Far apart IDs: the fast version counts them in a Hash instead of a huge Array.
     input = "#{10**18}\n#{10**18}\n-7\n-7\n-7\n5\n3\n"
 
     assert_part 1, -7 * (10**18) * 3, input
@@ -46,7 +52,7 @@ class Day01Test < AdventOfCode::DayTest
   def test_optimised_matches_naive_on_random_inputs
     random = Random.new(2026)
     200.times do
-      # Sometimes a few IDs far apart, so both the Array and the Hash counting of part_*_fast run.
+      # Sometimes a few IDs far apart as well.
       ids = Array.new(random.rand(3..300)) { random.rand(1..random.rand(3..1_000)) }
       ids.concat(Array.new(random.rand(1..3)) { random.rand(10**9) }) if random.rand < 0.3
 
