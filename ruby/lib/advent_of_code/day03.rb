@@ -12,20 +12,21 @@ module AdventOfCode
     def part_one(input) = count_squares(input.split, tilted: false)
     def part_two(input) = count_squares(input.split, tilted: true)
 
-    # Walking around a square, each side is the previous one turned by 90 degrees, so exactly
-    # one side goes `right` >= 1 columns to the right and `down` >= 0 rows down. From that
+    # Walking round a square, its sides as (right, down) steps are (r, d), (-d, r), (-r, -d) and
+    # (d, -r): each one the previous turned by 90 degrees. Exactly one of the four has right >= 1
+    # and down >= 0, so a square counted only from that side is counted exactly once. From the
     # side's first corner (row, col) the other three corners are
     #
     #   (row + down, col + right)   (row + right, col - down)   (row + right + down, col + right - down)
     #
-    # so pairing every tree with every tree in a row at or below it, to its right, finds
-    # each square exactly once. Grid-aligned squares are the ones with down = 0.
+    # so we pair every tree with every tree in a row at or below it, to its right, and look up
+    # the other two corners. Grid-aligned squares are the ones with down = 0.
     def count_squares(rows, tilted:)
       trees_by_row = rows.map { |row| tree_columns(row) }
 
       trees_by_row.each_with_index.sum do |trees, row|
         trees.sum do |col|
-          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0
+          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0 # more would leave the map
           (0..max_tilt).sum { |down| squares_from(rows, trees_by_row, row, col, down) }
         end
       end
@@ -55,12 +56,13 @@ module AdventOfCode
       columns
     end
 
-    # Callers keep `col` non-negative: a negative index would wrap around to the row's end.
-    def tree?(rows, row, col) = rows[row].getbyte(col) == TREE
+    # Off the map is no tree: a negative column (Ruby would count it from the row's end), a
+    # column past the row's end or a row below the map.
+    def tree?(rows, row, col) = col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE
 
-    # Speed-first twins of part_one / part_two (2.3x faster in part one, 1.8x in part two on the
-    # real input, see docs/day03.md): the same search as `count_squares`, with `while` loops
-    # instead of blocks.
+    # Speed-first twins of part_one / part_two (about 2x faster on the real input, a few
+    # milliseconds per call in part two; see docs/day03.md): the same search as
+    # `count_squares`, with `while` loops instead of blocks.
     def part_one_fast(input) = count_squares_fast(input.split, tilted: false)
     def part_two_fast(input) = count_squares_fast(input.split, tilted: true)
 
@@ -73,7 +75,7 @@ module AdventOfCode
         index = 0
         while index < trees.size
           col = trees[index]
-          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0
+          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0 # more would leave the map
           down = 0
           while down <= max_tilt
             count += squares_from_fast(rows, trees_by_row[row + down], row, col, down)
