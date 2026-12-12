@@ -270,7 +270,7 @@ of the room sizes: 17¹² ≈ 5.8 · 10¹⁴ at most in our input, far below 2�
 product itself is computed (for the dense/Hash choice) before any position. A region with, say,
 16 rooms of 17 tiles (17¹⁶ ≈ 4.9 · 10¹⁹) would overflow in Spinel and turn into Bignums in CRuby
 (correct but slow, and such a search would not finish anyway). The product of the regions'
-answers (<answer> and <answer> here) is far from the limit too.
+answers (below 10¹¹ here) is far from the limit too.
 
 ## Comparison with Rust
 

@@ -193,8 +193,8 @@ the optimised version every time. Every version takes an optional second argumen
   other. A separate `assert_versions_agree` at deeper levels was dropped: the naive version needed
   78 s for 3 expansions on these random inputs (even templates do not keep one port per side).
 
-`test/answers_test.rb` checks the real input against `data/answers.txt` (<answer>), and
-it matches. The answer for 1 expansion, 36,418, also matches the brute force in the Rust notes.
+`test/answers_test.rb` checks the real input against the accepted answer in
+`data/answers.txt`, and it matches. The answer for 1 expansion, 36,418, also matches the brute force in the Rust notes.
 
 ## Profiling
 
