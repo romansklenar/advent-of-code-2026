@@ -4,6 +4,12 @@ Solution: [`src/bin/02.rs`](../src/bin/02.rs) · benchmark: [`benches/day02.rs`]
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
+> **Simplified on 2026-12-13:** of the four part-two versions only `part_two_naive` (the
+> simulation) and the closed formula over a histogram remain; the formula, formerly
+> `part_two_histogram`, is now `part_two`. The histogram simulation (`part_two_counts`) and the
+> bit-mask formula (1.15 vs 2.13 µs, a gain of about one microsecond) were removed. The tables
+> below are history. Why: `docs/lessons.md`, section 6.
+
 ## Part 1
 
 **Task:** the points along a track repeat in a cycle of six colours `r o y g b v r o y …`. A robot
@@ -167,7 +173,8 @@ mask (step 4). It stayed in the code as an intermediate step for the benchmark.
 ### Tests
 
 `cargo test --bin 02` (11 tests, 6 of them for part 2). All part 2 tests except the last one check
-all four versions (`part_two`, `part_two_histogram`, `part_two_counts`, `part_two_naive`):
+both versions (`part_two`, `part_two_naive`; until 2026-12-13 also `part_two_histogram` and
+`part_two_counts`):
 - `test_part_two`: the example from the puzzle in `data/examples/02-2.txt` (read via
   `read_file_part("examples", DAY, 2)`) → 32;
 - `test_part_two_more_examples`: the remaining three examples from the puzzle (33, 55, 103);
@@ -193,9 +200,9 @@ all four versions (`part_two`, `part_two_histogram`, `part_two_counts`, `part_tw
 
 ### Benchmark and profiling
 
-- `cargo bench --bench day02`: measures `part_two_naive`, `part_two_counts`, `color_counts`,
-  `part_two_histogram` and `part_two` (see the table above). Before measuring it checks that all
-  part 2 versions give the same result.
+- `cargo bench --bench day02`: measures both versions of each part (until 2026-12-13 also
+  `part_two_counts`, `color_counts` and the bit-mask formula; see the table above). Before
+  measuring it checks that the naive and optimised versions give the same result.
 - `cargo time 2`: part 1 and part 2 both 1.2 µs.
 - `cargo solve 2 --dhat`: `dhat-heap-02-part2.json` shows **0 B in 0 allocations**. The final
   version only keeps a mask and a counter on the stack. (The naive version would allocate a

@@ -115,58 +115,19 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     Some(total)
 }
 
-/// Intermediate version: the same greedy simulation, but over a histogram of colours. Each step
-/// tries the at most six colours from the furthest (the current one, distance 6) backwards. O(6n).
-pub fn part_two_counts(input: &str) -> Option<u64> {
-    let mut counts = color_counts(input)?;
-    let mut left: u64 = counts.iter().sum();
-    let mut position = 0; // red
-    let mut total = 0;
-    while left > 0 {
-        // Going backwards from `position` gives distances 6, 5, 4, … (see `DISTANCE`).
-        let target = (0..COLORS)
-            .map(|back| (position + COLORS - back) % COLORS)
-            .find(|&color| counts[color] > 0)
-            .unwrap();
-        counts[target] -= 1;
-        left -= 1;
-        total += u64::from(DISTANCE[position][target]);
-        position = target;
-    }
-    Some(total)
-}
-
-/// Closed formula over a histogram (the final `part_two` replaces the histogram by a bit mask).
-/// Greedy uses up the current colour (6 each), then steps back to the nearest colour that is
-/// left, so it walks r → v → b → g → y → o once and never wraps past red. Every instruction costs 6 except the backward gaps, which add up to the
-/// distance from red back to the last colour visited: `6 − c` for the smallest non-red colour
-/// index `c` in the program. Answer: `6·n − (6 − c)`, or `6·n` with only red instructions.
-pub fn part_two_histogram(input: &str) -> Option<u64> {
+/// Optimised version: a closed formula over a histogram of colours. Greedy uses up the current
+/// colour (6 each), then steps back to the nearest colour that is left, so it walks
+/// r → v → b → g → y → o once and never wraps past red. Every instruction costs 6 except the
+/// backward gaps, which add up to the distance from red back to the last colour visited:
+/// `6 − c` for the smallest non-red colour index `c` in the program. Answer: `6·n − (6 − c)`,
+/// or `6·n` with only red instructions.
+pub fn part_two(input: &str) -> Option<u64> {
     let counts = color_counts(input)?;
     let total: u64 = counts.iter().sum();
     let gap = (1..COLORS)
         .find(|&color| counts[color] > 0)
         .map_or(0, |color| COLORS - color);
     Some(COLORS as u64 * total - gap as u64)
-}
-
-/// Optimised version: the closed formula of `part_two_histogram` only needs the number of
-/// instructions and *which* colours occur, so one pass collects a 6-bit mask instead of a
-/// histogram. The smallest non-red colour is the lowest set bit above red (`trailing_zeros`).
-pub fn part_two(input: &str) -> Option<u64> {
-    let mut seen = 0u32;
-    let mut total = 0u64;
-    for color in colors(input) {
-        seen |= 1 << color?;
-        total += 1;
-    }
-    let non_red = seen >> 1;
-    let gap = if non_red == 0 {
-        0
-    } else {
-        COLORS as u64 - 1 - u64::from(non_red.trailing_zeros())
-    };
-    Some(COLORS as u64 * total - gap)
 }
 
 #[cfg(test)]
@@ -230,14 +191,9 @@ mod tests {
 
     type Solver = fn(&str) -> Option<u64>;
 
-    /// All four part-two versions must give `expected`.
+    /// Both part-two versions must give `expected`.
     fn assert_part_two(program: &str, expected: Option<u64>) {
-        let versions: [(&str, Solver); 4] = [
-            ("optimised", part_two),
-            ("histogram", part_two_histogram),
-            ("counts", part_two_counts),
-            ("naive", part_two_naive),
-        ];
+        let versions: [(&str, Solver); 2] = [("optimised", part_two), ("naive", part_two_naive)];
         for (name, solve) in versions {
             assert_eq!(solve(program), expected, "{name}, program {program:?}");
         }
