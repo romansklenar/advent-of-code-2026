@@ -1,0 +1,5 @@
+# Build and module caches and profiles (the Makefile points GOCACHE/GOMODCACHE here)
+/.cache/
+# pprof output from `go test -cpuprofile/-memprofile` and the test binaries it keeps
+*.prof
+*.test
