@@ -40,11 +40,10 @@ end
 `one_color?` walks one class (`offset, offset + period, …`) with a `while` loop over
 `String#getbyte` (numbers, no one-character strings) and stops at the first second colour.
 
-- Part 1: `input.split.tally.sum { |(barcode, count)| min_period(barcode) * count }`.
+- Part 1: `input.split.tally.sum { |barcode, count| min_period(barcode) * count }`.
   `split` without an argument handles empty lines and `\r\n`, `tally` merges identical codes
-  (1,880 distinct out of 4,038), so each one is solved only once. The block destructures the
-  pair explicitly (`|(barcode, count)|`, the same as `|barcode, count|` in CRuby) to keep Spinel
-  off a code generation bug, see [Spinel: compiling](#spinel-compiling).
+  (1,880 distinct out of 4,038), so each one is solved only once. (Until 2026-12-13 the block
+  read `|(barcode, count)|` to avoid a Spinel bug, see [Spinel: compiling](#spinel-compiling).)
 - Part 2: `min_period(input.delete(" \t\r\n"))`. An empty document returns `nil` (no code to
   print; `(1..0).find` is `nil`). The Rust version returns 0; part 1 returns 0 here too (an empty
   sum).
@@ -243,8 +242,9 @@ in [`benchmarks.md`](benchmarks.md), including a comparison with Rust.
 ## Spinel: compiling
 
 Day 4 was the only one that compiled with Spinel only after a change: `tally.sum { |barcode, count| ... }`
-hit a bug in C code generation, so `part_one` and `part_one_fast` use
-`|(barcode, count)|`. In CRuby it means the same. The naive part 2 is 10× slower in Spinel than in
+hit a bug in C code generation in Spinel f7e6711777 (2026-12-09), so `part_one` and `part_one_fast`
+used `|(barcode, count)|`, which means the same in CRuby. Spinel 83f314c0a8 (2026-12-12) has the
+bug fixed, so on 2026-12-13 we moved CI to that commit and removed the workaround. The naive part 2 is 10× slower in Spinel than in
 CRuby, because `each_char.with_index.all?` first builds a full array of characters there.
 Details and measurements are in [`spinel.md`](spinel.md).
 

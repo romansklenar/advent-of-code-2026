@@ -13,9 +13,7 @@ module AdventOfCode
     module_function
 
     # Identical barcodes repeat a lot (1 880 distinct of 4 038 lines), so each is solved once.
-    # (`|(barcode, count)|` rather than `|barcode, count|`: the same in CRuby, and it keeps the
-    # Spinel AOT compiler off a code generation bug in `Hash#sum` over String keys.)
-    def part_one(input) = input.split.tally.sum { |(barcode, count)| min_period(barcode) * count }
+    def part_one(input) = input.split.tally.sum { |barcode, count| min_period(barcode) * count }
 
     # nil for an empty document: there is no barcode to print.
     def part_two(input) = min_period(input.delete(" \t\r\n"))
@@ -57,7 +55,7 @@ module AdventOfCode
     # Speed-first twins of part_one / part_two (2.2x faster in part one, 1.7x in part two on
     # the real input, see docs/day04.md): the same search, but both loops over periods and
     # offsets are `while` loops, so no block is called and none is left with `return`.
-    def part_one_fast(input) = input.split.tally.sum { |(barcode, count)| min_period_fast(barcode) * count }
+    def part_one_fast(input) = input.split.tally.sum { |barcode, count| min_period_fast(barcode) * count }
     def part_two_fast(input) = min_period_fast(input.delete(" \t\r\n"))
 
     def min_period_fast(barcode)

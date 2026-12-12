@@ -50,7 +50,7 @@ regular expressions (days 5, 7, 8, 9, 11), `Struct`, `Set`, recursion and destru
 Days 10–12 (added on 2026-12-12) compiled without changes as well. Day 11 has one change for
 speed, not correctness (`Array#any?`, see the problems below).
 
-The only change needed for correctness is in day 4. `input.split.tally.sum { |barcode, count| ... }` generated C that
+The only change needed for correctness was in day 4 (removed again on 2026-12-13, see below). `input.split.tally.sum { |barcode, count| ... }` generated C that
 did not compile (`passing 'const char *' to parameter of incompatible type
 'sp_RbVal'`). The bug is in Spinel's code generation for `Hash#sum` with a two-parameter block
 over a hash with string keys. The smallest program that triggers it:
@@ -61,12 +61,17 @@ p "ab\ncd\nab\n".split.tally.sum { |barcode, count| barcode.size * count }
 
 It can be worked around by writing `|(barcode, count)|`. In CRuby this means exactly the same
 (the block receives a pair and destructures it); in Spinel it leads to a different, working
-path. There is a comment about it in the code. `tally.to_a.sum { ... }` would work as well,
-just with an extra array allocation.
+path. `tally.to_a.sum { ... }` would work as well, just with an extra array allocation.
+
+**Update 2026-12-13:** the bug is fixed in Spinel master 83f314c0a8 (2026-12-12); the minimal
+program above compiles and prints 6. We found no issue or PR that names it, so it was probably
+fixed as a side effect of another change between 2026-12-09 and 2026-12-12. CI and
+`ruby/vendor/spinel` now use 83f314c0a8, day 4 is back to `|barcode, count|`, and all 12 days
+compile and match CRuby on it. The measurements in this document were taken with f7e6711777.
 
 Verification: `rake spinel:check` compares the binaries' answers with CRuby on the real inputs
 and all examples (29 inputs for days 1–12), and all match. CI runs the same check on the
-examples (the `spinel` job, Spinel pinned to the measured commit). We do not run the Minitest tests in Spinel,
+examples (the `spinel` job, Spinel pinned to a known commit: 83f314c0a8 since 2026-12-13). We do not run the Minitest tests in Spinel,
 because minitest is a gem. Edge cases from the tests (empty inputs, input errors) are therefore
 not verified in Spinel.
 
@@ -299,16 +304,26 @@ Totals for days 1–12 (both parts, warm, readable versions): CRuby ≈ 275 ms, 
 
 ## Spinel problems found (candidates for reporting upstream)
 
-1. **C generation bug:** `Hash#sum` with a `|k, v|` block over `Hash[String, Integer]`
-   (minimal program above). Worked around by writing `|(k, v)|`.
-2. **Performance:** `String#each_char` (also with `.with_index`) followed by a method that can
-   stop early (`all?`, `any?`, `find`) first converts the whole string into an array. The
-   result is O(n) instead of O(1) work per call.
-3. **Performance:** a simple regular expression over short text is ~3× slower than in CRuby.
-4. **Performance:** `Array#any?` without a block scans the whole array (CRuby stops at the first
-   truthy element). On day 11 it made the naive version quadratic, 4.09 s in Spinel against
-   97 ms in CRuby; nil checks on `first`/`last` fixed it (comment in `day11.rb`).
-5. **Minor:** `spinel -v` built from a tarball inside another git repository reports the
-   revision of this repository (`unreleased (6ee3d01)`), not the revision of Spinel.
+Checked again on 2026-12-13 against Spinel master 83f314c0a8 (2026-12-12), and searched in the
+issues and pull requests of matz/spinel, open and closed: none of these was reported.
 
-We have not reported any of this upstream.
+1. **C generation bug (fixed upstream):** `Hash#sum` with a `|k, v|` block over
+   `Hash[String, Integer]` (minimal program above). Fixed in 83f314c0a8; we found no issue or PR
+   that names it.
+2. **Performance (still present):** `String#each_char` (also with `.with_index`) followed by a
+   method that can stop early (`all?`, `any?`, `find`) first converts the whole string into an
+   array. A 21,000-character string, `each_char.all? { false }` 1,000 times: CRuby 1.9 ms,
+   Spinel 402 ms (~200×). Related but different, and already fixed: #13057 and #13149 (program
+   Enumerables running `each` to the end).
+3. **Performance (still present):** a simple regular expression over short text is slower than
+   in CRuby: one three-line match, 294 ns in CRuby, 1,385 ns in Spinel 83f314c0a8 (~4.7×).
+4. **Not reproduced:** `Array#any?` without a block was reported (during day 11's development)
+   to scan the whole array. Isolated tests on growing arrays of Integers, Ranges and pairs show
+   no such behaviour in either Spinel version (Spinel is as fast as or faster than CRuby), so the
+   original observation came from a context we no longer have. Day 11 still checks
+   `first`/`last` for nil instead of `any?`, which is fine either way.
+5. **Not a Spinel bug:** `spinel -v` takes the revision from git in the directory it is built in.
+   Built from a tarball inside our repository it reported our revision (`6ee3d01`); built
+   elsewhere it says `unreleased (unknown)`.
+
+None of this has been reported upstream yet. Drafts for 2 and 3 were prepared on 2026-12-13.
