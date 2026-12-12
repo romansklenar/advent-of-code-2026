@@ -209,9 +209,14 @@ input hard-coded, rejected answers noted in comments.
   - `AtomicUsize::fetch_min` for a shared bound under rayon;
   - `main() -> anyhow::Result<()>`.
 
-## 7. The Ruby version and Spinel
+## 7. The Ruby and Go versions
 
 On 2026-12-09 we rewrote days 1–9 from scratch in Ruby and compiled them with the Spinel AOT
 compiler. The lessons from that (algorithm vs. language vs. compiler, optimisation in Ruby with
 YJIT, warm and cold measurement, working with agents) are in
 [`ruby/docs/lessons.md`](../../ruby/docs/lessons.md).
+
+The Go port (days 1–12, standard library only, with PGO and cold-start measurements) and a
+comparison of all three languages (warm and cold times, lines of code) are in
+[`go/docs/lessons.md`](../../go/docs/lessons.md); why the experiment exists and what it produced
+is in [`EXPERIMENT.md`](../../EXPERIMENT.md).
