@@ -9,6 +9,8 @@ Solution: [`src/bin/02.rs`](../src/bin/02.rs) · benchmark: [`benches/day02.rs`]
 > `part_two_histogram`, is now `part_two`. The histogram simulation (`part_two_counts`) and the
 > bit-mask formula (1.15 vs 2.13 µs, a gain of about one microsecond) were removed. The tables
 > below are history. Why: `docs/lessons.md`, section 6.
+> A/B measurement against the previous commit (alternating runs, two rounds): `part_two`
+> 0.55 → 0.91 µs. We accept the 0.4 µs.
 
 ## Part 1
 
