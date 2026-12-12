@@ -24,6 +24,7 @@ import (
 	"github.com/romansklenar/advent-of-code-2026/go/day07"
 	"github.com/romansklenar/advent-of-code-2026/go/day08"
 	"github.com/romansklenar/advent-of-code-2026/go/day09"
+	"github.com/romansklenar/advent-of-code-2026/go/day10"
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
@@ -39,15 +40,16 @@ func part[T any](solve func(string) (T, error)) solver {
 
 // days lists every solved day's parts, indexed by day (the last day has only part one).
 var days = [...][]solver{
-	1: {part(day01.PartOne), part(day01.PartTwo)},
-	2: {part(day02.PartOne), part(day02.PartTwo)},
-	3: {part(day03.PartOne), part(day03.PartTwo)},
-	4: {part(day04.PartOne), part(day04.PartTwo)},
-	5: {part(day05.PartOne), part(day05.PartTwo)},
-	6: {part(day06.PartOne), part(day06.PartTwo)},
-	7: {part(day07.PartOne), part(day07.PartTwo)},
-	8: {part(day08.PartOne), part(day08.PartTwo)},
-	9: {part(day09.PartOne), part(day09.PartTwo)},
+	1:  {part(day01.PartOne), part(day01.PartTwo)},
+	2:  {part(day02.PartOne), part(day02.PartTwo)},
+	3:  {part(day03.PartOne), part(day03.PartTwo)},
+	4:  {part(day04.PartOne), part(day04.PartTwo)},
+	5:  {part(day05.PartOne), part(day05.PartTwo)},
+	6:  {part(day06.PartOne), part(day06.PartTwo)},
+	7:  {part(day07.PartOne), part(day07.PartTwo)},
+	8:  {part(day08.PartOne), part(day08.PartTwo)},
+	9:  {part(day09.PartOne), part(day09.PartTwo)},
+	10: {part(day10.PartOne), part(day10.PartTwo)},
 }
 
 func main() {
