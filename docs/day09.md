@@ -190,9 +190,10 @@ described in part 1.
 - `test_random_loops_are_valid`: the random loop generator produces boards with a single solution.
   The loop is built from 2 × 2 blocks (each is a small loop) that are merged along a random spanning
   tree (DFS). Merging two neighbouring blocks toggles four edges (XOR of masks);
-- `test_part_two_matches_naive_on_generated_boards`: 210 boards, as in part 1. Of the 210 boards,
-  129 have a single solution (there the versions must agree exactly) and 83 require backtracking
-  search, so the fallback branch is covered too;
+- `test_part_two_matches_naive_on_generated_boards`: 210 boards, as in part 1. 129 of them have a
+  single solution (there the versions must agree exactly) and 83 need backtracking search, so the
+  fallback branch is covered too. The two groups overlap (2 boards have a single solution that
+  propagation alone does not find), so they do not add up to 210;
 - `test_part_two_rejects_impossible_boards`: an edge leading off the board, two separate loops and a
   3 × 3 board (an odd number of tiles: a chessboard-coloured grid has no Hamiltonian cycle) return
   `None`.
