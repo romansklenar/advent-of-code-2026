@@ -37,3 +37,27 @@ jobs:
             # uncomment to enable format linter
             # - name: cargo fmt
             #   run: cargo fmt --check
+
+    ruby:
+        runs-on: ubuntu-latest
+        name: Ruby
+        defaults:
+            run:
+                working-directory: ruby
+        steps:
+            - uses: actions/checkout@v4
+            - name: Set up Ruby (version from ruby/.ruby-version, gems cached)
+              uses: ruby/setup-ruby@v1
+              with:
+                ruby-version: .ruby-version
+                working-directory: ruby
+                bundler-cache: true
+            # Unit tests; test/answers_test.rb skips every day here, as the inputs are not committed.
+            - name: rake test
+              run: bundle exec rake test
+            - name: rubocop
+              run: bundle exec rubocop
+            # Runs every benchmark's agreement check once (no timing), on the examples.
+            - name: rake bench:check (naive == optimised == fast)
+              run: bundle exec rake bench:check
+
