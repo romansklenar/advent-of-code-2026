@@ -1,6 +1,6 @@
 # Advent of Code 2026 – Ruby
 
-The same puzzles as the Rust solutions one level up, solved again from scratch in Ruby.
+The same puzzles as the Rust solutions in `../rust/`, solved again from scratch in Ruby.
 They share `../data/` (inputs, examples, `answers.txt`); nothing is copied here.
 
 ## Setup
