@@ -207,7 +207,7 @@ naive, the optimised and the fast version:
 - 100 random maps up to 25 × 25 with varying density (`Random.new(2026)`): optimised =
   fast = naive and part 2 ≥ part 1.
 
-`test/answers_test.rb` checks both parts on the real input against `data/answers.txt` (the accepted answers).
+`test/answers_test.rb` checks both parts on the real input against `data/answers.txt` (<answer>, <answer>).
 
 ## Profiling
 
@@ -233,7 +233,7 @@ The solution does not use ActiveSupport.
 ## Spinel
 
 - **No bignums:** all numbers are coordinates (< 141) and square counts (at most on the order of
-  trees², here a little over a thousand); nothing comes close to 2⁶³. The rejected variant with Integer masks would,
+  trees², here <answer>); nothing comes close to 2⁶³. The rejected variant with Integer masks would,
   on the other hand, need 141-bit numbers.
 - The final version uses only `String#split`, `String#byteindex`, `String#getbyte`, arrays,
   ranges, `sum`/`each`/`map`, the keyword argument `tilted:` and endless methods. To check in

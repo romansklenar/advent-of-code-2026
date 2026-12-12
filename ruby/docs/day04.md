@@ -17,7 +17,7 @@ colour. `p` = the length of the code always works.
 - Part 1: the sum of the periods of all lines (our input: 4,038 lines of 2–8 characters, 1,880
   distinct).
 - Part 2: the whole document is one code, line breaks are dropped (our input: 20,000 positions,
-  6,573 of them known colours; answer: see `data/answers.txt`).
+  6,573 of them known colours, answer <answer>).
 
 Trap: comparing the code with its shift by `p` is not enough. All positions a **multiple** of `p`
 apart form the same class. For `r?g` shift 1 is fine but shift 2 is not, so the answer is 3, not 1.
@@ -143,7 +143,7 @@ Why (hypothesis, not verified by looking into YJIT): unlike `times`, `Integer#up
 `find`, only with one layer less (`find` goes through `Range#each`). And `return` from a block is a
 non-local return that has to leave the calling method (`times`, `upto`); a `while` loop has no
 block. In part 2 it was mainly the inner loop that helped: only one period is searched for, but
-`fits?` leaves its block with `return` for almost every one of the periods tried (a little under 2,000).
+`fits?` leaves its block with `return` for almost every one of the <answer> periods tried.
 
 Measurements (`rake 'bench[4]'`, YJIT, real input; other agents were running at the same time,
 load average ≈ 3.6):
@@ -226,7 +226,7 @@ The solution does not use ActiveSupport. So it should go into Spinel without cha
 ## Spinel
 
 - No number exceeds 64 bits: the largest values are the code length (20,000) and the sum of
-  periods (a few thousand). No risk of bignums.
+  periods (<answer>). No risk of bignums.
 - Core used: `String#split`, `#delete`, `#getbyte`, `#bytesize`, `#each_char`,
   `Array#tally`/`#sum`, `Range#find`, `Integer#times`, `Enumerator#with_index`, the constant
   `UNKNOWN`, `while` (the fast version only `while` instead of `find` and `times`). No `send`,
