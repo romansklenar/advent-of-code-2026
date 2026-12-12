@@ -10,7 +10,8 @@ day 12 has only part one.
 | `data/` | Shared by every language: `examples/` (committed), `inputs/`, `puzzles/`, `answers.txt` (gitignored) |
 | `rust/` | Rust solution (Cargo crate from the fspoettel template). Rules: `rust/AGENTS.md` |
 | `ruby/` | Ruby port, re-solved from scratch, plus Spinel AOT comparison. Rules: `ruby/README.md` |
-| `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`) |
+| `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
+| `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job |
 | `.assets/` | Images for the READMEs |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and
@@ -22,7 +23,8 @@ gets its own CI job and an answers check against `data/answers.txt`.
   and `data/answers.txt` are gitignored; examples (`data/examples/NN.txt`, `NN-P.txt`) are committed.
 - Accepted answers go to `data/answers.txt` (`NN P answer`; the answer is the rest of the line).
   Each language has a test that re-runs every solved part on the real input against this file
-  (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`) and skips when inputs are missing (CI).
+  (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`, Go: `TestAcceptedAnswers` in each
+  `go/dayNN/dayNN_test.go`) and skips when inputs are missing (CI).
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it). aoc-cli 0.12.0 lives in
   `~/.cargo/bin` and must run outside the Bash sandbox (TLS "certificate was not trusted" inside).
 - Always ask the user before submitting an answer.
@@ -45,6 +47,20 @@ the notes are in `ruby/docs/` (`dayNN.md`, `benchmarks.md`, `spinel.md`, `lesson
   dynamic `send`/`define_method`, refinements or `Data`).
 - Compare CRuby **with `--yjit`** only, and run benchmarks one after another on a quiet machine;
   record the load average with the numbers.
+
+## Go port (`go/`)
+
+Days 1–12 re-solved from scratch in Go (not translated), standard library only. `go/README.md`
+holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `benchmarks.md`,
+`community.md`, `lessons.md`).
+
+- Run from `go/` with Go 1.27.5 (`go.mod`, mise); before declaring work done: `make check`
+  (gofmt, vet, tests, every benchmark once as a naive == optimised check). The `Makefile` keeps
+  `GOCACHE` in `go/.cache/`, as the default cache is not writable in the sandbox.
+- Every part returns `(T, error)`: `aoc.ErrNoAnswer`, `aoc.ErrInput` or `aoc.ErrUnsupported`,
+  never a silently wrong value; each part has a naive reference twin checked by
+  `internal/aoctest`.
+- Measure one benchmark after another on a quiet machine and record the load average.
 
 ## Rust (`rust/`)
 
