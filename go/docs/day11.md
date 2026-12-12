@@ -31,28 +31,43 @@ Parsing splits each line with `strings.Fields` and checks every fixed word (`acc
 preimage of 2026 lies in `|x| ≤ 2026 + Σ|X|`: the answer is finite.
 
 - **Naive** (`PartTwoNaive`): run the program on every `x` in that window. Exact, but the window is
-  2 × 1.9 · 10¹⁴ wide on our input, so the naive version refuses windows above 10⁷
-  (`errTooLarge`, wrapping `aoc.ErrUnsupported`). It is the reference on the example and on small random programs.
+  2 × 1.9 · 10¹⁴ wide on our input, so the naive version refuses windows wider than 2 × 10⁷
+  (`bound` above 10⁷; `errTooLarge`, wrapping `aoc.ErrUnsupported`). It is the reference on the
+  example and on small random programs.
 - **Optimised** (`PartTwo`, `countPreimages`): instead of following inputs, follow *how many inputs
-  reach each `acc` value*. That count is a step function of `acc`, kept as a sorted list of
-  `span{lo, hi, count}`; at the start every integer is reached once, one span from −∞ to +∞
-  (`math.MinInt`/`MaxInt` stand for the infinities; the parser refuses them and their neighbours, so
-  a guard's `y ± 1` stays finite). For each
-  instruction, every span is cut at the guard (`span.cut`) into the part where the line runs and
-  the part where it is skipped (either may be empty). The running part is shifted (`+X`) or mirrored (`X − acc`, which also swaps the
-  infinities). Then `overlay` adds the two step functions with a sweep over the span ends
-  (+count where a span starts, −count after it ends) and merges equal neighbours. The answer is the
-  count of the span that holds 2026.
+  reach each `acc` value*. That count is a step function of `acc`, kept as an **unsorted list of
+  deltas** `{at, count}`: from `at` upwards, `count` more inputs reach each value, so the count at
+  `v` is the sum of the deltas at `≤ v`. Only inputs in the window `|x| ≤ bound = 2026 + Σ|X|` can
+  reach 2026, so the list starts as `+1` at `−bound` and `−1` at `bound + 1`; its counts always sum
+  to 0, which is what lets a mirror image work on it. For each instruction:
+  - every delta on the side of the guard where the line runs is moved: a shift `+X` moves it to
+    `at + X`, the mirror image `X − acc` turns the step between `at − 1` and `at` into the opposite
+    step between `X − at` and `X − at + 1`, i.e. `{X − at + 1, −count}`;
+  - a guard cuts the step function at its boundary `cut` (`y` for `<`, `y + 1` for `>`): with `K`
+    the count just below `cut` (the sum of the deltas below it, taken before moving), the lower side
+    gets `{cut, −K}` and the upper side `{cut, +K}`, and the one on the running side is moved with
+    it. Nothing is sorted or merged.
 
-  An instruction adds at most two span boundaries (its guard and the guard's mirror image), so the
-  list stays short: at most **132 spans** on our input, 37 at the end. That gives O(n · m log m)
-  with m ≤ 132, roughly 0.5 ms. The shifts, the mirror images and the counts are overflow-checked
-  (`aoc.Add`/`aoc.Sub`, failing with `aoc.ErrOverflow`).
+  The answer is the sum of the deltas at `≤ 2026`. A guard adds at most two deltas (none when
+  `K = 0`), so the list grows linearly: on our input **184 deltas** at the end (2 + 2 · 91; two of
+  the 93 guards cut where the count is 0), about 1 per instruction throughout (46 after 40
+  lines, 124 after 100), but only 39 distinct positions. No compaction is needed. That gives
+  O(n · m) with m ≤ 184, about 40 µs after parsing. Every position, `K` and the final sum are
+  overflow-checked (`aoc.Add`/`aoc.Sub`, failing with `aoc.ErrOverflow`); `−K` cannot overflow,
+  as `K` counts inputs (0 ≤ K ≤ 2 · bound + 1). Idea seen in community solutions, see
+  [community.md](community.md); the design and code here are our own.
+
+  *Before* (until this change): a sorted list of `span{lo, hi, count}` from −∞ to +∞
+  (`math.MinInt`/`MaxInt` as sentinels), each span cut at the guard and moved, then an `overlay`
+  that sorted the span ends of both halves and merged equal neighbours (at most 132 spans, 37 at
+  the end). Same idea, but the sort and the sentinels cost 60 more lines and 8× the time (see
+  Measurements). The window replaces the sentinels; its price is that an input whose window
+  `bound` overflows `int` now fails with `aoc.ErrOverflow` (see Tests).
 
   This differs from the Rust and Ruby solutions. They go *backwards* from {2026}: the preimage of a
   set of intervals is again a set of intervals, and they sum the lengths at the end. That set
   ends up as 74,860 intervals (Rust docs). Going forwards with counts never has to list the
-  preimages, only how many land on each value, so the list stays about 500× shorter.
+  preimages, only how many land on each value, so the list stays about 400× shorter.
 
 ### Rejected attempts
 
@@ -80,10 +95,12 @@ these numbers are **provisional**:
 | Version | Time | Memory | Allocations |
 |---|---|---|---|
 | part one (one version) | 16 µs | 37 kB | 193 |
-| **part two, optimised (spans with counts)** | **0.45–0.59 ms** | 574 kB | 400 |
+| **part two, optimised: unsorted deltas** (load 6.7–7.5, see below) | **53.8–54.3 µs** | 45 kB | 200 |
+| part two, optimised: sorted spans (before the deltas) | 0.45–0.59 ms | 574 kB | 400 |
 | part two, naive brute force | refuses (window ≈ 3.7 · 10¹⁴) | | |
 | *example:* part two naive (brute force, ±25,000) | 0.74 ms | 2.4 kB | 16 |
-| *example:* part two optimised | 3.0–3.8 µs | 5.3 kB | 37 |
+| *example:* part two optimised (spans) | 3.0–3.8 µs | 5.3 kB | 37 |
+| *example:* part two optimised (deltas, load 6.1–7.0) | 1.12–1.14 µs | 2.9 kB | 19 |
 
 The *example* rows are the same benchmarks run without the real input, as in CI (e.g.
 `AOC_DATA` pointing to a directory that holds only `examples/`).
@@ -92,14 +109,22 @@ Re-measured after the clean-up (`span.cut`, the shared `aoc.Add`/`aoc.Sub`; load
 benchmarks, `-count 3`): part one 15–17 µs, part two 0.44–0.45 ms (before: 0.45–0.46 ms in the
 same session), example naive 0.56 ms and optimised 2.3 µs. Allocations unchanged.
 
+**Unsorted deltas vs sorted spans** (the community idea, see above). Old and new
+`countPreimages` (each with parsing) in one test binary, 1 s runs alternated old/new five times,
+load 5.4–7.1 before and after: spans 440–447 µs, 574 kB, 400 allocations; deltas **53–57 µs**,
+45 kB, 200 allocations, about 8× faster. The official benchmark afterwards (`-count 3`, load
+6.7–7.5): part one 14.2–14.5 µs, part two **53.8–54.3 µs**; parsing (≈ 14 µs, the part one
+number) is now a quarter of part two. Lines in `day11.go`: 319 → 259.
+
 For comparison (their docs, also provisional): Rust part one 1.97 µs, part two 0.97 ms (backward
 intervals with merging); Ruby + YJIT part one 103 µs, part two 11.3 ms (3.2 ms in the `_fast`
-variant). Part two is already well under a millisecond, so it is not micro-optimised further
-(the profile below shows where the rest would come from).
+variant). Part two is well under a millisecond, so it is not micro-optimised further.
 
 ## Profiling
 
-`make profile DAY=11` (all benchmarks together, so the naive brute force on the example is in it):
+`make profile DAY=11` (all benchmarks together, so the naive brute force on the example is in it),
+taken with the span version; with the deltas, `overlay` and its sort are gone, so parsing is the
+larger share of part two:
 
 - **CPU:** the runtime (`kevent`, `madvise`, GC threads) takes about a third. Of our code,
   `program.run` (14 %) is almost all the naive brute force on the example. In the real-input
@@ -119,16 +144,20 @@ variant). Part two is already well under a millisecond, so it is not micro-optim
 - small hand-made programs: a fold (`0 - acc if acc < 0`, two preimages), an overlap on a
   half-line, zero preimages (a valid answer), strict `<`/`>` at the boundary;
 - malformed lines: a wrong operator, a missing number, a wrong guard, a number out of the `int`
-  range, `math.MinInt` (reserved for −∞) and a guard at `MinInt + 1`;
-- overflow: part one fails with `aoc.ErrOverflow`, and the brute force too (its window overflows),
-  but part two still gives 1. The single preimage `2026 − 2X` lies outside `int`, but the
-  puzzle's inputs are unbounded integers and the spans never have to name it;
+  range, and the two values at each end of it (`math.MinInt`, a guard at `MinInt + 1`), which the
+  parser refuses so that a `>` guard's `y + 1` and every `|X|` in `bound` fit;
+- overflow: part one fails with `aoc.ErrOverflow`, and so does part two, both versions: the window
+  `bound` that must hold every preimage overflows. (The span version with ±∞ sentinels answered 1
+  here, the single preimage `2026 − 2X`, which lies outside `int`; the finite window gives that
+  up, and fails loudly instead of answering wrongly);
 - 300 random programs (`rand.NewPCG(2026, 11)`, 1–10 lines, constants and guards around ±2026)
   where the optimised versions must agree with the naive ones; the test checks that at least 100
   of them reach 2026;
 - `TestPreimageCountsMatchATallyForEveryTarget`: 300 random programs with constants within ±20,
   where `countPreimages(t)` must equal a brute-force tally for *every* target t in −30..30. The
-  first random test did not notice a deliberate off-by-one in a guard; this one does;
+  first random test did not notice a deliberate off-by-one in a guard; this one does. With the
+  deltas, dropping the `+ 1` of the mirror image or the `+ 1` of a `>` guard's cut each turns it
+  (and the example and accepted answers) red;
 - the accepted answers on the real input (skipped without it).
 
 Benchmarks: `BenchmarkPartOne` (the one version) and `BenchmarkPartTwo` (both versions) on the real
@@ -138,6 +167,7 @@ the agreement check. On the example (CI) both run and must agree. The random tes
 that the brute force never refuses its programs, so that check always compares two versions.
 
 **Integer range.** Plain `int` (64-bit) everywhere, every addition and subtraction checked. On our
-input the largest `|acc|` in part one is 1.9 · 10¹³, the span ends reach 3.8 · 10¹³, and the counts
+input the largest `|acc|` in part one is 1.9 · 10¹³, the window `bound` and the delta positions stay
+below 1.9 · 10¹⁴, the largest delta count is 6.4 · 10¹³, and the counts
 stay more than four orders of magnitude below 9.2 · 10¹⁸. (The Rust version
 uses `i128` as a safety margin; `i64` would have been enough there too.)
