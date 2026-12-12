@@ -64,6 +64,15 @@ class Day03Test < AdventOfCode::DayTest
     end
   end
 
+  def test_corners_off_the_map_are_not_trees
+    rows = %w[..# #..]
+
+    assert solution.tree?(rows, 0, 2)
+    refute solution.tree?(rows, 0, -1), "a negative column must not wrap to the row's end"
+    refute solution.tree?(rows, 0, 3), "past the row's end"
+    refute solution.tree?(rows, 2, 0), "below the map"
+  end
+
   def test_tolerates_crlf_and_trailing_newline
     input = "##\r\n##\r\n"
 

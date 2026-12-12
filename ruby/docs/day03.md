@@ -31,9 +31,13 @@ Trees as a set of `[row, column]` pairs (`to_set`), read with a parser of its ow
 ### Final version: one method for both parts
 
 The key idea (the same as in Rust, but we also arrived at it from the naive version): when we walk
-around a square, each side is the previous one rotated by 90°. So of its four sides **exactly one**
-has the form "`right` ≥ 1 columns to the right and `down` ≥ 0 rows down". From its start
-`(row, col)` the other corners are
+around a square, each side is the previous one rotated by 90°. Written as (right, down) steps, the
+four sides are `(r, d)`, `(-d, r)`, `(-r, -d)` and `(d, -r)`, and **exactly one** of them has
+`right` ≥ 1 and `down` ≥ 0 (rotating by 90° moves a non-zero vector through the four quadrants,
+and that half-open quadrant is one of them). So counting a square only from that side counts it
+exactly once. (Since 2026-12-12 the code comment states the proof this way, after the crisp
+two-line version in another solver's solution, raul-glezz.) From its start `(row, col)` the other
+corners are
 
 ```
 (row + down, col + right)   (row + right, col - down)   (row + right + down, col + right - down)
@@ -53,9 +57,17 @@ def part_two(input) = count_squares(input.split, tilted: true)    # down = 0..mi
 - `squares_from(...)`: for a tree and a `down`, walks the trees in row `row + down`. They are
   sorted by column, so the first one whose square would fall off the bottom of the map ends the
   search (`break`).
-- `tree?(rows, row, col)`: `rows[row].getbyte(col) == TREE`. The caller guards `col ≥ 0`
-  (a negative index would read from the end of the row in Ruby); the upper bound needs no guard,
-  `getbyte` past the end returns `nil`.
+- `tree?(rows, row, col)`: `col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE`, so a
+  corner off the map (left, right or below; the search never goes above, since `right ≥ 1`) is
+  simply not a tree. Until 2026-12-12 it was only `rows[row].getbyte(col)`
+  and relied on its callers: a negative column would have read from the *end* of the row in Ruby
+  (a wrong tree), a row below the map would have raised `NoMethodError`. The callers never passed
+  either (`max_tilt ≤ col` keeps `col - down ≥ 0`, the `break` keeps the corners' rows on the
+  map), but nothing enforced it; now those two checks are only pruning, and correctness of the
+  corner lookups does not depend on them. (The other half of the bound, `down ≤ rows.size − 1 − row`,
+  is still required: it keeps `trees_by_row[row + down]` on the map.) A column past the end of a
+  row returns `nil` from `getbyte` either way. The guard costs about 1–4 % in the main version and
+  7–10 % in the fast one (same-run comparison below).
 - `input.split` splits on whitespace, so it handles `\r\n` and a trailing newline by itself.
 
 **Complexity:** O(Σ over trees and `down` of the number of trees in row `row + down`). On our input
@@ -112,7 +124,8 @@ cent slower, so I compare them with each other):
 | part 1: pairs of rows as Integer masks, `popcount(m & (m >> s))` | 980 µs (vs. 867 µs in version 1) | slower than pairs of trees, bignums, and above all it would split an otherwise elegant shared method |
 
 **Fast twins `part_one_fast` / `part_two_fast`.** The user's decision from 2026-12-09: keep both,
-the readable optimised version and the fastest one measured. `count_squares_fast` and
+the readable optimised version and the fastest one measured. Re-examined on 2026-12-12, see
+"Readability pass" below: kept. `count_squares_fast` and
 `squares_from_fast` search exactly like `count_squares` and `squares_from` (the same parser
 `tree_columns`, the same `tree?`), only instead of `sum`/`each` with blocks they use `while` loops
 with manual indices and counters. Measurements (`rake 'bench[3]'`, YJIT, real input; other agents
@@ -126,14 +139,60 @@ were running at the same time, load average ≈ 4):
 In part 1 the gain is bigger than the part 2 attempt suggested: there the inner loop is short
 (pairs of trees in one row), so the overhead of the `sum` blocks is a bigger share of the time.
 
+### Readability pass (2026-12-12)
+
+The user decided on 2026-12-12 that readability mostly outweighs speed: a `_fast` twin stays only
+for a substantial measured gain, and goes at about 1.2× or less or a gain of a few µs (days 1 and 2
+lost theirs). Changes here:
+
+- the comment on `count_squares` now states the proof that each square is counted once as the four
+  side vectors `(r, d)`, `(-d, r)`, `(-r, -d)`, `(d, -r)`, exactly one of which has `right ≥ 1`
+  and `down ≥ 0`;
+- `tree?` is safe for any corner the search can produce (a negative column, a column past the
+  row's end, a row below the map: no tree; a row *above* the map cannot occur, since `right ≥ 1`),
+  with a direct test
+  `test_corners_off_the_map_are_not_trees` (it fails on the old `tree?`: the negative column read
+  the tree at the row's end, and the row below the map raised `NoMethodError`);
+- the stale "2.3x / 1.8x" in the fast twins' comment updated.
+
+**Decision: the fast twins stay.** Same-run comparison (one process, YJIT, real input, load
+average ≈ 8–9, provisional); the New columns have the guarded `tree?`, the Old ones the
+unguarded one:
+
+| Part | Old main | New main | Old fast | New fast | Fast vs new main |
+|---|---|---|---|---|---|
+| 1 | 441 µs | 447 µs | 193 µs | 207 µs | 2.2× (saves ~240 µs) |
+| 2 | 8.37 ms | 8.68 ms | 4.71 ms | 5.19 ms | 1.7× (saves ~3.5 ms) |
+
+`rake 'bench[3]'` after the change (load ≈ 14–36): part 1 optimised 449 µs, fast 205 µs (2.19×),
+naive 40.5 ms; part 2 9.66 ms, fast 5.07 ms (1.91×), naive 291 ms. Before (load ≈ 12–22): part 1
+617 µs, fast 291 µs (2.12×), naive 61.3 ms; part 2 14.2 ms, fast 6.39 ms (2.21×), naive 365 ms.
+
+That is 1.7–2.2× and milliseconds per call in part 2, well above the "≈ 1.2× or a few µs" bar, so
+the twins stay; the main version remains the one to read. Also measured and not adopted, to see
+whether the readable code could close the gap instead:
+
+| Variant (whole `count_squares`, same run) | Part 1 | Part 2 |
+|---|---|---|
+| main (nested `sum`) | 441 µs | 8.63 ms |
+| outer loops as `each` + `count +=` instead of nested `sum` | 324 µs | 7.89 ms |
+| main outer loops + the `while` inner loop of the fast twin | 408 µs | 7.18 ms |
+| fast twin | 219 µs | 5.69 ms |
+
+Neither closes the gap (part 1 still 1.5×, part 2 1.3–1.4×), and each would only trade one style
+for another, so the nested `sum`s stay.
+
+`lib/advent_of_code/day03.rb`: 135 → 137 lines (the longer proof comment and the guard; nothing
+removed). `test/day03_test.rb`: 90 → 99.
+
 Lesson: if you want fast Ruby, let C do the "empty" work (`byteindex` over the ground) and loop in
 Ruby only over what actually carries information (the trees). The Rust trick (64 candidates in one
 word) does not carry over to Ruby: an Integer with more than 62 bits is a bignum on the heap.
 
 ## Tests
 
-`bundle exec rake test TEST=test/day03_test.rb`. Every check runs for the naive, the optimised and
-the fast version:
+`bundle exec rake test TEST=test/day03_test.rb`. Every check except the `tree?` one runs for the
+naive, the optimised and the fast version:
 
 - `data/examples/03.txt` (a 3 × 3 grid of trees): part 1 = 5, part 2 = 6 (plus a "diamond" through
   the midpoints of the sides; the puzzle gives no number for part 2, counted by hand);
@@ -142,6 +201,8 @@ the fast version:
 - a full n × n grid (n = 1…9): Σ k² (k < n) aligned squares and n²(n² − 1)/12 in total
   (the formula matches the puzzle example 7 × 7 → 196);
 - maps without a square, including empty input, a single row, a single column → 0;
+- `tree?` directly: a negative column, a column past the row's end and a row below the map are
+  not trees;
 - `\r\n` and a trailing newline;
 - 100 random maps up to 25 × 25 with varying density (`Random.new(2026)`): optimised =
   fast = naive and part 2 ≥ part 1.
@@ -194,3 +255,7 @@ in [`benchmarks.md`](benchmarks.md), including a comparison with Rust.
 On 2026-12-09 the day compiled with Spinel without changes, and the binary gives the same answers
 as CRuby (on the real input and on the examples). So the concerns in the section above did not
 materialise for this code. Measurements of CRuby + YJIT vs. Spinel: [`spinel.md`](spinel.md).
+
+On 2026-12-12, after the readability pass (the guarded `tree?`), the day was compiled again from a
+temporary copy of `spinel/day03.rb`: the binary gives CRuby's answers on the real input, the example
+and the rotated "diamond" map from the puzzle.
