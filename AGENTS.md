@@ -25,8 +25,12 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      measures must be `pub`; `advent_of_code::bench_fns!` adds one benchmark per listed function;
    - keep the first straightforward version as `*_naive` (pub): tests and the benchmark check
      that the optimised version gives the same result, and the benchmark compares their speed;
+     when the naive version cannot run on the real input (day 12: the full map has a side of
+     19^10), it takes a size parameter instead (`solve_naive(input, expansions)`) and is compared
+     on small sizes;
    - quick timing: `cargo time NN`; heap profiling: `cargo solve NN --dhat` (writes `dhat-heap-NN-part1.json` and
-     `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`).
+     `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`, except on
+     the last day, which has only part one).
    - comparing before/after: criterion compares with the *last saved run* (possibly a rejected
      experiment); save a named baseline first (`-- --save-baseline before`, then `-- --baseline before`).
 6. Document every day in `docs/dayNN.md` (in English, like all docs in this repo): the task in our own words
@@ -45,7 +49,7 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
   Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`;
   days 5, 7 and 10, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
-  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–11),
+  (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–12),
   `advent_of_code::bench_input(day, example_part)` (every `benches/dayNN.rs`: the real input,
   or `data/examples/NN.txt` / `NN-P.txt` when it is missing, e.g. in CI) and the macros
   `include_solution!` / `bench_fns!` (benches and `tests/answers.rs`).
@@ -62,7 +66,8 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - Accepted answers go to `data/answers.txt` (`NN P answer`, gitignored like the inputs).
   `tests/answers.rs` (part of `cargo test`) re-runs every part on the real input and fails if an
   answer changes, so refactoring cannot silently break a solved day. Wire each new day in with
-  one `dayNN = "../src/bin/NN.rs"` entry in its `days!` list (it includes the solution and runs both parts),
+  one `dayNN = "../src/bin/NN.rs"` entry in its `days!` list (it includes the solution and runs both parts;
+  the last day, which has no `part_two`, goes after `part one only:`),
   and add its `[[bench]]` entry to `Cargo.toml`.
 - `cargo scaffold NN` stops with an error if `src/bin/NN.rs` exists; with `--overwrite` it also empties
   `data/inputs/NN.txt` and `data/examples/NN.txt`, so never use `--overwrite` on a day in progress.
