@@ -38,7 +38,7 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
    - comparing before/after: criterion compares with the *last saved run* (possibly a rejected
      experiment); save a named baseline first (`-- --save-baseline before`, then `-- --baseline before`).
 6. Document every day in `docs/dayNN.md` (in English, like all docs in this repo): the task in our own words
-   (never copy the puzzle text or input), the algorithm and its complexity, every optimisation
+   (never copy the puzzle text or input, never quote the accepted answers: point to `data/answers.txt`), the algorithm and its complexity, every optimisation
    with before/after measurements and why it helped (including rejected attempts), tests,
    benchmark and profiling results, open questions. Update it when part two or an optimisation lands.
 

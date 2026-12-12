@@ -29,7 +29,8 @@ gets its own CI job and an answers check against `data/answers.txt`.
   `~/.cargo/bin` and must run outside the Bash sandbox (TLS "certificate was not trusted" inside).
 - Always ask the user before submitting an answer.
 - Docs are in English: the task in our own words (never the puzzle text), the algorithm, measurements
-  and rejected attempts. Per language in `<lang>/docs/dayNN.md`, lessons in `<lang>/docs/lessons.md`.
+  and rejected attempts. Docs never quote the accepted answers (nor values that give them away, such
+  as their factors); refer to `data/answers.txt` instead (user decision, 2026-12-13). Per language in `<lang>/docs/dayNN.md`, lessons in `<lang>/docs/lessons.md`.
 - Commits follow Conventional Commits (`type(scope): subject`); scope a language with its name
   where it is not obvious (e.g. `feat(ruby): …`, `perf(day10): …` for Rust).
 - Several agent sessions may work here in parallel (one per language). Stay inside your own
