@@ -31,26 +31,27 @@ func PartOne(input string) (int, error) {
 	return total, nil
 }
 
-// PartTwo is the distance after the greedy reordering. With the colour counts known, the robot
-// first uses up every instruction of its own colour (distance 6 each, it stays put), then jumps to
-// the farthest colour still left and uses that one up: at most six jumps after one counting pass.
+// PartTwo is the distance after the greedy reordering, in closed form: 6n minus (6 − c) for the
+// first colour c after red (o = 1 … v = 5) that the program contains, or 6n when it is all red.
+// Why: the robot first uses up its own colour (6 each), then always jumps to the colour just
+// behind it that is still left (5 is the farthest a different colour can be) and uses that one up,
+// so it visits the colours present in the order r, v, b, g, y, o. Every instruction costs 6 except
+// that a jump k colours back costs 6 − k, and the jumps go back 6 − c colours in all.
 func PartTwo(input string) (int, error) {
 	counts, err := tally(input)
 	if err != nil {
 		return 0, err
 	}
-	total, at := 0, 0
-	for {
-		total += 6 * counts[at]
-		counts[at] = 0
-		next := farthest(at, &counts)
-		if next < 0 {
-			return total, nil
-		}
-		total += step[at][next]
-		counts[next]--
-		at = next
+	n := 0
+	for _, k := range counts {
+		n += k
 	}
+	for c := 1; c < 6; c++ {
+		if counts[c] > 0 {
+			return 6*n - (6 - c), nil
+		}
+	}
+	return 6 * n, nil
 }
 
 // PartOneNaive is the first straightforward version: walk the waypoint ribbon one waypoint at a
@@ -120,19 +121,6 @@ var colourOf = func() (t [256]int8) {
 
 func notAColour(program string, i int) error {
 	return aoc.Inputf("not a colour at %d: %q", i, program[i])
-}
-
-// farthest is the available colour farthest from at, other than at itself (whose count is 0
-// when this is called), or -1 when the program is used up. From at, the colour one before it
-// is 5 away, two before 4, and so on.
-func farthest(at int, counts *[6]int) int {
-	for back := 1; back < 6; back++ {
-		c := (at - back + 6) % 6
-		if counts[c] > 0 {
-			return c
-		}
-	}
-	return -1
 }
 
 // parse (for PartOneNaive) turns the trimmed program into colour indices 0–5; any byte other
