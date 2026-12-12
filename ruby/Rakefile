@@ -33,7 +33,7 @@ end
 namespace :bench do
   desc "Run every benchmark's agreement check (naive == optimised == fast) without timing"
   task :check do
-    DAYS.each { |day| sh({ "QUICK" => "1" }, RbConfig.ruby, "bench/day#{day}.rb") }
+    DAYS.each { |day| sh({ "QUICK" => "1" }, RbConfig.ruby, *RUBY_FLAGS, "bench/day#{day}.rb") }
   end
 end
 
