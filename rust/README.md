@@ -2,7 +2,14 @@
 
 # 🎄 Advent of Code 2026
 
-Solutions for [Advent of Code](https://adventofcode.com/) in [Rust](https://www.rust-lang.org/).
+Solutions for [Advent of Code](https://adventofcode.com/) in [Rust](https://www.rust-lang.org/): the Rust part of a
+multi-language repository (overview and shared rules in [`../README.md`](../README.md) and [`../AGENTS.md`](../AGENTS.md);
+the Rust workflow in [`AGENTS.md`](./AGENTS.md); per-day notes in [`docs/`](./docs/)).
+
+Run every command below from this `rust/` directory. `data/` here is a symlink to the shared
+[`../data`](../data/), so the paths in the examples below (`data/inputs/01.txt`, …) work unchanged.
+The "Template setup" section is the original guide of
+[fspoettel/advent-of-code-rust](https://github.com/fspoettel/advent-of-code-rust), kept for reference.
 
 <!--- advent_readme_stars table --->
 
