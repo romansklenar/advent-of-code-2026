@@ -1,6 +1,7 @@
 //! Day 7: Lava Flows. Algorithm, optimisations and measurements: `docs/day07.md`.
 
 use advent_of_code::fx::FxHashMap;
+use num_traits::{CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, Zero};
 use std::collections::HashMap;
 
 advent_of_code::solution!(7);
@@ -391,115 +392,21 @@ pub fn part_one(input: &str) -> Option<String> {
 // rule is a linear equation, so we solve the whole system exactly (Gaussian elimination).
 // ---------------------------------------------------------------------------------------------
 
-/// Greatest common divisor (Euclid).
-fn gcd(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
+/// An exact fraction in lowest terms (`num-rational`). Part two needs exact halves: a point
+/// between two others may lie on a half-integer coordinate. Every operation goes through the
+/// `Checked*` traits: `None` on `i64` overflow or division by zero.
+pub type Ratio = num_rational::Ratio<i64>;
+
+/// A whole number as a [`Ratio`].
+const fn int(n: i64) -> Ratio {
+    Ratio::new_raw(n, 1)
 }
 
-/// [`gcd`] in 128 bits (a library call per division, so only for values beyond `u64`).
-fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
-}
+const ZERO: Ratio = int(0);
 
-/// An exact fraction `num / den` in lowest terms with `den > 0`. Part two needs exact halves
-/// (a point between two others may lie on a half-integer coordinate) and there is no
-/// rational-number crate in `Cargo.toml`. Every operation is checked: `None` on `i64` overflow.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ratio {
-    num: i64,
-    den: i64,
-}
-
-impl Ratio {
-    const ZERO: Self = Self { num: 0, den: 1 };
-    pub const ONE: Self = Self { num: 1, den: 1 }; // pub: used by the tests only
-
-    const fn int(num: i64) -> Self {
-        Self { num, den: 1 }
-    }
-
-    /// Reduces `num / den` (computed in `i128`, so products of two `i64` can't overflow).
-    fn reduce(num: i128, den: i128) -> Option<Self> {
-        // Fast path: most values in the real input are whole numbers.
-        if den == 1 {
-            return Some(Self::int(i64::try_from(num).ok()?));
-        }
-        let (num, den) = match den {
-            0 => return None,
-            ..0 => (num.checked_neg()?, -den),
-            _ => (num, den),
-        };
-        // 64-bit division is one instruction; 128-bit division is a library call.
-        if let (Ok(num), Ok(den)) = (i64::try_from(num), i64::try_from(den)) {
-            let g = gcd(num.unsigned_abs(), den.unsigned_abs()) as i64; // in 1..=den
-            return Some(Self {
-                num: num / g,
-                den: den / g,
-            });
-        }
-        let g = gcd_u128(num.unsigned_abs(), den.unsigned_abs()) as i128; // >= 1: `den != 0`
-        Some(Self {
-            num: i64::try_from(num / g).ok()?,
-            den: i64::try_from(den / g).ok()?,
-        })
-    }
-
-    fn checked_add(self, o: Self) -> Option<Self> {
-        let (a, b, c, d) = (
-            self.num as i128,
-            self.den as i128,
-            o.num as i128,
-            o.den as i128,
-        );
-        Self::reduce((a * d).checked_add(c * b)?, b * d)
-    }
-
-    fn checked_sub(self, o: Self) -> Option<Self> {
-        let (a, b, c, d) = (
-            self.num as i128,
-            self.den as i128,
-            o.num as i128,
-            o.den as i128,
-        );
-        Self::reduce((a * d).checked_sub(c * b)?, b * d)
-    }
-
-    fn checked_mul(self, o: Self) -> Option<Self> {
-        Self::reduce(
-            self.num as i128 * o.num as i128,
-            self.den as i128 * o.den as i128,
-        )
-    }
-
-    /// `None` also when dividing by zero.
-    fn checked_div(self, o: Self) -> Option<Self> {
-        Self::reduce(
-            self.num as i128 * o.den as i128,
-            self.den as i128 * o.num as i128,
-        )
-    }
-
-    fn is_zero(self) -> bool {
-        self.num == 0
-    }
-
-    /// The value as a whole number, `None` if it has a fractional part.
-    fn to_int(self) -> Option<i64> {
-        (self.den == 1).then_some(self.num)
-    }
-}
-
-/// Zero, so that `std::mem::take` works on rows that contain an [`Exact`].
-impl Default for Ratio {
-    fn default() -> Self {
-        Self::ZERO
-    }
+/// The value as a whole number, `None` if it has a fractional part.
+fn to_int(r: Ratio) -> Option<i64> {
+    r.is_integer().then(|| r.to_integer())
 }
 
 /// An exact location `[x, y]`. Both coordinates obey the same equations, so every row of the
@@ -508,20 +415,20 @@ pub type Exact = [Ratio; 2];
 
 /// A whole-number point as an [`Exact`] location.
 fn exact((x, y): Point) -> Exact {
-    [Ratio::int(x), Ratio::int(y)]
+    [int(x), int(y)]
 }
 
 /// `a - factor × b` for both coordinates.
 fn sub_scaled(a: Exact, b: Exact, factor: Ratio) -> Option<Exact> {
     Some([
-        a[0].checked_sub(factor.checked_mul(b[0])?)?,
-        a[1].checked_sub(factor.checked_mul(b[1])?)?,
+        a[0].checked_sub(&factor.checked_mul(&b[0])?)?,
+        a[1].checked_sub(&factor.checked_mul(&b[1])?)?,
     ])
 }
 
 /// `"x,y"` if both coordinates are whole numbers.
 fn format_exact([x, y]: Exact) -> Option<String> {
-    Some(format!("{},{}", x.to_int()?, y.to_int()?))
+    Some(format!("{},{}", to_int(x)?, to_int(y)?))
 }
 
 /// One equation of the naive solver: `Σ coefficient × location(name) = rhs`.
@@ -537,8 +444,8 @@ fn naive_equation<'a>(name: &'a str, rule: &Rule<'a>) -> Option<NaiveRow<'a>> {
     };
     let mut row: HashMap<&str, Ratio> = HashMap::new();
     for &(var, coefficient) in terms {
-        let sum = row.get(var).copied().unwrap_or(Ratio::ZERO);
-        row.insert(var, sum.checked_add(Ratio::int(coefficient))?);
+        let sum = row.get(var).copied().unwrap_or(ZERO);
+        row.insert(var, sum.checked_add(&int(coefficient))?);
     }
     row.retain(|_, c| !c.is_zero());
     Some((row, exact(rhs)))
@@ -551,8 +458,8 @@ fn naive_sub<'a>(row: &mut NaiveRow<'a>, other: &NaiveRow<'a>, factor: Ratio) ->
             .0
             .get(var)
             .copied()
-            .unwrap_or(Ratio::ZERO)
-            .checked_sub(factor.checked_mul(c)?)?;
+            .unwrap_or(ZERO)
+            .checked_sub(&factor.checked_mul(&c)?)?;
         if value.is_zero() {
             row.0.remove(var);
         } else {
@@ -586,9 +493,9 @@ pub fn solve_linear_naive<'a>(rules: &[(&'a str, Rule<'a>)]) -> Option<HashMap<&
         };
         let scale = row.0[var];
         for c in row.0.values_mut() {
-            *c = c.checked_div(scale)?;
+            *c = c.checked_div(&scale)?;
         }
-        row.1 = [row.1[0].checked_div(scale)?, row.1[1].checked_div(scale)?];
+        row.1 = [row.1[0].checked_div(&scale)?, row.1[1].checked_div(&scale)?];
         for other in pivots.values_mut() {
             if let Some(&factor) = other.0.get(var) {
                 naive_sub(other, &row, factor)?;
@@ -621,8 +528,8 @@ fn make_row(terms: &mut [(u32, i64)]) -> Row {
     for &(var, c) in terms.iter() {
         match row.last_mut() {
             // Sums of at most three small coefficients: no overflow possible.
-            Some((last, sum)) if *last == var => *sum = Ratio::int(sum.num + c),
-            _ => row.push((var, Ratio::int(c))),
+            Some((last, sum)) if *last == var => *sum = int(sum.numer() + c),
+            _ => row.push((var, int(c))),
         }
     }
     row.retain(|(_, c)| !c.is_zero());
@@ -642,11 +549,11 @@ fn row_sub(a: &[(u32, Ratio)], b: &[(u32, Ratio)], factor: Ratio, out: &mut Row)
             }
             (Some(&(va, ca)), Some(&(vb, cb))) if va == vb => {
                 (i, j) = (i + 1, j + 1);
-                (va, ca.checked_sub(factor.checked_mul(cb)?)?)
+                (va, ca.checked_sub(&factor.checked_mul(&cb)?)?)
             }
             (_, Some(&(vb, cb))) => {
                 j += 1;
-                (vb, Ratio::ZERO.checked_sub(factor.checked_mul(cb)?)?)
+                (vb, ZERO.checked_sub(&factor.checked_mul(&cb)?)?)
             }
             (Some(&(va, ca)), None) => {
                 i += 1;
@@ -707,9 +614,9 @@ impl Eliminator {
             return rhs.iter().all(|c| c.is_zero()).then_some(());
         };
         for (_, c) in &mut row {
-            *c = c.checked_div(scale)?;
+            *c = c.checked_div(&scale)?;
         }
-        rhs = [rhs[0].checked_div(scale)?, rhs[1].checked_div(scale)?];
+        rhs = [rhs[0].checked_div(&scale)?, rhs[1].checked_div(&scale)?];
         self.pivot_of[var as usize] = Some(self.rows.len() as u32);
         self.rows.push((var, row, rhs));
         Some(())
@@ -874,7 +781,7 @@ pub fn solve_linear(rules: &Rules) -> Option<Vec<Option<Exact>>> {
         values.push(match root_value {
             Some([x, y]) => {
                 let [dx, dy] = exact(offset);
-                Some([x.checked_add(dx)?, y.checked_add(dy)?])
+                Some([x.checked_add(&dx)?, y.checked_add(&dy)?])
             }
             None => None,
         });
@@ -1110,13 +1017,7 @@ mod tests {
         assert_eq!(known["P"], exact((10, 5)));
         assert_eq!(known["Q"], exact((10, 6)));
         // W = (C + T) / 2 lies on a half-integer coordinate; part one can't express that.
-        assert_eq!(
-            known["W"],
-            [
-                Ratio::int(10),
-                Ratio::int(11).checked_div(Ratio::int(2)).unwrap()
-            ]
-        );
+        assert_eq!(known["W"], [int(10), int(11).checked_div(&int(2)).unwrap()]);
         assert_eq!(known.len(), 8); // every name, X included
     }
 
@@ -1196,20 +1097,17 @@ mod tests {
 
     #[test]
     fn test_ratio() {
-        let half = Ratio::ONE.checked_div(Ratio::int(2)).unwrap();
-        assert_eq!(half.checked_add(half), Some(Ratio::ONE));
-        assert_eq!(Ratio::int(-3).checked_div(Ratio::int(-6)), Some(half));
-        assert_eq!(half.to_int(), None);
-        assert_eq!(Ratio::ONE.checked_div(Ratio::ZERO), None);
-        assert_eq!(Ratio::int(i64::MAX).checked_add(Ratio::ONE), None); // overflow
-        assert_eq!(Ratio::int(i64::MIN).checked_mul(Ratio::int(-1)), None);
-        // Intermediate results beyond `i64` that reduce back into it (the 128-bit branch).
-        let big_half = Ratio::int(i64::MAX).checked_div(Ratio::int(2)).unwrap();
-        assert_eq!(
-            big_half.checked_mul(Ratio::int(2)),
-            Some(Ratio::int(i64::MAX))
-        );
-        assert_eq!(big_half.checked_mul(Ratio::int(3)), None); // 3 × MAX / 2 doesn't fit
+        let half = int(1).checked_div(&int(2)).unwrap();
+        assert_eq!(half.checked_add(&half), Some(int(1)));
+        assert_eq!(int(-3).checked_div(&int(-6)), Some(half));
+        assert_eq!(to_int(half), None);
+        assert_eq!(int(1).checked_div(&ZERO), None);
+        assert_eq!(int(i64::MAX).checked_add(&int(1)), None); // overflow
+        assert_eq!(int(i64::MIN).checked_mul(&int(-1)), None);
+        // Intermediate results beyond `i64` that reduce back into it (`num-rational` reduces crosswise before multiplying).
+        let big_half = int(i64::MAX).checked_div(&int(2)).unwrap();
+        assert_eq!(big_half.checked_mul(&int(2)), Some(int(i64::MAX)));
+        assert_eq!(big_half.checked_mul(&int(3)), None); // 3 × MAX / 2 doesn't fit
     }
 
     /// A random linear system built from a hidden true location of every name: alternative

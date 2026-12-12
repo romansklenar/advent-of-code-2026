@@ -320,6 +320,12 @@ compared):
 
 ### Fractions: our own `Ratio` type
 
+> **Since 2026-12-13 `Ratio` is `num_rational::Ratio<i64>`** (with the `num-traits` `Checked*`
+> traits, so overflow and division by zero still give `None`). The hand-written type below and
+> its measurements are kept as history; the comparison with a human-written solution
+> (`docs/lessons.md`, section 6) showed that the self-imposed "no new dependencies" rule cost
+> ~90 lines here. The timing after the switch is in "Shared code and simplification" at the end.
+
 `Cargo.toml` has no fractions library (the "Solution dependencies" section is empty) and we do not
 want to change it, so `Ratio { num, den }` is
 written by hand (~90 lines): always in lowest terms, `den > 0`, intermediate computation in
