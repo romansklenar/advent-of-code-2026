@@ -2,7 +2,11 @@
 
 # 🎄 Advent of Code 2026
 
-Solutions for [Advent of Code 2026](https://adventofcode.com/2026) (12 days, 24 stars) in several languages.
+Solutions for [Advent of Code 2026](https://adventofcode.com/2026) (12 days, 24 stars) in three
+languages, written as an experiment: the same puzzles solved from scratch in Rust, Ruby and Go,
+to compare what the algorithm, the language and the compiler each contribute, and how AI agents
+handle such a project. **Why, how, the results and where to find everything:
+[`EXPERIMENT.md`](./EXPERIMENT.md).**
 
 | Language | Directory | Notes |
 |---|---|---|

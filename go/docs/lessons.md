@@ -11,20 +11,9 @@ Numbers are in [`benchmarks.md`](benchmarks.md) and `dayNN.md`; the comparison i
 
 ## 0. The three ports side by side
 
-| | Rust | Go | Ruby (CRuby + YJIT / Spinel) |
-|---|---|---|---|
-| warm, all 23 parts | 22.8 ms | 21.3 ms | 298 ms / 203 ms |
-| warm, comparable parts | 1× | 1.6–4.6× slower (≈ 2×) | ≈ 14× slower than Go |
-| cold, 23 processes | ≈ Go | 95 ms | 1,076 ms / 290 ms |
-| start-up of one process | < 2.5 ms | 3–4 ms | ≈ 29 ms / ≈ 3 ms |
-| solution files | 7,738 lines (tests inline) | 3,954 lines | 1,995 lines |
-| what it was best at | the fastest code per algorithm | near-Rust speed with explicit errors and a small toolchain | the shortest, most readable code |
-| what it cost | the most code, written by hand | maps and allocations where Rust uses flat arrays | 10–30× the run time; YJIT quirks shape the code |
-
-The order of the levers is the same in all three ports: **algorithm ≫ language > compiler
-settings.** Day 11 shows it most clearly: the same language (Go) went from 440 µs to 51 µs with
-a better algorithm, and Go's day 11 is 19× faster than Rust's because Rust uses another
-algorithm.
+The comparison of all three ports (why the experiment exists, the results table, the lessons
+common to Rust, Ruby and Go) is in the repository root: [`EXPERIMENT.md`](../../EXPERIMENT.md).
+This page keeps what is specific to Go.
 
 ## 1. Speed: Go between Rust and Ruby, closer to Rust
 
