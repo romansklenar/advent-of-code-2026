@@ -113,21 +113,23 @@ class Day11Test < AdventOfCode::DayTest
     assert_equal [], solution.joined([], [])
   end
 
-  # One backward step on wide random sets: the concatenating step (with ranges and with flat
-  # bounds) must give what the naive undo + sort + merge gives.
+  # One backward step on wide random sets: the concatenating step (with ranges and, for a
+  # condition, with flat bounds) must give what the naive undo + sort + merge gives.
   def test_one_step_matches_the_naive_step_on_random_range_sets
     random = Random.new(7)
     500.times do
       ranges = random_ranges(random)
-      instruction = random_instruction(random, near: ranges.first.begin..ranges.last.end)
+      instruction = random_instruction(random, near: ranges.first.begin..ranges.last.end, sides: [:lower, :upper, nil])
       expected = solution.normalise(ranges.flat_map { instruction.preimage_pieces(it) })
 
       assert_equal expected, solution.preimage(instruction, ranges), instruction.inspect
+      next unless instruction.side # part_two_fast leaves unconditional instructions to its Frame
+
       assert_equal flat(expected), solution.preimage_fast(instruction, flat(ranges)), instruction.inspect
     end
   end
 
-  # A frame stores value = sign * stored + offset; a translated instruction on stored values
+  # A frame (part_two_fast) stores value = sign * stored + offset; a translated instruction on stored values
   # must do what the original does on the real values, on both sides of the cut.
   def test_a_translated_instruction_acts_like_the_original
     random = Random.new(3)
@@ -160,12 +162,13 @@ class Day11Test < AdventOfCode::DayTest
     end
   end
 
-  # A conditional shift or mirror whose cut and constant land near `near`.
-  def random_instruction(random, near:)
+  # A shift or mirror (conditional unless `sides` includes nil) whose cut and constant land near `near`.
+  def random_instruction(random, near:, sides: %i[lower upper])
     value = -> { random.rand((near.begin - 10)..(near.end + 10)) }
     mirror = random.rand(2).zero?
     constant = mirror ? value.call + value.call : random.rand(-30..30)
-    AdventOfCode::Day11::Instruction.new(mirror, constant, %i[lower upper].sample(random:), value.call)
+    side = sides.sample(random:)
+    AdventOfCode::Day11::Instruction.new(mirror, constant, side, (value.call if side))
   end
 
   # Small constants and thresholds near 2026 or -2026 (a mirror flips the sign), so that

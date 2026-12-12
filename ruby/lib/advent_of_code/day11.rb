@@ -78,51 +78,15 @@ module AdventOfCode
       end
     end
 
-    # Unconditional instructions do not split anything, so part two does not move the ranges
-    # for them: it only remembers where the stored values really are, value = sign * stored +
-    # offset. A conditional instruction is translated into stored coordinates instead, where
-    # it is again a shift or a mirror on a half-line.
-    class Frame
-      attr_reader :sign, :offset
-
-      def initialize(sign = 1, offset = 0)
-        @sign = sign
-        @offset = offset
-      end
-
-      # The frame after undoing an unconditional instruction.
-      def undo(instruction)
-        constant = instruction.constant
-        instruction.mirror ? Frame.new(-sign, constant - offset) : Frame.new(sign, offset - constant)
-      end
-
-      # `instruction` as it acts on stored values (s * x + o is the real value): a shift by c
-      # shifts them by s * c, a mirror at c mirrors them at s * (c - 2o), and with s = -1 the
-      # half-lines swap.
-      def translate(instruction)
-        mirror = instruction.mirror
-        constant = sign * (mirror ? instruction.constant - (2 * offset) : instruction.constant)
-        return Instruction.new(mirror, constant, instruction.side, instruction.cut - offset) if sign == 1
-
-        Instruction.new(mirror, constant, instruction.side == :lower ? :upper : :lower, offset - instruction.cut - 1)
-      end
-    end
-
     module_function
 
     def part_one(input) = program(input).reduce(ITEM) { |acc, instruction| instruction.run(acc) }
 
+    # The program run backwards on sets of integers, one `preimage` per instruction.
     def part_two(input)
-      ranges = [ITEM..ITEM]
-      frame = Frame.new
-      program(input).reverse_each do |instruction|
-        if instruction.side
-          ranges = preimage(frame.translate(instruction), ranges)
-        else
-          frame = frame.undo(instruction)
-        end
-      end
-      ranges.sum(&:size) # the frame moves ranges, it does not change their sizes
+      program(input).reverse_each.reduce([ITEM..ITEM]) do |ranges, instruction|
+        preimage(instruction, ranges)
+      end.sum(&:size)
     end
 
     # The first straightforward version of part two: undo every range of every step on its
@@ -136,17 +100,18 @@ module AdventOfCode
     # One instruction per line; blank lines, surrounding spaces and CRLF are ignored.
     def program(input) = input.lines.map(&:strip).reject(&:empty?).map { Instruction.parse(it) }
 
-    # Every value a conditional instruction turns into one of the sorted `ranges`, again sorted.
-    # Where it runs, those are the undone ranges; where it does not, the ranges themselves. The
-    # two half-lines do not overlap, so the result is one list up to `cut` and the other from
-    # `cut + 1` on, side by side: no sorting and no merging, except at the seam.
+    # Every value the instruction turns into one of the sorted `ranges`, again sorted. Without a
+    # condition, those are the undone ranges. With one, the undone ranges where it runs and the
+    # ranges themselves where it does not. The two half-lines do not overlap, so the result is
+    # one list up to `cut` and the other from `cut + 1` on, side by side: no sorting and no
+    # merging, except at the seam.
     def preimage(instruction, ranges)
       ran = instruction.undo_all(ranges)
       cut = instruction.cut
-      if instruction.side == :lower
-        side_by_side(up_to(ran, cut), from(ranges, cut + 1))
-      else
-        side_by_side(up_to(ranges, cut), from(ran, cut + 1))
+      case instruction.side
+      when :lower then side_by_side(up_to(ran, cut), from(ranges, cut + 1))
+      when :upper then side_by_side(up_to(ranges, cut), from(ran, cut + 1))
+      else ran
       end
     end
 
@@ -190,10 +155,11 @@ module AdventOfCode
       end
     end
 
-    # The same backward pass on a flat array of bounds, [first0, last0, first1, last1, ...],
-    # instead of Range objects: undoing a step is one `map` over integers, no Range is
-    # allocated, and an odd index from bsearch means "inside a range". Faster, but the pairs
-    # are only implicit.
+    # Speed-first twin of part_two (about 8x faster, docs/day11.md). Two ideas on top of it:
+    # - a flat array of bounds, [first0, last0, first1, last1, ...], instead of Range objects:
+    #   undoing a step is one `map` over Integers and allocates no Range; the pairs are only
+    #   implicit, and an odd index from bsearch means "the cut falls inside a range";
+    # - a `Frame`, so that unconditional instructions (half of them) cost nothing.
     def part_two_fast(input)
       bounds = [ITEM, ITEM]
       frame = Frame.new
@@ -204,7 +170,7 @@ module AdventOfCode
           frame = frame.undo(instruction)
         end
       end
-      count = 0
+      count = 0 # the frame moves the bounds, it does not change the sizes of the ranges
       index = 0
       while index < bounds.size
         count += bounds[index + 1] - bounds[index] + 1
@@ -213,6 +179,7 @@ module AdventOfCode
       count
     end
 
+    # `preimage` of a conditional instruction on flat bounds.
     def preimage_fast(instruction, bounds)
       constant = instruction.constant
       cut = instruction.cut
@@ -225,6 +192,7 @@ module AdventOfCode
       end
     end
 
+    # `up_to`, `from` and `side_by_side` on flat bounds.
     def bounds_up_to(bounds, cut)
       index = bounds.bsearch_index { it > cut } || bounds.size
       kept = bounds.first(index)
@@ -244,6 +212,36 @@ module AdventOfCode
 
       lower.pop
       lower.concat(upper.drop(1))
+    end
+
+    # Only for part_two_fast. Unconditional instructions do not split anything, so the fast
+    # version does not move the bounds for them: it only remembers where the stored values
+    # really are, value = sign * stored + offset. A conditional instruction is translated into
+    # stored coordinates instead, where it is again a shift or a mirror on a half-line.
+    class Frame
+      attr_reader :sign, :offset
+
+      def initialize(sign = 1, offset = 0)
+        @sign = sign
+        @offset = offset
+      end
+
+      # The frame after undoing an unconditional instruction.
+      def undo(instruction)
+        constant = instruction.constant
+        instruction.mirror ? Frame.new(-sign, constant - offset) : Frame.new(sign, offset - constant)
+      end
+
+      # `instruction` as it acts on stored values (s * x + o is the real value): a shift by c
+      # shifts them by s * c, a mirror at c mirrors them at s * (c - 2o), and with s = -1 the
+      # half-lines swap.
+      def translate(instruction)
+        mirror = instruction.mirror
+        constant = sign * (mirror ? instruction.constant - (2 * offset) : instruction.constant)
+        return Instruction.new(mirror, constant, instruction.side, instruction.cut - offset) if sign == 1
+
+        Instruction.new(mirror, constant, instruction.side == :lower ? :upper : :lower, offset - instruction.cut - 1)
+      end
     end
   end
 end
