@@ -29,9 +29,12 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      measures must be `pub`; `advent_of_code::bench_fns!` adds one benchmark per listed function;
    - keep the first straightforward version as `*_naive` (pub): tests and the benchmark check
      that the optimised version gives the same result, and the benchmark compares their speed.
-     Keep exactly one naive and one optimised version per part (no extra variants; rejected
-     attempts live in the docs), and when the straightforward version is already the final one
-     there is no separate naive (day 11 part one, a plain simulation);
+     Aim for one naive and one optimised version per part; rejected attempts live in the docs,
+     not the code (days 1, 2 and 11 were trimmed on 2026-12-13). Older intermediate steps still
+     kept as measured history: day 3 `count_*_pairs`, day 7 `resolve_passes` and
+     `solve_linear_ids`, day 8 `extend_*` / `password_runs` / `part_one_with`, day 10
+     `part_two_ida`; drop them when the day is next touched. When the straightforward version is
+     already the final one, there is no separate naive (day 11 part one, a plain simulation);
      when the naive version cannot run on the real input (day 12: the full map has a side of
      19^10), it takes a size parameter instead (`solve_naive(input, expansions)`) and is compared
      on small sizes;
