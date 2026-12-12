@@ -46,16 +46,21 @@ The answer is the sum of the range sizes. It is always finite: every step at mos
 number of preimages of a value. (Also, `|acc|` changes by at most `|X|` per line, so every
 answer lies within 2026 + Σ|X| of zero; the tests use that as a brute-force window.)
 
-**Unconditional lines do not move the ranges at all** (the `Frame`). Half of the lines have no
+An unconditional line is the same step without the clipping: `preimage` returns the undone
+list (`undo_all`), so `part_two` is one `reduce` over the reversed program, the same shape as
+the naive version.
+
+**The fast twin does not move the ranges for unconditional lines** (the `Frame`, used only by
+`part_two_fast` since 2026-12-12). Half of the lines have no
 condition and only shift or mirror the whole set, which keeps it sorted and disjoint. So the
-ranges are stored in a frame, `value = sign * stored + offset`, and such a line only updates
+fast version stores the bounds in a frame, `value = sign * stored + offset`, and such a line only updates
 `sign`/`offset` in O(1). A conditional line is translated into stored coordinates
 (`Frame#translate`), where it is again a shift (by `s·c`) or a mirror (at `s·(c − 2o)`) on a
 half-line; with `s = −1` the two half-lines swap. Range sizes do not depend on the frame, so the
 count needs no final conversion.
 
-**Complexity:** O(n + Σ m_k) where m_k is the number of ranges at conditional step k (the
-naive version: O(Σ m_k log m_k)). The final list has **74,860 ranges**; the set stays a single
+**Complexity:** O(Σ m_k) where m_k is the number of ranges at step k (the naive version:
+O(Σ m_k log m_k); the fast one with its frame: O(n + Σ m_k) over the conditional steps only). The final list has **74,860 ranges**; the set stays a single
 range for the last ~115 lines (counted backwards) and only fragments near the top of the program.
 
 ## Versions and measurements
@@ -68,10 +73,10 @@ were made from runs of the variants right after each other. The lead re-measures
 |---|---|---|
 | first attempt: undo every range, no merging | did not finish in 120 s | the pieces multiply at every condition |
 | **naive** (`part_two_naive`): undo every range into ≤ 2 pieces, `sort_by` + merge touching ranges | 97–121 ms | |
-| concatenation instead of sort + merge (Ranges) | 25–31 ms | O(m) per step, no sort |
-| **optimised** (`part_two`): + frame for unconditional lines | **11.2–11.5 ms** | 8.7× vs. naive |
+| concatenation instead of sort + merge (Ranges): **`part_two` since 2026-12-12** | 25–31 ms | O(m) per step, no sort |
+| + frame for unconditional lines (`part_two` until 2026-12-12) | 11.2–11.5 ms | 8.7× vs. naive |
 | flat array of bounds instead of Range objects, no frame | 5.9–7.3 ms | |
-| **fast** (`part_two_fast`): flat bounds + frame | **3.1–3.2 ms** | 3.6× vs. optimised, 31× vs. naive |
+| **fast** (`part_two_fast`): flat bounds + frame | **3.1–3.2 ms** | 3.6× vs. Ranges + frame, about 8× vs. today's `part_two`, 31× vs. naive |
 
 Part 1: 102–104 µs (123 µs under load 19). It has only one version: the first straightforward
 fold is already the final one, and the run itself is a few percent of the time (the rest is
@@ -84,7 +89,7 @@ Why:
 - **Sorting was unnecessary**: the two halves are already sorted and lie on opposite sides of
   the cut. The Rust version merges two sorted lists; here even that is not needed, the lists are
   concatenated and at most one pair is joined at the seam.
-- **The frame halves the work.** Counted over the whole run, the lists hold 347k ranges at the
+- **The frame halves the work** (now only in the fast twin, see "Readability pass"). Counted over the whole run, the lists hold 347k ranges at the
   start of a step, 173k of them at unconditional steps. Those cost a full `map` (allocating a new
   Range each) before; now nothing. Ranges + frame was 2.2× faster than Ranges alone, flat
   bounds + frame 1.7–1.8× faster than flat bounds alone.
@@ -93,6 +98,35 @@ Why:
   `first, last`) over Integers, which allocates no objects; an odd index from `bsearch_index`
   means "the cut falls inside a range". 3.6× faster, but the pairs are only implicit, so it is
   the `_fast` twin and the Range version stays the main one.
+
+### Readability pass (2026-12-12)
+
+The user's rule since 2026-12-12: readability mostly outweighs speed; a `_fast` twin stays only
+for a substantial measured gain.
+
+- **`part_two` lost the `Frame`.** The frame was the most error-prone piece of the readable
+  version: `Frame#translate` has to get the sign, the doubled offset of a mirror and the swap of
+  the half-lines with `s = −1` right, and needs its own randomised test. Without it `part_two` is
+  `reverse_each.reduce` over `preimage`, exactly like the naive version, and `preimage` gained an
+  `else ran` branch for unconditional lines. Raced in one process against the old code (two runs,
+  load average 10–16, provisional): **11.3–11.5 → 24.1–26.3 ms** (2.1–2.3× slower), still 4.1×
+  faster than the naive version in the same run (98 ms); the key idea, concatenating the two
+  half-lines, is intact. In Spinel, old and new binaries built in the same session: 5.7–5.8 →
+  10.0–10.2 ms.
+- **`part_two_fast` stays**, now with both speed ideas (flat bounds and the frame): 3.26 ms in the
+  same run, about 8× faster than the new `part_two`; in Spinel 0.61 ms, about 16× faster than the
+  new `part_two` there (9.5× than the old one). (`spinel.md`'s "5.4×" for this variant is CRuby
+  fast over Spinel fast, not fast over optimised.)
+  That is a substantial gain, so it keeps its place; the `Frame` class moved next to it, labelled
+  "only for part_two_fast". Its timing is unchanged (3.28 → 3.26 ms).
+- **raul-glezz's interval formulation** (`Day_11_Sprawling_Warehouse/sprawling_warehouse.rb`,
+  lines 39–42 and 58–69: a condition as `[runs_on, stays_on]` intervals with ±∞ ends and one
+  `clip` helper) was considered for `preimage_pieces`. Ours already is one `clip(range, low, high)`
+  with nil for "no limit", and the `case side` names both half-lines; infinite ends would bring
+  Floats (`Float::INFINITY`) or beginless/endless Ranges into Integer code that Spinel compiles,
+  and neither is verified there. Not adopted.
+- Solution file: 249 → 247 lines (the frame-free `part_two` is shorter; the fast twin's comments
+  grew to explain the frame now that only it uses one).
 
 Rejected:
 - **Clip before undoing** (undo only the part of the list that lands on the running half-line,
@@ -111,7 +145,7 @@ Rejected:
 
 ## Tests
 
-`bundle exec rake test TEST=test/day11_test.rb` (0.6 s). Each test of a part runs every
+`bundle exec rake test TEST=test/day11_test.rb` (about 0.4 s). Each test of a part runs every
 version (naive, optimised, fast):
 
 - the example: 3,545 and 40; the 40 locations listed in the puzzle are exactly the brute-force
@@ -137,9 +171,9 @@ handle wide sets are tested directly:
   everything, and an empty list;
 - `side_by_side`/`joined`: ranges that touch at the seam become one, others do not; empty sides;
 - 500 single backward steps on random sets of up to 8 ranges of width up to 20, with the cut and
-  mirror near them (`Random.new(7)`): `preimage` and `preimage_fast` give exactly what the naive
-  undo + sort + merge gives;
-- 300 random frames and conditional instructions (`Random.new(3)`): the translated instruction on
+  mirror near them (`Random.new(7)`), a third of them unconditional: `preimage` (and, for the
+  conditional ones, `preimage_fast`) give exactly what the naive undo + sort + merge gives;
+- 300 random frames (`part_two_fast`) and conditional instructions (`Random.new(3)`): the translated instruction on
   stored values does what the original does on the real values, at the five values around the
   cut and one random value.
 
@@ -152,7 +186,8 @@ handle wide sets are tested directly:
 - part 1: `Regexp#match` 34 %, `MatchData#captures` 11 %, `Integer()` 6 %, GC 17 %; the run
   itself is a few percent. memory_profiler: 127 kB in 1,485 objects (lines, match data,
   instructions), retained 0.
-- part 2 (optimised): `Instruction#undo_range` 41 % self (creating Ranges), `Array#map` 14 %,
+- part 2 (optimised, measured before the 2026-12-12 readability pass, i.e. with the frame):
+  `Instruction#undo_range` 41 % self (creating Ranges), `Array#map` 14 %,
   `Array#sum` + `Range#size` 12 % (the final count over 74,860 ranges), GC 9 %.
   memory_profiler: 7.9 MB in 176,655 objects (mostly Ranges), retained 0.
   For comparison: the naive version allocates 63 MB in 1.29 M objects (the piece arrays from
@@ -187,11 +222,14 @@ the whole array, whereas CRuby stops at the first truthy element. `normalise` ca
 | Version | CRuby + YJIT (warm) | Spinel | CRuby / Spinel |
 |---|---|---|---|
 | part 1 | 103 µs | 127 µs | 0.8× |
-| part 2 optimised | 11.3 ms | 6.0 ms | 1.9× |
+| part 2 optimised (with the frame, until 2026-12-12) | 11.3 ms | 6.0 ms | 1.9× |
 | part 2 naive | 95.7 ms | 71.1 ms (was 4,091 ms) | 1.3× |
 | part 2 fast | 3.2 ms | 0.63 ms | 5.1× |
 
-(`rake 'spinel:bench[11]'`, load average ≈ 8–9, provisional.) As on other days, Spinel gains
+(`rake 'spinel:bench[11]'`, load average ≈ 8–9, provisional.) After the readability pass the
+day was compiled again (a copy of the entry, unchanged): the binary gives CRuby's answers on the
+real input and the example; part 2 optimised (now without the frame) took 10.0 ms in Spinel
+against 23.7 ms in CRuby, fast 0.61 vs 3.10 ms (load ≈ 8, provisional). As on other days, Spinel gains
 most on the `fast` variant (Integer arrays and blocks over Integers), and is slower on part 1,
 which is all regular expressions.
 
@@ -200,3 +238,6 @@ which is all regular expressions.
 The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
 10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
 and [`spinel.md`](spinel.md).
+That re-measurement predates the readability pass of 2026-12-12: its `part_two` row (10.8 ms)
+is the version with the frame; today's `part_two` takes about 25 ms (see "Readability pass").
+`part_two_fast` did not change.
