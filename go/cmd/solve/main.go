@@ -17,6 +17,7 @@ import (
 
 	"github.com/romansklenar/advent-of-code-2026/go/day01"
 	"github.com/romansklenar/advent-of-code-2026/go/day02"
+	"github.com/romansklenar/advent-of-code-2026/go/day03"
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
@@ -34,6 +35,7 @@ func part[T any](solve func(string) (T, error)) solver {
 var days = [...][]solver{
 	1: {part(day01.PartOne), part(day01.PartTwo)},
 	2: {part(day02.PartOne), part(day02.PartTwo)},
+	3: {part(day03.PartOne), part(day03.PartTwo)},
 }
 
 func main() {
