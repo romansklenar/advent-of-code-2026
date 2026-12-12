@@ -21,6 +21,7 @@ import (
 	"github.com/romansklenar/advent-of-code-2026/go/day04"
 	"github.com/romansklenar/advent-of-code-2026/go/day05"
 	"github.com/romansklenar/advent-of-code-2026/go/day06"
+	"github.com/romansklenar/advent-of-code-2026/go/day07"
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
@@ -42,6 +43,7 @@ var days = [...][]solver{
 	4: {part(day04.PartOne), part(day04.PartTwo)},
 	5: {part(day05.PartOne), part(day05.PartTwo)},
 	6: {part(day06.PartOne), part(day06.PartTwo)},
+	7: {part(day07.PartOne), part(day07.PartTwo)},
 }
 
 func main() {
