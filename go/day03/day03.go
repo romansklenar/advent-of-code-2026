@@ -4,63 +4,54 @@
 package day03
 
 import (
-	"slices"
+	"math"
 	"strings"
 
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
-// PartOne counts the axis-aligned squares. Two trees in the same row, s apart, are the top side
-// of a square exactly when the row s lower has trees in the same two columns: O(Σ k²) for k trees
-// per row instead of trying every corner and size.
+// PartOne counts the axis-aligned squares: the squares whose top side p→q is level (see
+// squares). O(Σ k²) for k trees per row instead of trying every corner and size.
 func PartOne(input string) (int, error) {
 	m, err := parse(input)
 	if err != nil {
 		return 0, err
 	}
-	count := 0
-	for r, cols := range m.rows {
-		for i, a := range cols {
-			for _, b := range cols[i+1:] {
-				if m.tree(r+b-a, a) && m.tree(r+b-a, b) {
-					count++
-				}
-			}
-		}
-	}
-	return count, nil
+	return m.squares(0), nil
 }
 
-// PartTwo counts the squares at any rotation. Every square has exactly one side p→q pointing
-// right and not up, i.e. with dc > 0 and dr ≥ 0, whose square lies on its lower-left side (the
-// other corners are p and q moved by (dc, −dr)). So for every tree p we try the trees q to its
-// lower right and look the other two corners up in the grid. Only the q whose corners stay on the
-// map are visited: rows p.r … p.r+p.c (the corner p.c−dr must not go left of column 0) and in
-// row r the columns p.c+1 … p.c+(height−1−r) (the corner r+dc must not go below the map). So the
-// lookups need no bounds checks. O(T²) for T trees in the worst case, far fewer pairs in practice.
+// PartTwo counts the squares at any rotation (see squares). O(T²) for T trees in the worst case,
+// far fewer pairs in practice.
 func PartTwo(input string) (int, error) {
 	m, err := parse(input)
 	if err != nil {
 		return 0, err
 	}
+	return m.squares(m.height), nil
+}
+
+// squares counts the squares whose side p→q drops by at most maxDrop rows. Every square has
+// exactly one side p→q pointing right and not up, i.e. with dc > 0 and dr ≥ 0, whose square
+// lies on its lower-left side (the other corners are p and q moved by (dc, −dr)); the
+// axis-aligned squares are those with dr = 0. So for every tree p we try the trees q to its
+// lower right and look the other two corners up in the grid. Only the q whose corners stay on the
+// map are visited: rows p.r … p.r+p.c (the corner p.c−dr must not go left of column 0) and in
+// row r the columns p.c+1 … p.c+(height−1−r) (the corner r+dc must not go below the map). The
+// prefix count gives these trees as one slice of m.trees, and the lookups need no bounds checks.
+func (m *forest) squares(maxDrop int) int {
 	count, w := 0, m.width
 	for _, p := range m.trees {
-		for r := p.r; r <= min(p.r+p.c, m.height-1); r++ {
-			dr, maxC := r-p.r, p.c+m.height-1-r
-			cols := m.rows[r]
-			i, _ := slices.BinarySearch(cols, p.c+1)
-			for _, c := range cols[i:] {
-				if c > maxC {
-					break
-				}
-				dc := c - p.c
-				if m.grid[(p.r+dc)*w+p.c-dr] && m.grid[(r+dc)*w+c-dr] {
+		for r := p.r; r <= min(p.r+maxDrop, p.r+p.c, m.height-1); r++ {
+			dr, last := r-p.r, min(p.c+m.height-1-r, w-1)
+			for _, q := range m.trees[m.before[r*w+p.c+1]:m.before[r*w+last+1]] {
+				dc := q.c - p.c
+				if m.grid[(p.r+dc)*w+p.c-dr] && m.grid[(r+dc)*w+q.c-dr] {
 					count++
 				}
 			}
 		}
 	}
-	return count, nil
+	return count
 }
 
 // PartOneNaive is the first straightforward version: every top-left cell and every size, check
@@ -115,8 +106,11 @@ type point struct{ r, c int }
 type forest struct {
 	width, height int
 	grid          []bool  // row-major, true for a tree
-	rows          [][]int // the tree columns of each row, ascending
 	trees         []point // row-major
+	// before[i] is the number of trees in the first i cells (row-major), so the trees between
+	// cells i and j−1 are m.trees[before[i]:before[j]]. It has width·height+1 entries; int32
+	// halves it, which parse (and so part one) pays for.
+	before []int32
 }
 
 // tree reports whether (r, c) is on the map and has a tree.
@@ -126,39 +120,40 @@ func (m *forest) tree(r, c int) bool {
 
 // parse reads the rows of # and . (strings.Fields: \r\n and surrounding whitespace need no
 // care). All rows must be equally long. An empty input has no answer; a map without trees
-// has 0 squares. The trees are counted first, so that the tree list and the per-row column
-// lists (sub-slices of one array) are allocated once instead of growing row by row.
+// has 0 squares. The trees are counted first, so that the tree list is allocated once instead of
+// growing row by row, and so that more than MaxInt32 trees (which the int32 prefix count could
+// not hold) are refused.
 func parse(input string) (*forest, error) {
 	lines := strings.Fields(input)
 	if len(lines) == 0 {
 		return nil, aoc.ErrNoAnswer
 	}
-	n := strings.Count(input, "#")
-	m := &forest{
-		width:  len(lines[0]),
-		height: len(lines),
-		rows:   make([][]int, len(lines)),
-		trees:  make([]point, 0, n),
+	w, h, n := len(lines[0]), len(lines), strings.Count(input, "#")
+	if n > math.MaxInt32 {
+		return nil, aoc.Unsupportedf("%d trees do not fit the int32 prefix count", n)
 	}
-	m.grid = make([]bool, m.width*m.height)
-	cols := make([]int, 0, n)
+	m := &forest{
+		width:  w,
+		height: h,
+		grid:   make([]bool, w*h),
+		trees:  make([]point, 0, n),
+		before: make([]int32, w*h+1),
+	}
 	for r, line := range lines {
-		start := len(cols)
-		if len(line) != m.width {
-			return nil, aoc.Inputf("row %d has %d cells, row 1 has %d", r+1, len(line), m.width)
+		if len(line) != w {
+			return nil, aoc.Inputf("row %d has %d cells, row 1 has %d", r+1, len(line), w)
 		}
 		for c := range len(line) {
 			switch line[c] {
 			case '#':
-				m.grid[r*m.width+c] = true
-				cols = append(cols, c)
+				m.grid[r*w+c] = true
 				m.trees = append(m.trees, point{r, c})
 			case '.':
 			default:
 				return nil, aoc.Inputf("row %d: %q is neither # nor .", r+1, line[c])
 			}
+			m.before[r*w+c+1] = int32(len(m.trees))
 		}
-		m.rows[r] = cols[start:len(cols):len(cols)]
 	}
 	return m, nil
 }
