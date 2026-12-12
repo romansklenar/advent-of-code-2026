@@ -4,7 +4,7 @@ Summary of the experiment: days 1–9 written again from scratch in Ruby (with t
 and optimisation), then compiled with the Spinel AOT compiler and compared with CRuby + YJIT and
 with Rust. Measurements and details are in `dayNN.md`, `benchmarks.md` and `spinel.md`. Only the
 general conclusions are here. Lessons from the Rust version are in
-[`../../docs/lessons.md`](../../docs/lessons.md).
+[`../../rust/docs/lessons.md`](../../rust/docs/lessons.md).
 
 ## 1. What decides speed: algorithm, language, compiler
 

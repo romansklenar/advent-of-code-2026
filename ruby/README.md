@@ -27,6 +27,10 @@ bundle install
 
 `solve`, `bench` and `profile` run with YJIT; `YJIT=0` turns it off. (Quote `'solve[1]'` in zsh.)
 
+Measuring: compare CRuby **with YJIT** only (also against Spinel), run benchmarks one after another
+on a quiet machine, and record the load average (`uptime`) with the numbers. Numbers taken while
+other work runs are provisional.
+
 Sequential measurements of every day and a comparison with the Rust solutions:
 [`docs/benchmarks.md`](docs/benchmarks.md). Lessons learnt: [`docs/lessons.md`](docs/lessons.md).
 
