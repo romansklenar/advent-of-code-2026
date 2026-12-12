@@ -19,7 +19,6 @@ fn bench_day01(c: &mut Criterion) {
     );
     let expected = day01::part_two_naive(&input);
     assert_eq!(day01::part_two(&input), expected, "part_two");
-    assert_eq!(day01::part_two_sorted(&input), expected, "part_two_sorted");
 
     let mut group = c.benchmark_group("day01");
     advent_of_code::bench_fns!(
@@ -29,7 +28,6 @@ fn bench_day01(c: &mut Criterion) {
         day01::part_one_naive,
         day01::part_one,
         day01::part_two_naive,
-        day01::part_two_sorted,
         day01::part_two,
     );
     group.finish();

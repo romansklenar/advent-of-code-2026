@@ -136,16 +136,6 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     }
 }
 
-/// Rejected attempt: sort the IDs, then count runs of equal values (no counting array).
-pub fn part_two_sorted(input: &str) -> Option<u64> {
-    let mut ids = parse_ids(input)?;
-    ids.sort_unstable();
-    let runs = ids
-        .chunk_by(|a, b| a == b)
-        .map(|run| (run[0], run.len() as u32));
-    bottom_three(runs).map(product)
-}
-
 pub fn part_two(input: &str) -> Option<u64> {
     let ids = parse_ids(input)?;
     bottom_three(count_ids(&ids)).map(product)
@@ -191,11 +181,7 @@ mod tests {
     }
 
     /// All part-two implementations, so every test checks each of them.
-    const PART_TWO: [(&str, Solver); 3] = [
-        ("naive", part_two_naive),
-        ("sorted", part_two_sorted),
-        ("optimised", part_two),
-    ];
+    const PART_TWO: [(&str, Solver); 2] = [("naive", part_two_naive), ("optimised", part_two)];
 
     #[test]
     fn test_part_two() {
@@ -248,7 +234,6 @@ mod tests {
                 .collect();
             let expected = part_two_naive(&input);
             assert_eq!(part_two(&input), expected, "{input}");
-            assert_eq!(part_two_sorted(&input), expected, "{input}");
             assert_eq!(part_one(&input), part_one_naive(&input), "{input}");
         }
     }

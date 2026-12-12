@@ -4,6 +4,10 @@ Solution: [`src/bin/01.rs`](../src/bin/01.rs) · benchmark: [`benches/day01.rs`]
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
+> **Simplified on 2026-12-13:** the rejected `part_two_sorted` was removed from the code, the tests
+> and the benchmark; each part now keeps one naive reference and one optimised version. Its
+> measurements below stay as history. Why: `docs/lessons.md`, section 6.
+
 ## Part 1
 
 **Task:** the input is a list of integer IDs, one per line. Find the three most frequent IDs and
@@ -193,7 +197,8 @@ Why (the explanations are **hypotheses**; we did not measure the individual step
 
 ### Tests
 
-`cargo test --bin 01` (7 tests, 4 of them for part 2). The part 2 tests run for all three versions:
+`cargo test --bin 01` (7 tests, 4 of them for part 2). The part 2 tests run for both versions (until
+2026-12-13 also for `part_two_sorted`):
 - `test_part_two`: the example from the puzzle → `193050` (it also checks that IDs with count 0 are
   not counted);
 - `test_part_two_ties_and_small_inputs`: exactly three distinct IDs; a tie for third place → the
@@ -208,9 +213,8 @@ Why (the explanations are **hypotheses**; we did not measure the individual step
 
 ### Benchmark and profiling
 
-- `cargo bench --bench day01`: before measuring it checks that `part_two`, `part_two_sorted` and
-  `part_two_naive` give the same result on the input, then it measures `parse_ids`, `part_one`
-  and all three versions of part 2. For the results see the table above.
+- `cargo bench --bench day01`: before measuring it checks that `part_two` and `part_two_naive`
+  give the same result on the input, then it measures `parse_ids` and both versions of each part. For the results see the table above.
 - `cargo solve 1 --dhat`: part 2 allocates 20,140 B in 2 blocks, 0 B at the end. This is the same
   as in part 1: the ID vector 2,018 × 8 B = 16,144 B (capacity `input.len() / 4`) + the count array
   999 × 4 B = 3,996 B. Picking the three least frequent allocates nothing. Report:
