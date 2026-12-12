@@ -10,12 +10,8 @@ module AdventOfCode
     NOT_A_COLOR = "^#{COLORS}".freeze
     WHITESPACE = " \t\r\n"
     LAP = COLORS.size
-    # Where the greedy robot of part two can end up after red, nearest to red first.
+    # The colours after red, nearest to red first.
     AFTER_RED = COLORS.chars.drop(1).freeze
-    # Byte => colour index (r = 0 ... v = 5) for part_one_fast; nil for any other byte.
-    COLOR_BY_BYTE = Array.new(256).tap do |table|
-      COLORS.each_byte.with_index { |byte, color| table[byte] = color }
-    end.freeze
 
     module_function
 
@@ -23,55 +19,36 @@ module AdventOfCode
     # stops on: a full lap for every time it has to wrap around, plus the colour it ends on.
     # It wraps whenever the next colour is not further along the cycle than the current one.
     def part_one(input)
-      program = program(input)
       at = 0 # red
       laps = 0
-      color_indices(program).each do |color|
+      color_indices(read_program(input)).each do |color|
         laps += 1 if color <= at
         at = color
       end
       (LAP * laps) + at
     end
 
-    # The greedy robot first uses up every red (a full lap each). Then the furthest move is
-    # always to the nearest colour *behind* it that is still left, where it again uses up every
-    # letter of that colour. So it visits each colour once, walking backwards: r, v, b, g, y, o.
-    # Every letter costs a full lap except the hops between colours, and those hops together
-    # fall short by the way from red back to the last colour visited: the lowest one present.
+    # The greedy order is every red first (a full lap each), then the other colours walking
+    # backwards round the cycle, v b g y o: the same colour again is a full lap, and once it is
+    # used up the nearest colour behind is the longest move left. Counted as in part one, every
+    # letter starts a new lap except the first one after the reds (a step forward from red), and
+    # the robot ends on the last colour it visits: the lowest non-red colour in the program.
     def part_two(input)
-      program = program(input)
-      last_stop = AFTER_RED.find { |color| program.include?(color) }
-      return LAP * program.size unless last_stop
+      program = read_program(input)
+      last_color = AFTER_RED.find { |color| program.include?(color) }
+      return LAP * program.size unless last_color # only reds: a lap each, ending on red
 
-      (LAP * (program.size - 1)) + COLORS.index(last_stop)
-    end
-
-    # Speed-first twin of part_one (about 1.8x faster on the real input, see docs/day02.md): the
-    # same lap counting, but reading the bytes in place through a lookup table instead of
-    # building an Array of colour indices first.
-    def part_one_fast(input)
-      program = program(input)
-      at = 0 # red
-      laps = 0
-      index = 0
-      while index < program.bytesize
-        color = COLOR_BY_BYTE[program.getbyte(index)]
-        laps += 1 if color <= at
-        at = color
-        index += 1
-      end
-      (LAP * laps) + at
+      (LAP * (program.size - 1)) + COLORS.index(last_color)
     end
 
     # The first straightforward version: add up the distance between neighbouring letters.
     def part_one_naive(input)
-      program = program(input)
-      "r#{program}".each_char.each_cons(2).sum { |from, to| distance(from, to) }
+      "r#{read_program(input)}".each_char.each_cons(2).sum { |from, to| distance(from, to) }
     end
 
     # The first straightforward version: simulate the greedy rule over the letters still left.
     def part_two_naive(input)
-      program = program(input)
+      program = read_program(input)
       left = program.chars.tally
       at = "r"
       program.size.times.sum do
@@ -83,7 +60,7 @@ module AdventOfCode
     end
 
     # The program without whitespace; a letter that is not a colour is malformed input.
-    def program(input)
+    def read_program(input)
       letters = input.delete(WHITESPACE)
       raise ArgumentError, "not a program: #{letters[0, 40].inspect}" unless letters.count(NOT_A_COLOR).zero?
 

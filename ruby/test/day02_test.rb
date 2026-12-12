@@ -6,6 +6,8 @@ class Day02Test < AdventOfCode::DayTest
   day 2
 
   COLORS = %w[r o y g b v].freeze
+  # The greedy order of part two: every red first, then the colours backwards round the cycle.
+  GREEDY_ORDER = "rvbgyo"
 
   def test_part_one_examples
     assert_part 1, 16, example
@@ -18,6 +20,21 @@ class Day02Test < AdventOfCode::DayTest
     assert_part 2, 32, example(2)
     { "vrvbvg" => 33, "groovyyoyo" => 55, "roygbvroygbvroygbv" => 103 }.each do |program, distance|
       assert_part 2, distance, program
+    end
+  end
+
+  def test_greedy_rearrangement_matches_the_puzzle
+    assert_equal "rrbbyy", greedy_rearrangement("rybryb")
+    assert_equal "rvvvbg", greedy_rearrangement("vrvbvg")
+  end
+
+  def test_part_two_is_part_one_of_the_greedy_rearrangement
+    programs = (0..5).flat_map { |length| COLORS.repeated_permutation(length).map(&:join) }
+    random = Random.new(2026)
+    programs += Array.new(100) { Array.new(random.rand(0..500)) { COLORS.sample(random:) }.join }
+
+    programs.each do |program|
+      assert_equal solution.part_one(greedy_rearrangement(program)), solution.part_two(program), program
     end
   end
 
@@ -53,4 +70,10 @@ class Day02Test < AdventOfCode::DayTest
       assert_versions_agree Array.new(random.rand(0..500)) { palette.sample(random:) }.join
     end
   end
+
+  private
+
+  # A test oracle for part two (the idea of another solver, ukdave): sort the letters into the
+  # greedy order, then part one measures the rearranged program.
+  def greedy_rearrangement(program) = program.chars.sort_by { |color| GREEDY_ORDER.index(color) }.join
 end
