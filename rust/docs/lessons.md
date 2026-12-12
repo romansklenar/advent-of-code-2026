@@ -163,14 +163,53 @@ are only the general conclusions and references to the days where they showed up
 ## 5. Security and AoC rules
 
 - Inputs, downloaded puzzles and `data/answers.txt` are in `.gitignore` and have never been in the
-  git history. The session cookie lives outside the repo (`~/.adventofcode.session`, `chmod 600`)
+  git history. Since 2026-12-13 the docs do not quote the accepted answers either; they point to
+  `data/answers.txt` (older commits still contain them; the history was not rewritten). The session cookie lives outside the repo (`~/.adventofcode.session`, `chmod 600`)
   and is never printed.
 - The documentation describes the puzzles in our own words. The examples from the puzzles in
   `data/examples/` are a grey zone: in a private repo they are fine, but consider them before
   publishing. Finished solutions are better published only after the event ends (after
   2026-12-12, or after the evaluation on 2027-01-03).
 
-## 6. The Ruby version and Spinel
+## 6. Comparison with a human Rust expert
+
+On 2026-12-12 we compared days 1–11 with the solutions of Jakub Beránek (Kobzol, a long-time Rust
+and rustc developer, [github.com/Kobzol/advent-of-code/2026](https://github.com/Kobzol/advent-of-code/tree/main/2026)).
+We read the code and also ran his binaries on our inputs. His repo is a competitor's notebook:
+one commit per day, part one overwritten or left as dead code, no tests, constants from his
+input hard-coded, rejected answers noted in comments.
+
+- **He writes 3–10× less solving code.** Most of our extra code is micro-optimisation of days
+  that run in microseconds anyway (day 1: 90 lines for 59 → 17 µs; day 2: four kept variants of
+  a 1 µs problem; the day 5 `Seen` bitmap for 94 values; the day 11 byte parser for ~7 µs). Rule:
+  **optimise only what takes milliseconds**, keep **one** naive reference per part.
+- **Libraries before hand-written code.** He uses `hashbrown` + `fxhash` through one alias
+  (`type Map<K, V> = HashMap<K, V, FxBuildHasher>`), `itertools` (`counts`,
+  `multi_cartesian_product`), `pathfinding` (`bfs`, `astar`), `rayon` and z3. We wrote our own
+  FxHasher, BFS/A* and a rational type (`Ratio`, day 7) because of a self-imposed
+  "no new dependencies" rule. That rule cost hundreds of lines.
+- **Model the problem, then hand it over.** A canonical form plus a set (day 3: the sorted corners
+  of a square) is obviously correct; our counting needed a uniqueness argument. A solver (z3) is
+  a fast way to get *an* answer, for example linear equations on day 7 or Manhattan distances on day 6.
+- **…but a solver does not prove uniqueness.** On day 7 the system has rank 790 for 891 unknowns;
+  z3 returns *some* model, so he looped "solve, ban the point, try again" with a constant that
+  fits only his input. Our elimination proves that `X` is determined. On day 8 a closed-form
+  `isqrt` beats a new z3 solver per step.
+- **Without tests, the input decides.** His code crashed on our input on day 2 (a trailing
+  newline). On day 4 it cannot give our answer: an exponential search with `CUTOFF = 17` ran for
+  more than 120 s and printed a wrong value. On day 4 he also submitted a wrong answer
+  (the `?rg` trap our notes describe). We submitted no wrong answer; the tests against naive
+  versions and independent checks paid for themselves. Where both solutions use the same
+  algorithm (days 9 part one, 10 and 11), his gave the same answers, ours in ms instead of seconds.
+- **Idioms worth adopting:**
+  - let-chains (`if let Some(c) = it.next() && it.next().is_none()`);
+  - slice patterns (`if let [c] = &v[..]`);
+  - a consuming `fn next(mut self, …) -> Self` state step;
+  - `iter().cycle().zip(…skip(len))` for periodicity;
+  - `AtomicUsize::fetch_min` for a shared bound under rayon;
+  - `main() -> anyhow::Result<()>`.
+
+## 7. The Ruby version and Spinel
 
 On 2026-12-09 we rewrote days 1–9 from scratch in Ruby and compiled them with the Spinel AOT
 compiler. The lessons from that (algorithm vs. language vs. compiler, optimisation in Ruby with
