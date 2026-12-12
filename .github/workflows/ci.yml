@@ -13,9 +13,9 @@ jobs:
             run:
                 working-directory: rust
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - name: Set up cargo cache
-              uses: actions/cache@v4
+              uses: actions/cache@v6
               continue-on-error: false
               with:
                 path: |
@@ -47,7 +47,7 @@ jobs:
             run:
                 working-directory: ruby
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - name: Set up Ruby (version from ruby/.ruby-version, gems cached)
               uses: ruby/setup-ruby@v1
               with:
@@ -74,7 +74,7 @@ jobs:
             run:
                 working-directory: ruby
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - name: Set up Ruby (version from ruby/.ruby-version, gems cached)
               uses: ruby/setup-ruby@v1
               with:
@@ -83,7 +83,7 @@ jobs:
                 bundler-cache: true
             - name: Cache the Spinel build
               id: spinel-cache
-              uses: actions/cache@v4
+              uses: actions/cache@v6
               with:
                 path: ruby/vendor/spinel
                 key: ${{ runner.os }}-spinel-${{ env.SPINEL_REF }}
@@ -108,9 +108,9 @@ jobs:
             run:
                 working-directory: go
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             - name: Set up Go (version from go/go.mod, build cache)
-              uses: actions/setup-go@v5
+              uses: actions/setup-go@v7
               with:
                 go-version-file: go/go.mod
                 # No go.sum (standard library only), so key the cache on go.mod.
