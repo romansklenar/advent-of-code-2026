@@ -26,26 +26,39 @@ macro_rules! days {
         $(advent_of_code::include_solution!($module = $path);)*
         $(advent_of_code::include_solution!($last = $last_path);)*
 
-        /// Runs one part of one day on its real input; `None` if the day or part is unknown.
-        fn solve(day: &str, part: &str, input: &str) -> Option<String> {
+        /// The parts a listed day has; `None` if the day is not listed.
+        fn parts(day: &str) -> Option<&'static [&'static str]> {
             $(
                 if stringify!($module).strip_prefix("day") == Some(day) {
-                    return match part {
-                        "1" => Some(render($module::part_one(input))),
-                        "2" => Some(render($module::part_two(input))),
-                        _ => None,
+                    return Some(&["1", "2"]);
+                }
+            )*
+            $(
+                if stringify!($last).strip_prefix("day") == Some(day) {
+                    return Some(&["1"]);
+                }
+            )*
+            None
+        }
+
+        /// Runs one part of one day on its real input (the day and part are known, see
+        /// [`parts`]).
+        fn solve(day: &str, part: &str, input: &str) -> String {
+            $(
+                if stringify!($module).strip_prefix("day") == Some(day) {
+                    return if part == "1" {
+                        render($module::part_one(input))
+                    } else {
+                        render($module::part_two(input))
                     };
                 }
             )*
             $(
                 if stringify!($last).strip_prefix("day") == Some(day) {
-                    return match part {
-                        "1" => Some(render($last::part_one(input))),
-                        _ => None,
-                    };
+                    return render($last::part_one(input));
                 }
             )*
-            None
+            unreachable!("day {day} is not listed")
         }
     };
 }
@@ -109,6 +122,23 @@ fn main() {
             failed.push(format!("malformed line in data/answers.txt: {line:?}"));
             continue;
         };
+        // Unknown days and parts are reported before looking for an input, so a typo is not
+        // counted as "skipped (no input)".
+        match parts(day) {
+            None => {
+                failed.push(format!(
+                    "day {day} part {part}: day not listed in `days!` in tests/answers.rs"
+                ));
+                continue;
+            }
+            Some(known) if !known.contains(&part) => {
+                failed.push(format!(
+                    "day {day} part {part}: day {day} has no part {part}"
+                ));
+                continue;
+            }
+            Some(_) => {}
+        }
         let input = inputs
             .entry(day)
             .or_insert_with(|| std::fs::read_to_string(format!("data/inputs/{day}.txt")).ok());
@@ -116,14 +146,13 @@ fn main() {
             skipped += 1;
             continue;
         };
-        match solve(day, part, input) {
-            Some(actual) if actual == expected => checked += 1,
-            Some(actual) => failed.push(format!(
+        let actual = solve(day, part, input);
+        if actual == expected {
+            checked += 1;
+        } else {
+            failed.push(format!(
                 "day {day} part {part}: expected {expected}, got {actual}"
-            )),
-            None => failed.push(format!(
-                "day {day} part {part}: not listed in `days!` in tests/answers.rs"
-            )),
+            ));
         }
     }
     println!(
