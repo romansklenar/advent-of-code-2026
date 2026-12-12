@@ -123,4 +123,4 @@ allocation-freedom depends on inlining (iterators like `SplitSeq`) can get worse
 |---|---|---|---|---|
 | warm, all 23 parts | 21.3 ms | 22.8 ms | 298 ms | 203 ms |
 | cold, all 23 parts (23 processes) | 94.8 ms | – | 1,076 ms | 290 ms |
-| lines of solution files (comments included) | 4,031 (tests separate) | 7,738 (unit tests inline) | 1,995 (tests separate) | (the Ruby files) |
+| lines of solution files (comments included) | 3,954 (tests separate) | 7,738 (unit tests inline) | 1,995 (tests separate) | (the Ruby files) |
