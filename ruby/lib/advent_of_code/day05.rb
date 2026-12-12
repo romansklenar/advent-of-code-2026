@@ -7,16 +7,17 @@ module AdventOfCode
   # every number reachable at all on a display that cannot show more than four digits
   # (part two). Notes and measurements: docs/day05.md.
   module Day05
-    # Part two: a press whose result would not fit on the display does nothing.
+    # Part two: the largest number the display can show.
     DISPLAY_LIMIT = 9_999
 
-    # A parsed button. `a` and `b` are the numbers in the label, as in the puzzle's `[A->B]`;
-    # for `:append` `b` is the power of ten that shifts the display left by A's digits
-    # (no special case for a display showing 0: 0 * b + A is A).
-    Button = Struct.new(:action, :a, :b) do
+    # A parsed button. `a` and `b` are the numbers in the label, as in the puzzle's `[A->B]`
+    # (strings for the general `:replace`). `[A]` also keeps `shift`, 10 to the number of A's
+    # digits, so appending is `value * shift + a`: it keeps the leading zeros of `[05]`, and a
+    # display showing 0 needs no special case (0 * shift + a is a).
+    Button = Struct.new(:action, :a, :b, :shift) do
       def press(value)
         case action
-        when :append then (value * b) + a
+        when :append then (value * shift) + a
         when :multiply then value * a
         when :divide then value / a
         when :replace_digit then replace_digit(value)
@@ -36,38 +37,41 @@ module AdventOfCode
 
     module_function
 
-    def part_one(input) = sum_reachable(buttons(input), presses: 3)
-    def part_two(input) = sum_on_display(buttons(input))
+    def part_one(input) = reachable(buttons(input), presses: 3).sum
+    def part_two(input) = reachable(buttons(input), limit: DISPLAY_LIMIT).sum
 
-    # Breadth-first, one press at a time: only values new in the last round get pressed again.
-    def sum_reachable(buttons, presses:)
-      seen = [0]
+    # Every number the display can show, starting from 0: breadth-first, one press per round, so
+    # only numbers new in the last round get pressed again. `presses` caps the rounds (nil: until
+    # nothing new appears); `limit` is the largest number the display can show (nil: no limit).
+    # Under a limit the numbers seen are an array of flags, which is faster than a Hash.
+    def reachable(buttons, presses: nil, limit: nil)
+      seen = limit ? Array.new(limit + 1, false) : {}
+      seen[0] = true
+      reached = [0]
       frontier = [0]
-      presses.times do
-        frontier = frontier.flat_map { |value| buttons.map { |button| button.press(value) } }.uniq - seen
-        seen.concat(frontier)
+      round = 0
+      until frontier.empty? || round == presses
+        frontier = press_each(buttons, frontier, seen, limit)
+        reached.concat(frontier)
+        round += 1
       end
-      seen.sum
+      reached
     end
 
-    # Every value the display can show, depth-first: the order does not matter, only which
-    # values are reachable. At most 10 000 states, so "seen" is an array of flags.
-    def sum_on_display(buttons)
-      seen = Array.new(DISPLAY_LIMIT + 1, false)
-      seen[0] = true
-      stack = [0]
-      sum = 0
-      while (value = stack.pop)
+    # Every button pressed on every number in `frontier`: the numbers not seen before, now marked.
+    def press_each(buttons, frontier, seen, limit)
+      pressed = []
+      frontier.each do |value|
         buttons.each do |button|
           shown = button.press(value)
-          next if shown > DISPLAY_LIMIT || seen[shown]
+          shown = value if limit && shown > limit # a result that would not fit: nothing happens
+          next if seen[shown]
 
           seen[shown] = true
-          sum += shown
-          stack << shown
+          pressed << shown
         end
       end
-      sum
+      pressed
     end
 
     def buttons(input) = labels(input).filter_map { |label| button(label) }
@@ -78,7 +82,7 @@ module AdventOfCode
       case label
       when "oct" then Button.new(:octal)
       when "bksp" then Button.new(:divide, 10)
-      when /\A\d+\z/ then Button.new(:append, label.to_i, 10**label.size)
+      when /\A\d+\z/ then Button.new(:append, label.to_i, nil, 10**label.size)
       when /\A\*\d+\z/ then Button.new(:multiply, label[1..].to_i)
       when %r{\A/\d+\z} then divide_button(label[1..].to_i)
       when /\A\d+->\d+\z/ then replace_button(*label.split("->"))
