@@ -16,15 +16,18 @@ malformed (`aoc.ErrInput`).
 
 ## The Go solution
 
-`parse` builds a row-major `[]bool` grid, the list of trees in row-major order and, per row, the
-ascending columns of its trees. It counts the `#` first, so the tree list and the column lists
-(sub-slices of one array) are allocated once.
+`parse` builds a row-major `[]bool` grid, the list of trees in row-major order and a prefix count
+`before` over the cells: `before[i]` is the number of trees in the first `i` cells (row-major), so
+the trees of row `r` in columns `a … b` are the slice `trees[before[r·W+a] : before[r·W+b+1]]`,
+found in O(1). It counts the `#` first, so the tree list is allocated once.
 
 - **Part one, naive** (`PartOneNaive`): every cell as the top-left corner, every size, check the
   four corners. O(H·W·min(H, W)).
 - **Part one, optimised** (`PartOne`): two trees in the same row, `s` apart, are the top side of a
   square exactly when the row `s` lower has trees in the same two columns. O(Σ k²) over the rows
-  with k trees each (our map: 1,332 trees in 141 rows).
+  with k trees each (our map: 1,332 trees in 141 rows). This is the `dr = 0` case of part two's
+  search below, so both call the same helper, `squares(maxDrop)`: `PartOne` with `maxDrop = 0`,
+  `PartTwo` with the map height.
 - **Part two, naive** (`PartTwoNaive`): every ordered pair of trees `p → q` as a side, the other
   two corners are `p` and `q` moved by the side turned by 90° (`(dc, −dr)`), looked up in a
   `map[point]bool`. Each square is found once per side, so divide by 4. O(T²) map lookups, here
@@ -33,9 +36,9 @@ ascending columns of its trees. It counts the `#` first, so the tree list and th
   `dr ≥ 0` whose square lies on the turned side, so each square is counted once without the
   division. For a tree `p` only the trees `q` whose other corners stay on the map are visited:
   rows `p.r … p.r + p.c` (otherwise a corner falls off the left edge) and in row `r` the columns
-  `p.c + 1 … p.c + (H − 1 − r)` (otherwise one falls off the bottom), found by
-  `slices.BinarySearch` in the row's column list. Inside these bounds the grid lookups need no
-  bounds checks. Still O(T²) in the worst case, far fewer pairs in practice.
+  `p.c + 1 … p.c + (H − 1 − r)` (otherwise one falls off the bottom), one slice of the tree list
+  through the prefix count. Inside these bounds the grid lookups need no bounds checks. Still
+  O(T²) in the worst case, far fewer pairs in practice.
 
 ## Measurements
 
@@ -48,7 +51,11 @@ Go 1.27.5, Apple M4 Pro, real input (141 × 141), `go test -bench -benchmem
 | Version | Part one | Part two | Allocations |
 |---|---|---|---|
 | naive | 0.68–0.84 ms | 25–30 ms | 6 / 11 |
-| **optimised** | **56–60 µs** | **0.92–1.02 ms** | 6 |
+| optimised, binary search (before) | 56–60 µs | 0.92–1.02 ms | 6 |
+| **optimised, prefix count** (load 6.7–7.5, see below) | **45.0–45.4 µs** | **0.40 ms** | 5 |
+
+After the prefix count (below), `-count 3`, load 6.7–7.5: optimised part one **45.0–45.4 µs**,
+part two **0.40 ms**, 5 allocations and 127 kB (before: 6 and 59 kB); naive 0.47 ms / 18.0 ms.
 
 Steps and rejected attempts:
 
@@ -59,6 +66,19 @@ Steps and rejected attempts:
 - The first parser appended to each row's column list and to the tree list: 644 allocations,
   134 kB. Counting the trees first: 6 allocations, 59 kB; part one 115–170 µs → 55–160 µs in an
   interleaved A/B run (load 12–20, very noisy), part two within noise.
+- **Prefix count instead of binary search, one helper for both parts** (adopted; idea seen in
+  community solutions, see [community.md](community.md), and named as the next step in the
+  profile below). Old and new in one test binary, 1 s runs alternated old/new, load 6.4–7.0:
+
+  | `before` as | part one old → new | part two old → new | memory |
+  |---|---|---|---|
+  | `[]int` (5 rounds) | 42–43 → 49–52 µs | 0.73–0.78 → 0.41–0.44 ms | 59 → 208 kB |
+  | **`[]int32`** (4 rounds) | 42–44 → 45–47 µs | 0.73 → **0.40–0.41 ms** | 59 → 127 kB |
+
+  Part two is ≈ 44 % faster: no search per (tree, row), and the end of the column range is a
+  second lookup instead of a `break`. Part one pays for building the table it hardly needs
+  (+3 µs, ≈ 7 %, with `int32`; +8 µs with `int`), which we accept for the simpler code: one search
+  shared by both parts, no per-row column lists. `day03.go`: 164 → 159 lines (5 of them the `int32` guard in `parse`).
 - Not tried: bit masks per row, column and diagonal with popcount (the final Rust version,
   0.3 ms there). Worth it only if part two had to go well below a millisecond.
 
@@ -74,11 +94,11 @@ agents profile in the same tree):
 - With the first parser: `PartTwo`'s own loop and `slices.BinarySearch` 17 % each of the CPU
   samples, `parse` 16 %, and about 30 % in the runtime (`kevent`, `madvise`: the garbage collector
   returning memory), which is what made us count the trees first.
-- With the final parser (load ≈ 23): `slices.BinarySearch` 24 % (flat), `PartTwo`'s own loop
-  16 %, `parse` 22 % cumulative (of it `strings.Fields` 11 %), `runtime.kevent` 20 %; `madvise`
-  is gone. The binary search per (tree, row) is now the largest single item; a linear skip or a
-  "first tree right of column" table would be the next thing to try. Heap: 95 % of the allocated
-  bytes in `parse` (the grid and the lists), the rest `strings.Fields`.
+- With the counting parser and the binary search (load ≈ 23): `slices.BinarySearch` 24 % (flat),
+  `PartTwo`'s own loop 16 %, `parse` 22 % cumulative (of it `strings.Fields` 11 %),
+  `runtime.kevent` 20 %; `madvise` is gone. The binary search per (tree, row) was then the
+  largest single item, which led to the prefix count above (not re-profiled since). Heap: 95 % of
+  the allocated bytes in `parse` (the grid and the lists), the rest `strings.Fields`.
 
 ## Tests
 
@@ -87,7 +107,10 @@ statement for each part (including the full 5 × 5 and 7 × 7 grids), empty inpu
 maps without trees and with a single row, a rectangular map with `\r\n`, ragged rows and other
 characters rejected, part two ≥ part one on random maps, 300 random maps (1–14 × 1–14, random
 density) where the optimised versions must agree with the naive ones, and the accepted answers on
-the real input (skipped without it).
+the real input (skipped without it). Ending the column slice one cell early (`before[r·W+last]`
+instead of `+ 1`) turns the tests red.
 
 Integer range: the number of squares is below T² ≤ (H·W)², about 4 × 10⁸ for our map, so `int`
-(64-bit) is far from its limit.
+(64-bit) is far from its limit. The prefix count is `int32` and holds tree counts up to T; `parse` refuses a map
+with more than 2³¹ − 1 trees (`aoc.ErrUnsupported`). That guard is not tested: such a map would
+need gigabytes of input.
