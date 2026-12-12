@@ -34,12 +34,11 @@ jobs:
             # naive and optimised versions agree; in CI it uses the examples (inputs are not committed).
             - name: cargo test --benches (naive == optimised)
               run: cargo test --benches
-            # uncomment to enable clippy linter
-            # - name: cargo clippy
-            #   run: cargo clippy -- -D warnings
-            # uncomment to enable format linter
-            # - name: cargo fmt
-            #   run: cargo fmt --check
+            # The same gates rust/AGENTS.md requires before every commit.
+            - name: cargo clippy
+              run: cargo clippy --all-targets -- -D warnings
+            - name: cargo fmt
+              run: cargo fmt --check
 
     ruby:
         runs-on: ubuntu-latest
