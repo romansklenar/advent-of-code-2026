@@ -32,13 +32,6 @@ module AdventOfCode
       Composer.new(rooms.fetch(START).template, below).summary.crossing
     end
 
-    # Speed-first twin of part_one (see docs/day12.md): the same levels, composed by FastComposer.
-    def part_one_fast(input, expansions = EXPANSIONS)
-      rooms = parse(input)
-      below = levels(rooms, expansions) { |template, summaries| FastComposer.new(template, summaries).summary }
-      FastComposer.new(rooms.fetch(START).template, below).summary.crossing
-    end
-
     # The first straightforward version: graph nodes named [row, col, port] in Hashes, Dijkstra
     # from every outer port, every room on every level.
     def part_one_naive(input, expansions = EXPANSIONS)
@@ -160,7 +153,13 @@ module AdventOfCode
         @blocks = template.map { |names| names.each_char.map { |name| below.fetch(name) } }
         # Nodes are numbered: the ports of the sub-block at (row, col) are @first[row][col] + i.
         @count = 0
-        @first = @blocks.map { |line| line.map { |block| (@count += block.ports.size) - block.ports.size } }
+        @first = @blocks.map do |line|
+          line.map do |block|
+            first = @count
+            @count += block.ports.size
+            first
+          end
+        end
       end
 
       def summary
@@ -255,42 +254,6 @@ module AdventOfCode
       # Keeps the queue sorted: a new entry goes after the entries with as many steps or fewer.
       def push(queue, steps, node)
         queue.insert(queue.bsearch_index { |(queued, _)| queued > steps } || queue.size, [steps, node])
-      end
-    end
-
-    # The same graph, but the Dijkstra queue holds plain Integers, steps * node count + node,
-    # which sort like the [steps, node] pairs they replace: no pair is allocated and
-    # `bsearch_index` compares Integers. A `while` loop with `/` and `%`: `each` with `divmod`
-    # (which allocates a pair again) measured slower (docs/day12.md). The keys must stay below
-    # 2**63 for Spinel: at most 6.3 * 10**17 on our input.
-    class FastComposer < Composer
-      private
-
-      def shortest_steps(edges, source)
-        count = edges.size
-        steps = Array.new(count)
-        steps[source] = 0
-        queue = [source]
-        until queue.empty?
-          first = queue.shift
-          node = first % count
-          relax(edges[node], steps, queue, first / count) if first / count == steps[node]
-        end
-        steps
-      end
-
-      def relax(edges, steps, queue, distance)
-        index = 0
-        while index < edges.size
-          neighbour, weight = edges[index]
-          candidate = distance + weight
-          if steps[neighbour].nil? || candidate < steps[neighbour]
-            steps[neighbour] = candidate
-            key = (candidate * steps.size) + neighbour
-            queue.insert(queue.bsearch_index { it > key } || queue.size, key)
-          end
-          index += 1
-        end
       end
     end
 
