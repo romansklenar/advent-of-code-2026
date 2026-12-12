@@ -1,201 +1,205 @@
-# Den 11: Sprawling Warehouse
+# Day 11: Sprawling Warehouse
 
-Řešení: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`](../benches/day11.rs)
+Solution: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`](../benches/day11.rs)
 
-> Zadání ani vstup sem nekopírujeme (AoC to nepovoluje), jen vlastními slovy.
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
-Postup „od dne 9“: vyřešit, projít příklady, nezávisle ověřit a odeslat. Optimalizace, testy,
-review a tato dokumentace přišly až po přijetí. První hvězda byla přijatá kolem 6:04, druhá
-v 6:47.
+The "from day 9 on" workflow: solve, pass the examples, verify independently and submit.
+Optimisations, tests, review and this documentation came only after acceptance. The first star was
+accepted at about 6:04, the second at 6:47.
 
-## Část 1
+## Part 1
 
-**Úloha:** program pro počítač s jediným registrem (akumulátorem). Instrukce jsou jen dvou druhů:
-`acc = acc + X` a `acc = X − acc`. Každá může mít podmínku `if acc < Y` nebo `if acc > Y`
-a provede se, jen když podmínka platí. Akumulátor začne na 2026 a program se projde jednou
-shora dolů; výsledkem je konečná hodnota. Příklad ze zadání (12 instrukcí) dává 3545
-(`data/examples/11.txt`).
+**Task:** a program for a computer with a single register (the accumulator). There are only two kinds
+of instruction: `acc = acc + X` and `acc = X − acc`. Each may have a condition `if acc < Y` or
+`if acc > Y` and runs only when the condition holds. The accumulator starts at 2026 and the program is
+run once from top to bottom; the result is the final value. The example from the puzzle
+(12 instructions) gives 3545 (`data/examples/11.txt`).
 
-Náš vstup má 185 instrukcí, z toho 93 s podmínkou a 73 typu `X − acc`. Čísla mají až
-14 číslic, proto se počítá v `i128`. `i64` by na vstupu stačil, ale `i128` dává rezervu
-i pro mezivýsledky ve druhé části.
+Our input has 185 instructions, 93 of them with a condition and 73 of the `X − acc` kind. The numbers
+have up to 14 digits, so we compute in `i128`. `i64` would be enough for the input, but `i128` leaves
+headroom for the intermediate results in part two as well.
 
-### Algoritmus
+### Algorithm
 
-Přímá simulace (`run`): O(n) pro n instrukcí.
+Direct simulation (`run`): O(n) for n instructions.
 
-### Optimalizace a proč
+### Optimisations and why
 
-| Krok | `part_one` (benchmark) | Proč |
+| Step | `part_one` (benchmark) | Why |
 |---|---|---|
-| `parse` přes `split_once` + `str::parse` (`part_one_naive`) | 9,1 µs | výchozí stav, z toho 8,9 µs parsování |
-| ruční parser po bajtech (`parse_fast`), pevné části jen přeskakuje | 1,7 µs (−80 %) | viz níže |
-| `parse_fast` kontroluje každou pevnou část (po code review a `/simplify`) | 1,97 µs (−78 %) | správnost: viz níže |
+| `parse` via `split_once` + `str::parse` (`part_one_naive`) | 9.1 µs | starting point, 8.9 µs of it parsing |
+| hand-written byte parser (`parse_fast`), only skips the fixed parts | 1.7 µs (−80 %) | see below |
+| `parse_fast` checks every fixed part (after code review and `/simplify`) | 1.97 µs (−78 %) | correctness: see below |
 
-Simulace samotná trvá zlomek mikrosekundy, takže jediné, co jde zrychlit, je čtení vstupu.
-Každý řádek má pevnou kostru (`acc = `, ` - acc`, `acc + `, ` if acc < `). `parse_fast` čísla
-skládá po číslicích a pevné části zpočátku jen přeskakoval podle délky. Review ukázalo, že
-pak tiše přečte `acc = acc - 5` jako `acc + 5` nebo `5 + acc` jako `5 - acc`. Teď každou
-pevnou část ověří (`literal`) a na cokoli jiného spadne se zprávou, stejně jako přísný `parse`.
+The simulation itself takes a fraction of a microsecond, so the only thing that can be sped up is
+reading the input. Every line has a fixed skeleton (`acc = `, ` - acc`, `acc + `, ` if acc < `).
+`parse_fast` builds the numbers digit by digit, and at first it only skipped the fixed parts by their
+length. The review showed that it then silently reads `acc = acc - 5` as `acc + 5`, or `5 + acc` as
+`5 - acc`. Now it verifies every fixed part (`literal`) and fails with a message on anything else,
+just like the strict `parse`.
 
-Kontrola nejdřív stála 55 % času (1,7 → 2,65 µs, ověřeno střídavým měřením staré a nové
-verze). Příčinou bylo sestavení chybové zprávy přímo v `literal`, které bránilo vložení
-funkce do smyčky. Po přesunu paniky do samostatné funkce s `#[cold]` a `#[inline(never)]`
-zbylo +10 % (1,92 µs; bez kontroly vůbec 1,87 µs).
+At first the check cost 55 % of the time (1.7 → 2.65 µs, verified by alternating measurements of the
+old and new version). The cause was building the error message directly in `literal`, which prevented
+the function from being inlined into the loop. After moving the panic into a separate function with
+`#[cold]` and `#[inline(never)]`, +10 % remained (1.92 µs; 1.87 µs with no check at all).
 
-Přísný `parse` zůstává jako reference a test `test_parsers_agree` ověřuje na 500 náhodných
-programech a na příkladu, že oba dávají stejné instrukce.
+The strict `parse` stays as a reference, and the test `test_parsers_agree` verifies on 500 random
+programs and on the example that both give the same instructions.
 
-### Nezávislé ověření
+### Independent verification
 
-Skript v Pythonu (regulární výraz na řádek, libovolně velká celá čísla) dal na příkladu 3545
-a na vstupu stejné číslo.
+A Python script (a regular expression per line, arbitrary-size integers) gave 3545 on the example and
+the same number on the input.
 
-### Výsledek
+### Result
 
-Na našem vstupu `<answer>` (přijato na adventofcode.com 11. 12. 2026).
+On our input `<answer>` (accepted on adventofcode.com on 2026-12-11).
 
-## Část 2
+## Part 2
 
-**Úloha:** program je třeba použít obráceně. Hledáme, **kolik celých čísel** x (i záporných)
-program převede na 2026. Příklad: 40 takových čísel, všechna mezi 412 a 507.
+**Task:** the program has to be used in reverse. We look for **how many integers** x (negative ones
+included) the program turns into 2026. Example: 40 such numbers, all between 412 and 507.
 
-### Proč je odpověď vždy konečná
+### Why the answer is always finite
 
-Instrukce rozdělí čísla nanejvýš na dvě poloosy (kde podmínka platí a kde ne). Na každé je
-prostá: buď posun o X, nebo zrcadlení `X − acc`. Každá hodnota má tedy po jedné instrukci
-nanejvýš 2 vzory a po n instrukcích nanejvýš 2ⁿ. Odpověď je proto vždy konečná, i když
-může být obrovská. Naše je přes 10¹⁴, takže hrubá síla nepřipadá v úvahu.
+An instruction splits the numbers into at most two half-lines (where the condition holds and where it
+does not). On each of them it is injective: either a shift by X, or the mirroring `X − acc`. So after
+one instruction every value has at most 2 preimages, and after n instructions at most 2ⁿ. The answer
+is therefore always finite, even though it can be huge. Ours is over 10¹⁴, so brute force is out of
+the question.
 
-### Algoritmus 1 (zamítnutý): dopředu po kusech (`pieces`, `count_preimages`)
+### Algorithm 1 (rejected): forwards, piece by piece (`pieces`, `count_preimages`)
 
-Program je po částech afinní funkce. Na každém intervalu vstupů platí acc = ±x + c. Průchod
-programem s množinou kusů (interval x, znaménko, posun) dělí kus podmínkou na dva a na konci
-v každém kusu vyřeší ±x + c = 2026. Je to přesné, ale kusů může být až 2^(počet podmínek):
-na vstupu s 93 podmínkami výpočet za 5 minut neskončil. Zůstal jen jako nezávislá kontrola
-v testech na malých programech.
+The program is a piecewise affine function. On each interval of inputs, acc = ±x + c. Running the
+program with a set of pieces (an interval of x, a sign, an offset) splits a piece in two at each
+condition, and at the end solves ±x + c = 2026 in every piece. It is exact, but there can be up to
+2^(number of conditions) pieces: on the input with 93 conditions the computation did not finish in
+5 minutes. It stayed only as an independent check in the tests on small programs.
 
-### Algoritmus 2: zpětně přes vzory intervalů (`part_two_naive`, `inputs_for`, `preimage`)
+### Algorithm 2: backwards via preimages of intervals (`part_two_naive`, `inputs_for`, `preimage`)
 
-Jdeme od konce s množinou hodnot, ze kterých to má skončit v 2026. Na začátku je to jen {2026}.
-Vzor intervalu při instrukci se skládá ze dvou částí:
+We go from the end with the set of values from which the program should end at 2026. At the start it
+is just {2026}. The preimage of an interval under an instruction has two parts:
 
-- **tam, kde instrukce proběhne:** interval posunutý o −X (u `acc + X`) nebo zrcadlený
-  `X − interval` (u `X − acc`), oříznutý na poloosu, kde podmínka platí;
-- **tam, kde se přeskočí:** interval beze změny, ale jen jeho část mimo tu poloosu.
+- **where the instruction runs:** the interval shifted by −X (for `acc + X`) or mirrored as
+  `X − interval` (for `X − acc`), clipped to the half-line where the condition holds;
+- **where it is skipped:** the interval unchanged, but only its part outside that half-line.
 
-Podmínku reprezentuje typ `Guard` (`Always`, `Below(y)`, `Above(y)`). Jeho metoda `split`
-rozdělí interval na část, kde instrukce proběhne, a část, kde se přeskočí. Protože místo, kde
-instrukce proběhne, je poloosa, je každá část jediný interval. Simulace, zpětný výpočet
-i dopředná verze po kusech tak čtou podmínku stejně. Zpětný výpočet navíc nepotřebuje žádnou
-„nekonečnou“ hodnotu, protože intervaly vznikají z jediného bodu a zůstávají omezené.
+A condition is represented by the type `Guard` (`Always`, `Below(y)`, `Above(y)`). Its method `split`
+divides an interval into the part where the instruction runs and the part where it is skipped. Because
+the region where the instruction runs is a half-line, each part is a single interval. The simulation,
+the backward computation and the forward piecewise version thus all read the condition the same way.
+The backward computation also needs no "infinite" value, because the intervals start from a single
+point and stay bounded.
 
-Vzor intervalu je tak nanejvýš dva intervaly. Po každém kroku se seřadí a sloučí
-překrývající se nebo sousedící intervaly (`normalise`). Odpovědí je součet délek. Konečný
-seznam má **74 860 intervalů** a pokrývá čísla od −3,6 · 10¹³ do 1,05 · 10¹⁴. Zajímavé je, že
-prvních 100 kroků od konce zůstává jediný interval; množina se rozpadá až v horní části
-programu (546 intervalů po 150 krocích).
+So the preimage of an interval is at most two intervals. After each step the overlapping or adjacent
+intervals are sorted and merged (`normalise`). The answer is the sum of the lengths. The final list
+has **74,860 intervals** and covers numbers from −3.6 · 10¹³ to 1.05 · 10¹⁴. Interestingly, for the
+first 100 steps from the end it stays a single interval; the set only falls apart in the upper part of
+the program (546 intervals after 150 steps).
 
-Složitost: O(n · m log m), kde m je počet intervalů (řazení v každém kroku).
+Complexity: O(n · m log m), where m is the number of intervals (sorting in every step).
 
-### Nezávislé ověření
+### Independent verification
 
-1. **Hrubá síla na příkladu:** všech 40 čísel v okně ±20 000 (412 až 507) leží v nalezených
-   intervalech.
-2. **Python:** vlastní zpětný výpočet (jiná reprezentace, celá čísla Pythonu, ∞ jako 10⁴⁰)
-   dal stejných 74 860 intervalů a součet `<answer>`.
-3. **Kontrola hranic dopředným během:** u každého z 74 860 intervalů dal program 2026 na
-   obou krajích a 50 náhodných bodech uvnitř, a jinou hodnotu těsně za oběma kraji. Tím je
-   ověřené, že intervaly nejsou ani příliš široké, ani usekané.
+1. **Brute force on the example:** all 40 numbers in the window ±20,000 (412 to 507) lie in the found
+   intervals.
+2. **Python:** its own backward computation (a different representation, Python integers, ∞ as 10⁴⁰)
+   gave the same 74,860 intervals and the sum `<answer>`.
+3. **Checking the bounds with forward runs:** for each of the 74,860 intervals the program gave 2026
+   at both ends and at 50 random points inside, and a different value just past both ends. This
+   verifies that the intervals are neither too wide nor cut short.
 
-### Algoritmus 3 (finální): slévání místo řazení (`part_two`, `inputs_for_merge`)
+### Algorithm 3 (final): merging instead of sorting (`part_two`, `inputs_for_merge`)
 
-Řazení v každém kroku je zbytečné:
+Sorting in every step is unnecessary:
 
-- **posun o −X** zachová pořadí seřazeného seznamu, **zrcadlení** ho jen obrátí;
-- **oříznutí na poloosu** vybere ze seřazeného seznamu souvislý úsek;
-- **přeskočené části** zůstávají na svých místech.
+- a **shift by −X** keeps the order of a sorted list, **mirroring** only reverses it;
+- **clipping to a half-line** selects a contiguous run of the sorted list;
+- the **skipped parts** stay where they are.
 
-Výsledek je tak sloučení dvou seřazených seznamů v jednom lineárním průchodu, rovnou
-s uplatněním pravidla o sousedních intervalech. Dva buffery se mezi kroky střídají
-(`std::mem::swap`) a pomocný buffer pro provedené části se znovu používá.
+The result is thus a merge of two sorted lists in one linear pass, applying the rule about adjacent
+intervals along the way. Two buffers alternate between steps (`std::mem::swap`), and the helper buffer
+for the parts where the instruction runs is reused.
 
-| Krok | `part_two` (benchmark) | Proč |
+| Step | `part_two` (benchmark) | Why |
 |---|---|---|
-| zpětně s řazením (`part_two_naive`) | 4,1 ms | výchozí stav |
-| slévání místo řazení + `parse_fast` (`part_two`) | 1,36 ms (−67 %) | O(n · m) místo O(n · m log m), méně alokací |
-| + instrukce bez podmínky jen posunou nebo zrcadlí seznam, bez slévání; jedna přeskočená část na interval (`Guard::split`) | 0,97 ms (−76 %) | 92 ze 185 kroků nemá podmínku a posun i zrcadlení zachovají seznam disjunktní |
+| backwards with sorting (`part_two_naive`) | 4.1 ms | starting point |
+| merging instead of sorting + `parse_fast` (`part_two`) | 1.36 ms (−67 %) | O(n · m) instead of O(n · m log m), fewer allocations |
+| + instructions without a condition only shift or mirror the list, without merging; one skipped part per interval (`Guard::split`) | 0.97 ms (−76 %) | 92 of the 185 steps have no condition, and both shifting and mirroring keep the list disjoint |
 
-## Testy
+## Tests
 
-- `test_part_one`, `test_part_two`: příklad ze zadání i ukázky z textu (11 → 8 → 85,
-  podmínka 90 → 100), ve druhé části i hrubá síla na příkladu;
-- `test_parsers_agree`: přísný a rychlý parser na 500 náhodných programech;
+- `test_part_one`, `test_part_two`: the example from the puzzle and the samples from the text
+  (11 → 8 → 85, condition 90 → 100), in part two also brute force on the example;
+- `test_parsers_agree`: the strict and the fast parser on 500 random programs;
 - `test_fast_parser_rejects_unknown_operator`, `test_fast_parser_rejects_missing_number`,
   `test_fast_parser_checks_fixed_parts`, `test_fast_parser_checks_the_mirror_form`,
-  `test_strict_parser_rejects_unknown_operator`: chybný řádek skončí chybou se zprávou,
-  nikdy tichým špatným výsledkem;
-- `test_part_two_versions_agree_on_random_programs`: 1 000 náhodných programů s 1–12
-  instrukcemi a malými čísly. Naivní a finální zpětná verze musí dát stejné intervaly,
-  hrubá síla v okně ±400 musí přesně odpovídat členství v intervalech, dopředná verze po
-  kusech musí dát stejný počet a počet nesmí překročit 2ⁿ;
-- `test_preimage_bounds`: prázdný program (právě jedno řešení, 2026) a jedna podmíněná
-  instrukce s jedním nebo dvěma vzory.
+  `test_strict_parser_rejects_unknown_operator`: a malformed line ends with an error and a message,
+  never with a silently wrong result;
+- `test_part_two_versions_agree_on_random_programs`: 1,000 random programs with 1–12 instructions and
+  small numbers. The naive and the final backward version must give the same intervals, brute force
+  in the window ±400 must match membership in the intervals exactly, the forward piecewise version
+  must give the same count, and the count must not exceed 2ⁿ;
+- `test_preimage_bounds`: an empty program (exactly one solution, 2026) and a single conditional
+  instruction with one or two preimages.
 
-## Benchmark a profilování
+## Benchmark and profiling
 
-`cargo bench --bench day11` (Apple Silicon, release, skutečný vstup):
+`cargo bench --bench day11` (Apple Silicon, release, real input):
 
-| Funkce | Čas |
+| Function | Time |
 |---|---|
-| `parse` | 8,5 µs |
-| `parse_fast` | 1,8 µs |
-| `part_one_naive` | 8,7 µs |
-| `part_one` | 1,97 µs |
-| `part_two_naive` | 4,05 ms |
-| `part_two` | 0,97 ms |
+| `parse` | 8.5 µs |
+| `parse_fast` | 1.8 µs |
+| `part_one_naive` | 8.7 µs |
+| `part_one` | 1.97 µs |
+| `part_two_naive` | 4.05 ms |
+| `part_two` | 0.97 ms |
 
-Měřeno na silně vytíženém stroji (load average 14–25, souběžně běžely jiné úlohy).
-Absolutní čísla proto kolísají až o desítky procent. Rozhodnutí se dělala střídavým
-měřením obou verzí hned po sobě.
+Measured on a heavily loaded machine (load average 14–25, other jobs running at the same time). The
+absolute numbers therefore vary by up to tens of percent. Decisions were made by alternating
+measurements of both versions right after each other.
 
 DHAT (`cargo solve 11 --dhat`):
 
-| Část | Celkem alokováno | Špička | Bloků |
+| Part | Total allocated | Peak | Blocks |
 |---|---|---|---|
-| 1 | 14,8 kB | 14,8 kB | 1 |
-| 2 (před `/simplify`) | 25 MB | 12,6 MB | 50 |
-| 2 | 21 MB | 10,5 MB | 49 |
+| 1 | 14.8 kB | 14.8 kB | 1 |
+| 2 (before `/simplify`) | 25 MB | 12.6 MB | 50 |
+| 2 | 21 MB | 10.5 MB | 49 |
 
-První část alokuje jen vektor instrukcí. Ve druhé tvoří paměť tři vektory intervalů po 32
-bajtech (`(i128, i128)`): současný, příští a provedené části, které při růstu na 74 860 položek
-několikrát zdvojnásobí kapacitu.
+Part one allocates only the vector of instructions. In part two the memory is three vectors of
+intervals at 32 bytes each (`(i128, i128)`): the current one, the next one and the parts where the
+instruction runs. While growing to 74,860 entries they double their capacity several times.
 
-## Code review a zjednodušení (11. 12. 2026)
+## Code review and simplification (2026-12-11)
 
 - **Code review:**
-  - rychlý parser teď na chybném vstupu padá stejně jako přísný (viz část 1);
-  - oba parsery odmítnou jiný operátor než `<` a `>`;
-  - u dopředné verze je v doc komentáři, že roste exponenciálně;
-  - benchmark měří i `parse_fast`.
+  - the fast parser now fails on malformed input just like the strict one (see part 1);
+  - both parsers reject any operator other than `<` and `>`;
+  - the doc comment of the forward version says that it grows exponentially;
+  - the benchmark also measures `parse_fast`.
 - **`/simplify`:**
-  - typ `Guard` s metodou `split` místo `Option<(bool, i128)>`, kterou si každý algoritmus
-    převáděl po svém;
-  - `Instruction::apply` a `undo`;
-  - společné `push_merged` pro naivní i slévací verzi a `count` i v naivní verzi;
-  - `split` u kusů počítá práh přímo v souřadnicích x;
-  - sentinel ∞ zůstal jen pro počáteční oblast dopředné verze.
-- **Nepřevzato:**
-  - **`i64` místo `i128`:** hodnoty ve vstupu jsou do 2⁴⁶ a mezivýsledky do zhruba 2⁵⁴,
-    takže by `i64` stačil a slévání by bylo podle odhadu 1,3–1,8× rychlejší. Bezpečnost by
-    ale stála na ručním odhadu mezí, proto zůstává `i128`;
-  - **společný parser čísel:** podobné funkce mají dny 6 a 7, ale sdílená verze v `lib.rs`
-    by zasáhla do hotových dnů;
-  - **odložená afinní mapa** pro instrukce bez podmínky (posun i zrcadlení by se jen
-    skládaly a aplikovaly až u další podmínky). Rychlá cesta bez slévání dala většinu
-    zisku jednodušeji.
+  - a type `Guard` with a method `split` instead of `Option<(bool, i128)>`, which every algorithm
+    converted in its own way;
+  - `Instruction::apply` and `undo`;
+  - a shared `push_merged` for the naive and the merging version, and `count` in the naive version
+    too;
+  - `split` for pieces computes the threshold directly in x coordinates;
+  - the ∞ sentinel remains only for the initial region of the forward version.
+- **Not adopted:**
+  - **`i64` instead of `i128`:** the values in the input are below 2⁴⁶ and the intermediate results
+    below roughly 2⁵⁴, so `i64` would be enough and merging would be an estimated 1.3–1.8× faster.
+    Safety would, however, rest on a hand-made estimate of the bounds, so `i128` stays;
+  - **a shared number parser:** days 6 and 7 have similar functions, but a shared version in `lib.rs`
+    would touch finished days;
+  - **a deferred affine map** for instructions without a condition (shifts and mirrorings would only
+    be composed and applied at the next condition). The fast path without merging gave most of the
+    gain more simply.
 
-## Provozní poznámka
+## Operational note
 
-Push po první části visel přes HTTPS 16 minut (síť). Po ukončení a opakování s `timeout`
-prošel hned. Push se od teď spouští s časovým limitem.
+The push after part one hung over HTTPS for 16 minutes (network). After killing it and retrying with
+`timeout` it went through immediately. From now on, pushes run with a time limit.
