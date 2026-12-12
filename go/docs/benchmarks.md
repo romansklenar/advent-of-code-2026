@@ -2,7 +2,9 @@
 
 Sequential measurement on 2026-12-12, 18:46–18:57, after `/code-review` and `/simplify`:
 `make bench-all COUNT=3` (every day one after another, median of three `go test -bench` runs),
-then `make cold`, a per-day cold run of Go and Rust, and `make pgo`. Go 1.27.5 darwin/arm64,
+then `make cold`, a per-day cold run of Go and Rust, and `make pgo`. Days 2, 3 and 11 were
+re-measured the same way at 19:21 (load 6.4–8.5) after adopting ideas from community solutions
+(see [`community.md`](community.md)); the warm table shows those numbers. Go 1.27.5 darwin/arm64,
 Apple M4 Pro, real inputs. The machine was not quiet: **load average 5.0–7.3** (other sessions),
 so absolute numbers are a few percent pessimistic; ratios measured in the same run hold.
 
@@ -19,10 +21,10 @@ languages on the same code.
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | 1 | 69.0 µs | 46.2 µs | 1.5× | 14.6 µs | 68.1 µs | 207.0 µs | 3.2× | 4× |
 | 1 | 2 | 69.4 µs | 46.4 µs | 1.5× | 14.6 µs | 68.4 µs | 200.0 µs | 3.2× | 4× |
-| 2 | 1 | 3.9 µs | 547 ns | 7.1× | 850 ns | 1.8 µs | 9.8 µs | 0.6× | 18× |
-| 2 | 2 | 5.1 µs | 854 ns | 5.9× | 840 ns | 783 ns | 1.3 µs | 1.0× | 2× |
-| 3 | 1 | 461.7 µs | 40.1 µs | 11.5× | 18.8 µs | 203.0 µs | 439.0 µs | 2.1× | 11× |
-| 3 | 2 | 18.08 ms | 733.9 µs | 24.6× | 313.0 µs | 6.59 ms | 8.54 ms | 2.3× | 12× |
+| 2 | 1 | 3.9 µs | 550 ns | 7.1× | 850 ns | 1.8 µs | 9.8 µs | 0.6× | 18× |
+| 2 | 2 | 5.2 µs | 846 ns | 6.1× | 840 ns | 783 ns | 1.3 µs | 1.0× | 2× |
+| 3 | 1 | 498.4 µs | 49.7 µs | 10.0× | 18.8 µs | 203.0 µs | 439.0 µs | 2.6× | 9× |
+| 3 | 2 | 18.05 ms | 489.8 µs | 36.9× | 313.0 µs | 6.59 ms | 8.54 ms | 1.6× | 17× |
 | 4 | 1 | 78.7 µs | 86.2 µs | 0.9× | 43.9 µs | 480.0 µs | 1.28 ms | 2.0× | 15× |
 | 4 | 2 | 982.4 µs | 81.4 µs | 12.1× | 24.7 µs | 143.0 µs | 301.0 µs | 3.3× | 4× |
 | 5 | 1 | 17.8 µs | 4.2 µs | 4.2× | 930 ns | 8.0 µs | 12.1 µs | 4.6× | 3× |
@@ -37,30 +39,31 @@ languages on the same code.
 | 9 | 2 | 8.04 ms | 699.5 µs | 11.5× | 313.0 µs | 7.45 ms | 8.41 ms | 2.2× | 12× |
 | 10 ⁴ | 1 | 501.6 µs | 125.6 µs | 4.0× | 19.0 µs | 480.0 µs | 982.0 µs | 6.6× | 8× |
 | 10 ⁴ | 2 | – | 7.67 ms | – | 12.50 ms | 69.60 ms | 76.00 ms | 0.6× | 10× |
-| 11 ² | 1 | – | 14.5 µs | – | 2.0 µs | 123.0 µs | 101.0 µs | 7.4× | 7× |
-| 11 ² | 2 | – | 416.8 µs | – | 970.0 µs | 9.88 ms | 23.40 ms | 0.4× | 56× |
+| 11 ² | 1 | – | 14.2 µs | – | 2.0 µs | 123.0 µs | 101.0 µs | 7.2× | 7× |
+| 11 ² | 2 | – | 50.5 µs | – | 970.0 µs | 9.88 ms | 23.40 ms | 0.1× | 463× |
 | 12 ³ | 1 | 19.83 ms | 10.06 ms | 2.0× | 7.70 ms | 96.10 ms | 164.00 ms | 1.3× | 16× |
-| **all** | | | **21.86 ms** | | **22.77 ms** | **203.28 ms** | **298.41 ms** | 0.96× | 14× |
+| **all** | | | **21.26 ms** | | **22.77 ms** | **203.28 ms** | **298.41 ms** | 0.93× | 14× |
 
 Notes on rows that do not compare like for like:
 
 1. **Day 7:** Go solves the whole input as a linear system (Gauss–Jordan with `int64` fractions,
    `math/big` fallback) and rejects inputs whose "between" midpoint is off the grid as
    contradictory; Rust resolves step by step and treats such a midpoint as unknown.
-2. **Day 11:** a different algorithm. Go counts *forwards* through the program with at most
-   132 spans; Rust and Ruby go *backwards* over 74,860 intervals. Part two being 2.3× faster
-   than Rust is the algorithm, not the language.
+2. **Day 11:** a different algorithm. Go counts *forwards* through the program with an
+   unsorted list of at most 184 boundary deltas (an idea from community solutions); Rust and
+   Ruby go *backwards* over 74,860 intervals. Part two being 19× faster than Rust is the
+   algorithm, not the language.
 3. **Day 12:** Go solves a narrower model: a block is summarised by its four middle doors, and
    inputs where a side door matters are refused (`aoc.ErrUnsupported`). Rust and Ruby solve
    those inputs too. So the 1.3× gap to Rust *understates* the difference: Go solves the easier problem.
 4. **Day 10:** the same idea (A* over packed states) with a different heuristic and cost
    storage; Go part two is faster than Rust (0.6×) because of those choices.
 
-Without days 7, 10, 11 and 12, Go is **1.8–4.6× slower than Rust** on the comparable parts
-(median ≈ 2.2×), with a few parts at parity or better (days 2, 5 part two, 8). Ruby with YJIT is
-**1.5–56× slower than Go** (14× in total), Spinel about 9× slower in total. Over all 23 parts, Go's total (21.9 ms) is about the
-same as Rust's (22.8 ms), but only because days 10 and 11 use cheaper algorithms in Go;
-day 12 alone is half of every total.
+Without days 7, 10, 11 and 12, Go is **1.6–4.6× slower than Rust** on the comparable parts
+(median ≈ 2.2×), with a few parts at parity or better (days 2, 5 part two, 8). Ruby with YJIT
+is **1.5–56× slower than Go** on those parts (14× in total), Spinel about 10× slower in total.
+Over all 23 parts, Go's total (21.3 ms) is about the same as Rust's (22.8 ms), but only because
+days 10 and 11 use cheaper algorithms in Go; day 12 alone is half of every total.
 
 Day 4 part one: the optimised version (86 µs) is slightly slower than the naive one (79 µs) on
 the real input, whose lines are short; it exists for long lines and allocates nothing. Its
@@ -102,7 +105,8 @@ profiles of every day's benchmarks into one `.cache/merged.pgo` and builds each 
 
 - **In total: no effect** (21.72 ms without, 21.67 ms with, 1.00×).
 - **Day 3 part two: 1.22× faster** (740 → 607 µs), confirmed by alternating runs.
-  *Hypothesis, not checked:* PGO inlines the hot binary search into the pair loop.
+  *Hypothesis, not checked:* PGO inlined the hot binary search into the pair loop. (Measured
+  before day 3 replaced the binary search with a prefix table; not re-measured since.)
 - **Day 6: 1.4× slower** (175 → 250 µs), confirmed by alternating runs. Measured: allocations
   go from 17 to 6,297 per call, and the allocation profile of the PGO build puts them in
   `strings.SplitSeq` called from `parse` (about two per line). *Hypothesis, not verified with
@@ -117,6 +121,6 @@ allocation-freedom depends on inlining (iterators like `SplitSeq`) can get worse
 
 | | Go | Rust | Ruby + YJIT | Spinel |
 |---|---|---|---|---|
-| warm, all 23 parts | 21.9 ms | 22.8 ms | 298 ms | 203 ms |
+| warm, all 23 parts | 21.3 ms | 22.8 ms | 298 ms | 203 ms |
 | cold, all 23 parts (23 processes) | 94.8 ms | – | 1,076 ms | 290 ms |
 | lines of solution files (comments included) | 4,031 (tests separate) | 7,738 (unit tests inline) | 1,995 (tests separate) | (the Ruby files) |
