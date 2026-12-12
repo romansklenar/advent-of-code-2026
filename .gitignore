@@ -18,7 +18,8 @@ data/inputs/*
 !data/inputs/.keep
 data/puzzles/*
 !data/puzzles/.keep
-# Accepted answers, derived from the private inputs (used by tests/answers.rs)
+# Accepted answers, derived from the private inputs (checked by every language: rust/tests/answers.rs,
+# ruby/test/answers_test.rb, …)
 data/answers.txt
 
 # Dhat
