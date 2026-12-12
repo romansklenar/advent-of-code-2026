@@ -40,14 +40,16 @@ Sequential measurements of every day and a comparison with the Rust solutions:
   `part_one(input)` / `part_two(input)`: raw input text in, the answer out (Integer, or String
   when the answer is not a number). nil means well-formed input without an answer (e.g. fewer
   than three IDs on day 1); malformed input raises `ArgumentError` where a day checks it
-  (days 1, 2, 5 and 8–12). Days 3, 4, 6 and 7 trust the input format (not validated yet).
+  (days 1, 2, 5 and 7–12). Days 3, 4 and 6 trust the input format (day 6 tolerates wires
+  listed twice).
   The last day has only `part_one`; the harness asks each module which
-  parts it has (`AdventOfCode.parts`). The first straightforward version
-  stays as `part_one_naive` / `part_two_naive`, so tests and benchmarks can check the optimised
-  one against it.
-  Where a measurably faster variant reads worse (hand-written `while` loops, packed integer
-  keys), it is kept as well, as `part_one_fast` / `part_two_fast`: the readable version stays
-  the main one, and tests and benchmarks pick up all three automatically.
+  parts it has (`AdventOfCode.parts`). A straightforward, independent version stays as
+  `part_one_naive` / `part_two_naive` (usually the first version; on day 9 a cross-check
+  written afterwards), so tests and benchmarks can check the optimised one against it.
+  Readability comes first: a faster variant that reads worse (hand-written `while` loops,
+  packed integer keys) is kept as `part_one_fast` / `part_two_fast` only when the gain is
+  substantial (decided 2026-12-12); tests and benchmarks pick up all three automatically.
+  How this compares with other people's Ruby solutions: [`docs/community.md`](docs/community.md).
 - `test/dayNN_test.rb`: minitest, `class DayNNTest < AdventOfCode::DayTest` with `day NN`;
   the examples, edge cases and a randomised naive == optimised check (seeded `Random`).
   `assert_part 1, expected, input` checks every version of a part, `assert_versions_agree(input)`
