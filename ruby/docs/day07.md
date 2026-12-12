@@ -58,10 +58,11 @@ operation works with fractions.
 1. **Forward elimination without back substitution.** A new equation gets rid of all pivots
    that occur in it and becomes the row of a new pivot. Older rows do not change.
 2. **Lazy back substitution with "path compression".** Before we substitute a pivot's row, we
-   first recursively update it *in place* (`substitute_pivots(pivot_row, rows, name)`). Then it
-   contains only free names, so one pass is enough, and the next reader of that row finds it
-   done. It is the same idea as path compression in union-find. At the end we substitute into
-   only one row, the one we read (`SHOVEL` or `X`).
+   first update that row *in place*. Then it contains only free names, so one pass is enough,
+   and the next reader of that row finds it done. It is the same idea as path compression in
+   union-find. At the end we substitute into only one row, the one we read (`SHOVEL` or `X`).
+   Since 2026-12-12 the "update that row first" is an explicit stack instead of recursion
+   (see [Readability and robustness revision](#readability-and-robustness-revision-2026-12-12)).
 3. **A pivot with coefficient ±1** (`unit_pivot`, `normalise`). Dividing by ±1 means
    multiplying by ±1, so integers stay integers. Only division by two produces a `Rational`.
    A row with coefficient 1 is not multiplied at all.
@@ -112,7 +113,8 @@ Parsing (a single run):
 |---|---|
 | first version: string keys, `terms(name => k, ...)` with `each_with_object` + `reject`, `Complex(*split.map)` | 844 µs |
 | string keys, `terms([name, k], ...)` with `Hash.new(0)` + `delete_if`, `x, y = split(",")` | 725 µs |
-| **final: the same with symbols** | **692 µs** |
+| final until 2026-12-12: the same with symbols | 692 µs |
+| **since 2026-12-12: three anchored regexes, `ArgumentError` on any other line** | **+10–14 %** (see below) |
 
 Why:
 - **The biggest gain (~10×) is skipping back substitution into all rows.** After each new
@@ -154,12 +156,12 @@ Rejected:
   Ruby it would be a second data structure with its own contradiction logic, and elimination
   is already only ~45 % of the time. The rest is parsing and GC.
 
-**Recursion limit:** `substitute_pivots` is recursive and goes as deep as the chain of
-not-yet-updated rows is long. On the real input that is 7 levels. A chain of offsets written
-entirely backwards exhausts the Ruby stack at around ~3,500 links without YJIT
-(`SystemStackError`); the naive version handles such input. A test covers a chain of 1,000
-links. Iterative traversal with an explicit stack would remove the limit at the cost of
-readability. We did not need it for this task.
+**Recursion limit (until 2026-12-12):** `substitute_pivots` was recursive and went as deep as
+the chain of not-yet-updated rows is long. On the real input that is 7 levels. A chain of
+offsets written entirely backwards exhausted the Ruby stack at around ~3,500 links without
+YJIT (`SystemStackError`); the naive version handles such input. We first left it at that
+("an explicit stack would cost readability"); on 2026-12-12 robustness won and the recursion
+became an explicit stack, see the next section.
 
 ## Tests
 
@@ -180,9 +182,15 @@ check runs for both `locate` and `locate_naive` (or `part_*` and `part_*_naive`)
 - half coordinates: the location `1/2,0` gives `nil`, but `X` computed through it comes out
   whole (`1,0`);
 - parser: `\r\n`, blank lines, `between A and A`, `A is +0,-0 from A`, a long name, empty input;
-- a chain of offsets written backwards: 1,000 links only for `locate` (the naive version would
-  spend ~0.5 s on it and add nothing; we know the result `1000,2000` in advance), both versions
-  on a chain of 200 links;
+- malformed lines raise `ArgumentError` in all four functions (since 2026-12-12): `A is between B`
+  (used to be read as `A = B`), `... between B and C and D`, `A is foo` (used to be a
+  `NoMethodError`), a missing or third coordinate, an offset without a `from` name, an offset
+  with one number, a missing `is`, trailing words, non-numeric coordinates;
+- a chain of offsets written backwards: 10,000 links only for `locate` (until 2026-12-12 it was
+  1,000, because the recursion overflowed at ~3,500; the old code fails this test with
+  `SystemStackError`; the naive version, quadratic here (0.5 s for 1,000 links), was not run
+on it; we know the
+  result `10000,20000` in advance), both versions on a chain of 200 links;
 - 300 random inputs (`Random.new(2026)`) generated from real positions: anchors, offsets in
   both directions, midpoints (also with half coordinates), neighbours without a line of their
   own, redundant descriptions and cycles. Sometimes a contradiction is added and the lines are
@@ -197,6 +205,8 @@ check runs for both `locate` and `locate_naive` (or `part_*` and `part_*_naive`)
 `test/answers_test.rb` checks both parts on the real input against `data/answers.txt`.
 
 ## Profiling
+
+Profiled before the 2026-12-12 revision (the `split` parser and the recursion; not re-profiled since).
 
 `bundle exec rake 'profile[7]'`, stackprof (wall clock, part 2; part 1 looks the same). Parsing is ~40 % (`String#split` 11 %, `equation` + `terms` +
 `String#to_sym` ~15 % self time), elimination ~45 % (`substitute_pivots` 30 % in total, of
@@ -223,8 +233,7 @@ For later AOT compilation we need to check (we do not yet know what Spinel suppo
   dividing) and divide only at the end.
 - **`String#to_sym`** at run time (dynamic symbols). Replacement: string keys (−5 %), or names
   converted to numbers.
-- **Recursion** in `substitute_pivots` (in native code the stack should be deeper than in the
-  Ruby VM), `return nil` from an `each` block (non-local return), `Struct`, `Hash.new(0)`,
+- **Recursion** in `substitute_pivots` (gone since 2026-12-12: an explicit stack), `return nil` from an `each` block (non-local return), `Struct`, `Hash.new(0)`,
   `filter_map`, `transform_values!`, `delete_if`.
 - **Size of numbers:** nothing comes anywhere near 2⁶³. On the real input the largest
   numerator in the rows of the final version is 954,661 and the largest denominator is 8.
@@ -235,6 +244,9 @@ For later AOT compilation we need to check (we do not yet know what Spinel suppo
 
 ## Inconsistencies
 
+- `README.md` still lists day 7 among the days that "trust the input format (not validated
+  yet)". Since 2026-12-12 day 7 raises `ArgumentError` on any line that is not one of the three
+  kinds. (README is outside this change; to be fixed there.)
 - The puzzle claims that names are unique. The input does not satisfy that (see Task).
 - Part 1 in Rust treats a midpoint with half coordinates as "unknown"; part 2 in Rust and the
   whole Ruby solution compute exact fractions. On the real input this does not change the
@@ -251,3 +263,84 @@ On 2026-12-09 the day compiled with Spinel without changes and the binary gives 
 answers as CRuby (on the real input and the examples). The concerns in the section above
 therefore did not materialise for this code. Measurements of CRuby + YJIT vs. Spinel:
 [`spinel.md`](spinel.md).
+
+## Readability and robustness revision (2026-12-12)
+
+Decision of 2026-12-12: readability and robustness mostly outweigh speed, and a `*_fast` twin
+stays only for a substantial measured gain. Day 7 had two robustness holes, both fixed; there is
+no `_fast` variant.
+
+**1. Strict parsing.** The old parser split each line into words and read them by position:
+`"A is between B"` silently became `A = B` (`others.first == others.last`), and `"A is foo"`
+raised `NoMethodError` from `point(nil)`. Now each line is matched whole against one of three
+anchored patterns (`AT`, `OFFSET`, `BETWEEN`, each `\A…\z`; the idea is the same as in other
+people's Ruby solutions we compared with), and anything else raises
+`ArgumentError, "unknown line: ..."`. Lines are stripped first, so `\r\n`, blank lines and
+trailing spaces still work. Names are `\w+` (the tests use `A1000`); an offset accepts an
+optional sign (`+0,-0` still works). `terms` still adds coefficients per name, so repeated
+names and self-references (`A is between A and B`, `Y is +1,+0 from Y`) keep working; a plain
+hash literal `{ name => 2, first => -1, second => -1 }` would silently lose them. Every line
+of the real input and of both examples matches the three patterns (checked with `grep`).
+
+Cost: parsing 721 → 822 µs, i.e. **+14 %** (and +9 % in a second run), measured in one process
+against the old code. The old doc said `split` beat regexes; it still does, by ~0.1 ms on the
+whole input. We accept that for a parser that rejects what it does not understand.
+
+**2. No recursion limit.** `substitute_pivots` now keeps an explicit stack of rows waiting
+for an update:
+
+```ruby
+def substitute_pivots(row, rows, own = nil)
+  stack = [[row, own]]
+  until stack.empty?
+    current, pivot = stack.last
+    stale = current.terms.keys.find { |name| name != pivot && rows.key?(name) }
+    if stale
+      stack.push([rows[stale], stale]) # update that row first
+    else
+      stack.pop # `current` mentions free names only: substitute it where it was found
+      cancel(stack.last.first, pivot, current) unless stack.empty?
+    end
+  end
+end
+```
+
+It does exactly what the recursion did (the same rows are updated in place, in the same order,
+so the "path compression" stays). It cannot loop: a pivot row only ever mentions pivots that
+were added *after* it (it was reduced against all older ones when it was added, and an update
+replaces newer pivots by free names), so following "row → pivot in it → that pivot's row"
+always moves forward in time.
+
+Considered and rejected: a **fixed pivot order** (always the smallest name, as in one external
+solution): back substitution then becomes a simple monotone loop, but it gives up the ±1 pivot
+(the doc above measured 2.45 vs 1.54 ms for first-name pivots) and, without the in-place
+update, walks a long chain again for every equation that touches it (0.74 s vs 0.010 s in the
+worst case above). The explicit stack keeps both.
+
+Measurements, in one process (old and new code loaded side by side, benchmark-ips, YJIT),
+**provisional: load average 8–14, other agents running**:
+
+| | before | after | |
+|---|---|---|---|
+| parsing only (`equations`) | 721 µs | 822 µs | +14 % (strict regexes) |
+| `part_two` | 1.51 ms | 1.89 ms | 1.25× (parse + stack) |
+| `part_one` | 1.55 ms | 1.92 ms | 1.24× |
+| worst case: reversed chain of 1,000 + 2,000 midpoints on its far end | 4.5 ms | 7.4 ms | 1.65× |
+| the same with 2,000 + 4,000 | 12.6 ms | 14.6 ms | |
+| the same with 4,000 + 8,000 | `SystemStackError` | 37 ms | still about linear |
+| reversed chain of 3,000 | 4.35 ms | 4.82 ms | |
+| reversed chain of 10,000 / 100,000 | `SystemStackError` | works (100,000: 0.35 s CRuby, 0.57 s Spinel, whole process) | |
+
+The first stack version found the next stale name with `each_key.find`, which allocates an
+`Enumerator` per step: 1.45× slower than the recursion. `keys.find` brought it to ~1.2× on the real input. On the worst-case shape the stack is 1.65×
+slower than the recursion at 1,000 links (every midpoint pushes and pops the already updated
+end row, one small array each); still linear, and the recursion cannot run it at 4,000 links.
+Trying the patterns in order of frequency (345 `between`, 325 offsets, 120 `at` lines) saved
+~2 % of parsing (802 vs 822 µs), within noise, so the patterns stay in the natural order.
+`rake 'bench[7]'` right after: part 1 1.94 ms, part 2 2.05 ms, naive 28.4 / 26.6 ms.
+
+Lines: `day07.rb` 145 → 155 (patterns + the stack; `point` is gone), tests 157 → 168.
+
+**Spinel (2026-12-12):** the changed file compiles; the binary gives the same answers as CRuby
+on the real input and both examples, raises `ArgumentError` on a malformed line, and solves a
+reversed chain of 100,000 links. The recursion caveat in the Spinel section is gone.
