@@ -23,9 +23,10 @@ the other days, unified during `/simplify`). An empty program travels 0.
 
 ## The Ruby solution
 
-Common start: `program(input)` removes whitespace (`String#delete`) and checks that nothing but
+Common start: `read_program(input)` removes whitespace (`String#delete`) and checks that nothing but
 colours is left (`count("^roygbv").zero?`). Both methods run in C. On any other letter it raises
-`ArgumentError`, so the public methods simply start with `program = program(input)`.
+`ArgumentError`, so the public methods simply start with `read_program(input)`. (Until 2026-12-12 the
+method was called `program`, and `program = program(input)` shadowed it with a local variable.)
 
 ### Part 1: final position instead of a sum of distances
 
@@ -36,7 +37,7 @@ every time the next colour in the cycle is not further than the current one (`co
 ```ruby
 at = 0 # red
 laps = 0
-color_indices(program).each do |color|
+color_indices(read_program(input)).each do |color|
   laps += 1 if color <= at
   at = color
 end
@@ -58,19 +59,29 @@ The greedy robot stands on red, so the furthest move (a whole lap) is the next r
 **all** reds. Then the furthest is the nearest colour *behind* it (one back = 5 steps, two back = 4 …)
 that still remains. It drives there and again uses up all letters of that colour. It no longer has the
 colour it left, so it never returns to it. The robot therefore visits each colour only once, going
-backwards: r → v → b → g → y → o, skipping empty ones.
+backwards: r → v → b → g → y → o, skipping empty ones. In other words, part 2 is part 1 of the
+program sorted into the order `rvbgyo` (the puzzle's own examples: `rybryb` → `rrbbyy`,
+`vrvbvg` → `rvvvbg`).
 
-Every letter costs a whole lap, except the jumps between colours. Together those fall short by exactly
-the distance from red backwards to the last visited colour, i.e. to the **lowest non-red colour `c`**
-present in the program (o = 1 … v = 5). The shortfall is `6 − c`, so:
+Now count that sorted program the way part 1 does, *distance = 6 · laps + final colour*
+(since 2026-12-12 the code comment argues this way; before, it argued with the shortfall of the
+jumps between colours, which gives the same formula):
+
+- every red starts a new lap (red after red);
+- the first letter after the reds is a step *forward* from red (any colour is further than red),
+  so it does not start a lap;
+- every later letter starts a lap: either the same colour again, or a colour behind the current one;
+- the robot ends on the last colour it visits, the **lowest non-red colour `c`** in the program
+  (o = 1 … v = 5).
 
 > **result = 6 · (n − 1) + c**, or **6 · n** when the program contains only reds (or is empty).
 
 ```ruby
-last_stop = AFTER_RED.find { |color| program.include?(color) }   # %w[o y g b v]
-return LAP * program.size unless last_stop
+program = read_program(input)
+last_color = AFTER_RED.find { |color| program.include?(color) }   # %w[o y g b v]
+return LAP * program.size unless last_color # only reds: a lap each, ending on red
 
-(LAP * (program.size - 1)) + COLORS.index(last_stop)
+(LAP * (program.size - 1)) + COLORS.index(last_color)
 ```
 
 `String#include?` is a search in C, at most five passes and usually just one.
@@ -100,10 +111,10 @@ re-measured sequentially.
 | 2 | naive: simulation over `tally` | 460 µs | |
 | 2 | **final:** formula + `include?` | **1.45 µs** | ≈ 320× faster |
 
-`program(input)` alone (delete whitespace + letter check) takes 1.33 µs, so the final part 2 is
-practically just reading the input.
+`read_program(input)` (then called `program`) alone (delete whitespace + letter check) takes
+1.33 µs, so the final part 2 is practically just reading the input.
 
-### Part 1: variants (whole call including `program`, microbenchmark)
+### Part 1: variants (whole call including `read_program`, microbenchmark)
 
 | Variant | Time | Note |
 |---|---|---|
@@ -113,7 +124,7 @@ practically just reading the input.
 | regex for laps `scan(/(?=.)r?o?y?g?b?v?/)` | 76 µs | rejected |
 | `each_byte` with a block + byte → colour table, lap counting | 23 µs | rejected |
 | **`tr` + `bytes` + `Array#each`** (final) | **9.8 µs** | |
-| `while` + `getbyte` + table | 5.6 µs | now `part_one_fast` (previously rejected) |
+| `while` + `getbyte` + table | 5.6 µs | `part_one_fast` 2026-12-09 to 2026-12-12, then rejected for readability |
 
 Why:
 - **A better formulation before micro-optimisation.** "Distance = final position" replaces `%` and
@@ -129,17 +140,20 @@ Why:
   ascending run of colours, i.e. one lap, and the number of matches is the number of laps. It is a
   neat trick, but 8× slower (probably trying six optional groups at each position and one string per
   match), and it needs a lookahead so that it does not count an empty match at the end.
-- **`while` + `getbyte`: now `part_one_fast`.** 1.75× faster than the final version (it does not
-  allocate an array), but the manual index and the 256-entry table are much harder to read, which is
-  why it was originally rejected. The user's decision of 2026-12-09: keep both, the readable optimised
-  version and the fastest measured one. `part_one_fast` calls the same `program(input)`, so the letter
-  check (`ArgumentError`) is the same, and then reads the bytes directly from the string via the
-  table `COLOR_BY_BYTE` (byte → colour index). Measurement (`rake 'bench[2]'`, YJIT, real input;
-  other agents were running at the same time, load average ≈ 4): optimised 9.89 µs,
-  **fast 5.59 µs (1.77×)**, naive 128 µs. For part 2 there is no faster variant (the only faster
-  attempt skipped the letter check), so there is no `part_two_fast`.
+- **`while` + `getbyte`: rejected for readability (2026-12-12).** 1.75× faster than the final version
+  (it does not allocate an array), but the manual index and the 256-entry table are much harder to
+  read, which is why it was originally rejected. From 2026-12-09 (the user's decision then: keep the
+  readable and the fastest version side by side) it lived on as `part_one_fast`: the same
+  `program(input)` check, then the bytes read in place through the table `COLOR_BY_BYTE`
+  (byte → colour index). Measurement then (`rake 'bench[2]'`, YJIT, real input; other agents were
+  running, load average ≈ 4): optimised 9.89 µs, **fast 5.59 µs (1.77×)**, naive 128 µs. Last
+  measurement before removal (2026-12-12, head-to-head in one process, load average ≈ 9, provisional):
+  main 10.0 µs, fast 5.77 µs (1.74×). On 2026-12-12 the user decided that readability mostly
+  outweighs speed and that a twin saving only a few µs goes; this one saved ~4 µs per call, so it
+  was removed together with `COLOR_BY_BYTE`. For part 2 there never was a faster variant (the only
+  faster attempt skipped the letter check).
 
-### Part 2: variants (whole call including `program`, microbenchmark)
+### Part 2: variants (whole call including `read_program`, microbenchmark)
 
 | Variant | Time | Note |
 |---|---|---|
@@ -163,10 +177,25 @@ Why:
 - **Rejected: skipping the letter check.** It saves ~0.1–0.4 µs, but an invalid input would silently
   give a meaningless number instead of an error.
 
+### Readability pass (2026-12-12)
+
+- `part_one_fast` and `COLOR_BY_BYTE` removed (see above);
+- `program(input)` renamed to `read_program(input)`, so no local variable shadows the method any
+  more (`part_one` and `part_one_naive` now need no local at all);
+- the part 2 comment now explains the formula with part 1's "laps + final colour" view;
+- a test oracle (the idea from another solver's solution, ukdave): sort the letters into `rvbgyo`
+  and run part 1 on the result.
+
+`lib/advent_of_code/day02.rb`: 101 → 78 lines. Timing (provisional, other agents running, load
+average ≈ 9, head-to-head in one process): part 1 old main 10.0 µs, new 10.3 µs (within error, the
+code of the loop did not change); part 2 1.39 µs both. `rake 'bench[2]'` before (load ≈ 12–22):
+part 1 optimised 16.0 µs, fast 12.2 µs (within error under that load), naive 208 µs; part 2 2.11 µs,
+naive 991 µs. After (load ≈ 14–36): part 1 10.1 µs, naive 135 µs; part 2 1.43 µs, naive 470 µs.
+
 ## Tests
 
-`bundle exec rake test TEST=test/day02_test.rb` (7 tests, ~28,700 assertions). Except for the last
-two, each test runs for all versions (naive, optimised and, in part 1, also fast):
+`bundle exec rake test TEST=test/day02_test.rb` (9 tests, ~28,500 assertions). Except for the oracle
+tests and the last two, each test runs for both versions (naive and optimised):
 
 - examples from the puzzle: part 1 `obbvb` (file `data/examples/02.txt`) → 16 and inline `roygbv` → 11,
   `vbgyor` → 30, `vvvvvv` → 35; part 2 `rybryb` (`data/examples/02-2.txt`, read via
@@ -174,7 +203,11 @@ two, each test runs for all versions (naive, optimised and, in part 1, also fast
 - short programs: empty → 0, `r` → 6, `rrr` → 18, `o` → 1, `v` → 5, `vr` → 6 / 11
   (in part 2 the `r` moves to the front);
 - whitespace anywhere, including a tab and `\r\n`;
-- unknown letters (`R`, `x`, `-`) → `ArgumentError` for all five methods;
+- unknown letters (`R`, `x`, `-`) → `ArgumentError` for all four methods;
+- the greedy rearrangement oracle: sorting by `rvbgyo` turns the puzzle's `rybryb` into `rrbbyy` and
+  `vrvbvg` into `rvvvbg` (both shown in the puzzle), and `part_two(program) ==
+  part_one(rearranged)` for all 9,331 programs of length 0–5 and 100 random ones up to 500 letters.
+  This checks the closed formula independently of the naive greedy simulation;
 - **all** programs of length 0–5 from the six colours (9,331 programs): the optimised versions must
   match the naive ones. Without any randomness, this covers programs without red, with only red and
   with a single colour, i.e. all branches of the part 2 formula;
@@ -199,7 +232,7 @@ memory_profiler, one run on the real input (nothing is retained, retained 0 B):
 
 | Method | Allocated | Objects |
 |---|---|---|
-| `part_one` | 10.9 kB | 4: 1 in `program` (the string without whitespace), 3 in `color_indices` (the result of `tr`, the array from `bytes`) |
+| `part_one` | 10.9 kB | 4: 1 in `read_program` (the string without whitespace), 3 in `color_indices` (the result of `tr`, the array from `bytes`) |
 | `part_two` | 1.1 kB | 1: just the string without whitespace (before `AFTER_RED` 9 objects, 1.5 kB) |
 | `part_one_naive` | 88 kB | 2,152 (a string per letter, an array per pair) |
 | `part_two_naive` | 111 kB | 2,149 (a string per letter from `chars`, key arrays at every step) |
@@ -212,17 +245,16 @@ The solution does not use ActiveSupport.
 
 - **Number size:** the largest value is the result, at most 6 · n.
   Int64 overflow is not a risk here, not even for a much longer program.
-- **To verify that Spinel supports:** `String#delete` and `String#count` with a character set
-  (including the negation `"^roygbv"`), `String#tr` with the range `"\0-\5"`, `String#bytes`,
-  `String#include?`, `Array#find`, `or return` after an assignment, `Integer#%` with a negative left
-  operand (naive `distance`: Ruby returns a non-negative remainder, C does not). The naive version also
-  uses `each_cons`, `tally`, `max_by` and `tap`.
-- `part_one_fast`: the table `COLOR_BY_BYTE` is built when the module loads, via
-  `Array.new(256).tap` and `each_byte.with_index` (an enumerator without a block); if Spinel could not
-  handle that, it is enough to write it as a literal. The loop itself is just `while`, `getbyte` and
-  array indexing.
-- Also to verify: a local variable with the same name as a method (`program = program(input)`)
-  and a block in `tap` that assigns to an outer local variable (naive part 2).
+- **To verify that Spinel supports** (written before the first compile; all of it turned out fine,
+  see "Spinel: verified"): `String#delete` and `String#count` with a character set (including the
+  negation `"^roygbv"`), `String#tr` with the range `"\0-\5"`, `String#bytes`, `String#include?`,
+  `Array#find`, `return ... unless` after an assignment, `Integer#%` with a negative left operand
+  (naive `distance`: Ruby returns a non-negative remainder, C does not). The naive version also uses
+  `each_cons`, `tally`, `max_by` and `tap`, and a block in `tap` that assigns to an outer local
+  variable (naive part 2).
+- History: the removed `part_one_fast` built the table `COLOR_BY_BYTE` via `Array.new(256).tap` and
+  `each_byte.with_index`, and the old code shadowed the method `program` with a local variable of
+  the same name; Spinel compiled both.
 - No `eval`, `send`, refinements or global state. The constants are frozen strings and arrays.
 
 ## Sequential re-measurement
@@ -235,3 +267,8 @@ in [`benchmarks.md`](benchmarks.md), including a comparison with Rust.
 On 2026-12-09 the day compiled with Spinel unchanged, and the binary gives the same answers as CRuby
 (on the real input and the examples). The concerns in the section above thus did not materialise for
 this code. Measurements of CRuby + YJIT vs. Spinel: [`spinel.md`](spinel.md).
+
+On 2026-12-12 the readability version was compiled again from a temporary entry with the remaining
+four methods: the binary gives CRuby's answers on the real input, both example files and `vrvbvg`.
+(`spinel/day02.rb` still lists the removed `part_one_fast` until `rake spinel:entries` regenerates
+it.)
