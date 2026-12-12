@@ -223,18 +223,20 @@ module AdventOfCode
         @ends = @ends.dup
       end
 
-      # Deduces, then guesses the first open link and backtracks on a contradiction.
+      # Deduces; when the rules run out, tries the first open link as a link on a copy. If the
+      # copy runs into a contradiction, that link must be cut here, and deduction goes on.
       def repair
-        deduce
-        return self if @links == @free.size
+        loop do
+          deduce
+          return self if @links == @free.size
 
-        tile = @open.index(&:positive?)
-        dir = DIRECTIONS.find { |direction| @open[tile].anybits?(direction) }
-        begin
-          dup.link(tile, dir).repair
-        rescue Contradiction
-          cut(tile, dir)
-          repair
+          tile = @open.index(&:positive?)
+          dir = DIRECTIONS.find { |direction| @open[tile].anybits?(direction) }
+          begin
+            return dup.link(tile, dir).repair
+          rescue Contradiction
+            cut(tile, dir)
+          end
         end
       end
 

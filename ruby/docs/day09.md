@@ -55,8 +55,8 @@ also checks this equivalence.
   ends of one path are neighbours, the link between them would close a smaller loop, so it is
   `cut`. The exception is the last link of the whole loop. Closing a smaller loop is a
   contradiction. After deduction, `repair` tries the first open link as "leads" on a copy of
-  the board (`dup`) and, on a contradiction, `cut`s it on the original. So it is a
-  backtracking search.
+  the board (`dup`) and, on a contradiction, `cut`s it on the original and deduces on (a loop
+  since 2026-12-12, before that a recursive call). So it is a backtracking search.
 - `Board#to_s` renders the board (decided tiles by shape, the rest as `.`). The tests use it,
   and it is handy for debugging.
 
@@ -78,7 +78,8 @@ Naive version:
   with the final version, so the "naive == optimised" check in part 2 mainly guards the queue.
   The tests therefore check the rules independently, see below.
 
-To be honest about the history: the very first working versions of both parts were
+**The `_naive` names are not literally first versions** (unlike what the README's general
+convention says). To be honest about the history: the very first working versions of both parts were
 prototypes outside the repository. Part 1 then worked as a `Board` with sweeps over the grid,
 part 2 already with a queue. Both gave accepted answers before I opened the notes on Rust. The
 shape lists in `part_one_naive` and `SweepingCircuit` came afterwards as independent, as
@@ -173,7 +174,9 @@ because of Ruby details.
 ## Tests
 
 `bundle exec rake test TEST=test/day09_test.rb` (12 tests, ~100,000 assertions, ~0.25 s).
-Every test runs for both the naive and the optimised version:
+Every test that checks an answer (`assert_part`, `assert_versions_agree`) runs for both the
+naive and the optimised version; the board pictures and loop checks use `Board` / `Circuit`
+directly:
 
 - all three examples for both parts;
 - the deduced board of the first example (`Board#to_s`) matches the picture in the puzzle;
@@ -248,3 +251,45 @@ On 2026-12-09 the day compiled with Spinel without changes and the binary gives 
 answers as CRuby (on the real input and the examples). The concerns in the section above
 therefore did not materialise for this code. Measurements of CRuby + YJIT vs. Spinel:
 [`spinel.md`](spinel.md).
+
+## Readability and robustness revision (2026-12-12)
+
+Decision of 2026-12-12: readability mostly outweighs speed. Day 9 got only small changes; no
+large rewrite.
+
+- **`Circuit#repair` is a loop instead of a recursion on the "cut" branch.** Before, a wrong
+  guess did `cut(tile, dir)` and then called `repair` again, so a board with many wrong
+  guesses in a row nested one call per guess. Now it reads as the rule itself: deduce; if
+  not solved, try the first open link on a copy (`return dup.link(tile, dir).repair`); if the
+  copy hits a contradiction, that link must be cut here, and the loop deduces on. Same
+  answers, same order of guesses. Only the "link" branch still recurses (one level per
+  nested guess on the copy). `part_two` on the real input: 1.04× (noise; it never guesses),
+  measured in one process against the old code, provisional (load average ~8).
+- **Exceptions as control flow kept.** A contradiction is found deep inside `link`, `settle`
+  and `joined` (and `narrow!` in the naive version), called from `deduce` and from laying the
+  known traces. Returning `false`/`nil` instead would mean checking the result after every
+  one of those calls (`return false unless link(...)` throughout, as one external solution
+  does), and a half-converted version would have two failure channels. `raise Contradiction`
+  / `rescue` in `repair` and `unless_contradiction` is shorter and reads as "this board is
+  impossible". Rejected for readability.
+- **Rejected: a connectivity prune** (after deduction, a depth-first search over linked and
+  open links must reach every free tile, otherwise no single loop is possible; the idea from
+  an external solution). Measured in a scratch subclass on 400 random boards like the tests'
+  (up to 14 × 14): it halves the search (1,489 instead of 2,709 `repair` calls) but makes the
+  whole run **slower**, 48 ms instead of 33 ms, because the search runs at every node; on the
+  real input, which never guesses, it adds the search once: 7.4 → 11.4 ms (+55 %). Not cheap
+  and not needed.
+- **Rejected: branching at a path end** (guess at a tile with one link, as the same external
+  solution does): on the same 400 boards exactly as many `repair` calls (2,709) as the first
+  open link. After deduction the first open tile in reading order is apparently already such
+  an end, so it would only add a line.
+- **Naive note checked:** the doc already said that `part_one_naive` and `SweepingCircuit` were
+  written as independent checks after the accepted answers, not as first versions; that is
+  now stated up front in "Naive version". The test description was corrected (not every test
+  runs both versions). The 29 boards that need guessing were re-counted (still 29).
+- `rake 'bench[9]'` right after (provisional, load average ~8): part 1 7.25 ms (naive
+  297 ms), part 2 8.78 ms (naive 12.9 ms).
+- Lines: `day09.rb` 275 → 277 (the loop), tests unchanged.
+- **Spinel (2026-12-12):** compiles, same answers as CRuby on the real input and all three
+  examples, and on extra boards (an empty 4 × 6 board, which needs guessing, an empty 2 × 4 one and two separate
+  loops → nil).
