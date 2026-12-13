@@ -66,20 +66,62 @@ path. `tally.to_a.sum { ... }` would work as well, just with an extra array allo
 **Update 2026-12-13:** the bug is fixed in Spinel master 83f314c0a8 (2026-12-12); the minimal
 program above compiles and prints 6. We found no issue or PR that names it, so it was probably
 fixed as a side effect of another change between 2026-12-09 and 2026-12-12. CI and
-`ruby/vendor/spinel` now use 83f314c0a8, day 4 is back to `|barcode, count|`, and all 12 days
-compile and match CRuby on it. The measurements in this document were taken with f7e6711777.
+`ruby/vendor/spinel` then moved to 83f314c0a8, day 4 is back to `|barcode, count|`, and all 12 days
+compile and match CRuby on it. The measurements in this document were taken with f7e6711777,
+except the first section of the results, taken with 7f5ce427d7 (now used by CI and `ruby/vendor/spinel`).
 
 Verification: `rake spinel:check` compares the binaries' answers with CRuby on the real inputs
 and all examples (29 inputs for days 1–12), and all match. CI runs the same check on the
-examples (the `spinel` job, Spinel pinned to a known commit: 83f314c0a8 since 2026-12-13). We do not run the Minitest tests in Spinel,
+examples (the `spinel` job, Spinel pinned to a known commit: 7f5ce427d7 since 2026-12-13). We do not run the Minitest tests in Spinel,
 because minitest is a gem. Edge cases from the tests (empty inputs, input errors) are therefore
 not verified in Spinel.
 
 ## Results
 
+### Spinel 7f5ce427d7, after the reported issues were fixed (2026-12-13)
+
+Spinel master 7f5ce427d7 (2026-12-13) fixes both performance problems we reported
+([#14996](https://github.com/matz/spinel/issues/14996) each_char,
+[#14997](https://github.com/matz/spinel/issues/14997) regex). Measured on 2026-12-13 at
+14:45–14:52: `rake spinel:bench`, then `rake spinel:cold`, all 12 days, same Ruby and inputs as
+below. `rake spinel:check` passes (all answers match CRuby).
+
+**The machine was busy:** load average 11.0 at the start, 5.0–6.6 later (other sessions). The
+absolute times are therefore about 50 % higher than in the 2026-12-12 table below, for CRuby
+and Spinel alike; compare the **ratios**, which both runtimes share the same load for. A re-run
+on a quiet machine is still to do.
+
+Ratios where something changed (CRuby + YJIT / Spinel, warm):
+
+| Day | Part | Version | f7e6711777 (2026-12-12) | 7f5ce427d7 (2026-12-13) | Why |
+|---|---|---|---|---|---|
+| 7 | 1 | readable | 1.3× | 1.6× | probably regex parsing (#14997) |
+| 7 | 2 | readable | 1.2× | 1.6× | probably regex parsing (#14997) |
+| 8 | 1 | readable | 1.0× | 2.4× | regex parsing (#14997) |
+| 8 | 2 | readable | 0.8× | 2.5× | regex parsing (#14997) |
+| 11 | 1 | readable | 0.8× | 1.7× | regex parsing (#14997) |
+
+Every other row moved by +0.3× at most, except the two tightest loops (day 2 part 1 5.3× → 5.9×,
+day 11 fast 5.1× → 5.7×); the load seems to slow CRuby slightly more than Spinel, so treat such
+small shifts as noise. Spinel is no longer slower than CRuby in any row. The each_char fix (#14996) does not show in the solutions: the readable
+versions no longer stop early over `each_char`, and the optimised ones read bytes.
+
+Totals, all 12 days, every part (same load for both columns):
+
+| | CRuby + YJIT | Spinel | ratio (2026-12-12) |
+|---|---|---|---|
+| warm, readable versions | 455 ms | 284 ms (1.6×) | 1.5× |
+| warm, fastest version of each part | 417 ms | 263 ms (1.6×) | 1.4× |
+| cold, readable versions (23 runs) | 1,636 ms | 410 ms (4.0×) | 3.7× |
+| cold start without computing, average | 45.0 ms | 4.9 ms (9.2×) | 9.5× |
+
+Days 8 and 11 part 1 clearly profit from the regex fix. Day 7 (+0.3–0.4×) sits at the edge of
+that noise, so the day 7 hypothesis below (its anchored regular expressions cost more in Spinel)
+is supported, not proven; a quiet re-run would settle it.
+
 ### Current numbers: all 12 days after the readability pass (2026-12-12)
 
-The valid tables. Measured on 2026-12-12 at 18:29–18:39: `rake spinel:bench`, then
+The latest absolute numbers measured on a fairly quiet machine (Spinel f7e6711777). Measured on 2026-12-12 at 18:29–18:39: `rake spinel:bench`, then
 `rake spinel:cold`, all 12 days one after another, after the readability and robustness pass of
 the same day. Same Spinel commit and Ruby as below. The load average was 3.9–6.4 (other sessions
 on the machine), so the absolute numbers are a few percent pessimistic; the ratios hold.
@@ -310,12 +352,12 @@ issues and pull requests of matz/spinel, open and closed: none of these was repo
 1. **C generation bug (fixed upstream):** `Hash#sum` with a `|k, v|` block over
    `Hash[String, Integer]` (minimal program above). Fixed in 83f314c0a8; we found no issue or PR
    that names it.
-2. **Performance (still present):** `String#each_char` (also with `.with_index`) followed by a
+2. **Performance (fixed in 7f5ce427d7, #14996):** `String#each_char` (also with `.with_index`) followed by a
    method that can stop early (`all?`, `any?`, `find`) first converts the whole string into an
    array. A 21,000-character string, `each_char.all? { false }` 1,000 times: CRuby 1.9 ms,
    Spinel 402 ms (~200×). Related but different, and already fixed: #13057 and #13149 (program
    Enumerables running `each` to the end).
-3. **Performance (still present):** a simple regular expression over short text is slower than
+3. **Performance (fixed in 7f5ce427d7, #14997):** a simple regular expression over short text is slower than
    in CRuby: one three-line match, 294 ns in CRuby, 1,385 ns in Spinel 83f314c0a8 (~4.7×).
 4. **Not reproduced:** `Array#any?` without a block was reported (during day 11's development)
    to scan the whole array. Isolated tests on growing arrays of Integers, Ranges and pairs show
@@ -328,4 +370,6 @@ issues and pull requests of matz/spinel, open and closed: none of these was repo
 
 Problems 2 and 3 were reported upstream on 2026-12-13 as
 [matz/spinel#14996](https://github.com/matz/spinel/issues/14996) (each_char) and
-[matz/spinel#14997](https://github.com/matz/spinel/issues/14997) (regex).
+[matz/spinel#14997](https://github.com/matz/spinel/issues/14997) (regex). Both were closed as fixed
+the same day; on Spinel master 7f5ce427d7 the minimal programs give each_char 0.9 ms (CRuby
+1.4–2.1 ms) and the regex match 282–361 ns (CRuby ~420 ns), measured under load.
