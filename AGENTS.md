@@ -12,7 +12,6 @@ day 12 has only part one.
 | `ruby/` | Ruby port, re-solved from scratch, plus Spinel AOT comparison. Rules: `ruby/README.md` |
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
 | `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job |
-| `.assets/` | Images for the READMEs |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and
 gets its own CI job and an answers check against `data/answers.txt`.
