@@ -6,7 +6,7 @@ with Rust. Measurements and details are in `dayNN.md`, `benchmarks.md` and `spin
 general conclusions are here. Lessons from the Rust version are in
 [`../../rust/docs/lessons.md`](../../rust/docs/lessons.md), from the Go version in
 [`../../go/docs/lessons.md`](../../go/docs/lessons.md), and the whole three-language experiment
-is summarised in [`../../EXPERIMENT.md`](../../EXPERIMENT.md).
+is summarised in [`../../README.md`](../../README.md).
 
 ## 1. What decides speed: algorithm, language, compiler
 
