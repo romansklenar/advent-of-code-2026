@@ -224,4 +224,5 @@ YJIT, warm and cold measurement, working with agents) are in
 The Go port (days 1–12, standard library only, with PGO and cold-start measurements) and a
 comparison of all three languages (warm and cold times, lines of code) are in
 [`go/docs/lessons.md`](../../go/docs/lessons.md); why the experiment exists and what it produced
-is in [`EXPERIMENT.md`](../../EXPERIMENT.md).
+is in [`EXPERIMENT.md`](../../EXPERIMENT.md); Rust timings from the same run as Go are in
+[`benchmarks.md`](benchmarks.md).
