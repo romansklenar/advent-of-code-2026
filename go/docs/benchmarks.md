@@ -15,6 +15,11 @@ binary, measured the same evening (18:29–18:39) at load 3.9–6.4, like ours. 
 written from scratch, so a ratio compares whole solutions (algorithm + language), not the
 languages on the same code.
 
+The Spinel and CRuby columns are that evening's snapshot with Spinel f7e6711777. Spinel
+7f5ce427d7 (2026-12-13, after the reported each_char and regex issues were fixed) is faster
+on days 7, 8, 10 part two and 11 part one; its totals are in the summary below, the rows in
+`../../ruby/docs/spinel.md`.
+
 ## Warm: one call in a running process
 
 | Day | Part | Go naive | Go optimised | naive → opt. | Rust | Spinel | CRuby + YJIT | Go / Rust | CRuby / Go |
@@ -61,7 +66,7 @@ Notes on rows that do not compare like for like:
 
 Without days 7, 10, 11 and 12, Go is **1.6–4.6× slower than Rust** on the comparable parts
 (median ≈ 2.2×), with a few parts at parity or better (days 2, 5 part two, 8). Ruby with YJIT
-is **1.5–56× slower than Go** on those parts (14× in total), Spinel about 10× slower in total.
+is **1.5–56× slower than Go** on those parts (14× in total), Spinel about 10× slower in total (8× with Spinel 7f5ce427d7).
 Over all 23 parts, Go's total (21.3 ms) is about the same as Rust's (22.8 ms), but only because
 days 10 and 11 use cheaper algorithms in Go; day 12 alone is half of every total.
 
@@ -84,7 +89,8 @@ that).
 | day 12 | 13.8 ms | | |
 
 (Spinel and CRuby: readable versions after the Ruby readability pass, `rake spinel:cold`,
-same evening. Their start-up rows include ~2 ms for spawning the process from Ruby.)
+same evening. Their start-up rows include ~2 ms for spawning the process from Ruby. With Spinel
+7f5ce427d7 on 2026-12-13: Spinel 247 ms and 2.4 ms, CRuby 980 ms and 26.1 ms.)
 
 Per day, both parts in one process, Go vs Rust (same run, release binaries of `rust/`):
 
@@ -121,6 +127,9 @@ allocation-freedom depends on inlining (iterators like `SplitSeq`) can get worse
 
 | | Go | Rust | Ruby + YJIT | Spinel |
 |---|---|---|---|---|
-| warm, all 23 parts | 21.3 ms | 22.8 ms | 298 ms | 203 ms |
-| cold, all 23 parts (23 processes) | 94.8 ms | – | 1,076 ms | 290 ms |
+| warm, all 23 parts | 21.3 ms | 22.8 ms | 292 ms | 178 ms |
+| cold, all 23 parts (23 processes) | 94.8 ms | – | 980 ms | 247 ms |
 | lines of solution files (comments included) | 3,954 (tests separate) | 7,738 (unit tests inline) | 1,995 (tests separate) | (the Ruby files) |
+
+(Ruby columns: Spinel 7f5ce427d7, 2026-12-13, load 3.0–4.1; with f7e6711777 they were 298/203 ms warm
+and 1,076/290 ms cold.)
