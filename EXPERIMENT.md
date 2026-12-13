@@ -123,7 +123,7 @@ What each language was best at, and what it cost:
 | Solutions, tests, benchmarks | [`rust/`](rust/), [`ruby/`](ruby/), [`go/`](go/) |
 | Per-day notes: the task in our own words, algorithm, measurements, rejected attempts | `rust/docs/dayNN.md`, `ruby/docs/dayNN.md`, `go/docs/dayNN.md` |
 | Lessons per language | [`rust/docs/lessons.md`](rust/docs/lessons.md), [`ruby/docs/lessons.md`](ruby/docs/lessons.md), [`go/docs/lessons.md`](go/docs/lessons.md) |
-| Benchmark tables | [`ruby/docs/benchmarks.md`](ruby/docs/benchmarks.md), [`ruby/docs/spinel.md`](ruby/docs/spinel.md) (CRuby vs Spinel), [`go/docs/benchmarks.md`](go/docs/benchmarks.md) (all three languages, warm, cold, PGO) |
+| Benchmark tables | [`rust/docs/benchmarks.md`](rust/docs/benchmarks.md), [`ruby/docs/benchmarks.md`](ruby/docs/benchmarks.md), [`ruby/docs/spinel.md`](ruby/docs/spinel.md) (CRuby vs Spinel), [`go/docs/benchmarks.md`](go/docs/benchmarks.md) (all three languages, warm, cold, PGO) |
 | Comparison with community solutions | [`ruby/docs/community.md`](ruby/docs/community.md), [`go/docs/community.md`](go/docs/community.md), [`rust/docs/lessons.md`](rust/docs/lessons.md) §6 (a human Rust expert) |
 | Rules for contributors and agents | [`AGENTS.md`](AGENTS.md) |
 
