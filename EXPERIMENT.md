@@ -47,17 +47,17 @@ The same rules applied to every port:
 ## Results
 
 Warm means one call in a running process; cold means a whole process including start-up. The
-numbers are medians on an Apple M4 Pro, measured on 2026-12-12 at load 4–7; Rust's come from its
-docs. Each port solves the puzzles with its own algorithms, so a ratio compares whole solutions,
+numbers are medians on an Apple M4 Pro, measured on 2026-12-12 at load 4–7 (Ruby: on 2026-12-13 at load 3.0–4.1, Spinel
+7f5ce427d7); Rust's come from its docs. Each port solves the puzzles with its own algorithms, so a ratio compares whole solutions,
 not languages on the same code. Days 7, 10, 11 and 12 differ most
 ([`go/docs/benchmarks.md`](go/docs/benchmarks.md) explains each).
 
 | | Rust | Go | Ruby (CRuby + YJIT) | Ruby (Spinel AOT) |
 |---|---|---|---|---|
-| warm, all 23 parts | 22.8 ms | 21.3 ms | 298 ms | 203 ms |
-| warm, compared with Rust (same run) | 1× | ≈ 2–3× slower per comparable part (median 2.8×, 1.0–7.1×); about equal in total | 13× slower in total (10–30× per day) | 9× slower in total |
-| cold, one process per day (same run) | 90 ms | 95 ms | 1,076 ms | 290 ms |
-| start-up of one process | < 2.5 ms | 3–4 ms | ≈ 29 ms | ≈ 3 ms |
+| warm, all 23 parts | 22.8 ms | 21.3 ms | 292 ms | 178 ms |
+| warm, compared with Rust (same run) | 1× | ≈ 2–3× slower per comparable part (median 2.8×, 1.0–7.1×); about equal in total | 13× slower in total (10–30× per day) | 8× slower in total |
+| cold, one process per day (same run) | 90 ms | 95 ms | 980 ms | 247 ms |
+| start-up of one process | < 2.5 ms | 3–4 ms | ≈ 26 ms | ≈ 2.4 ms |
 | solution files (comments included) | 7,500 lines (tests inline) | 3,954 lines | 1,995 lines | (the Ruby files) |
 | dependencies | template + `rustc-hash`, `num-rational` | standard library only | standard library (gems only for tests and tools) | – |
 
@@ -80,25 +80,26 @@ What each language was best at, and what it cost:
 - **Go:** close to Rust's speed, explicit errors and a small toolchain. It loses where it uses
   maps and allocations and Rust uses flat arrays.
 - **Ruby:** the shortest and most readable code, but 10–30× the run time, and YJIT's quirks
-  shape the code. Spinel gains 1.5× warm and 3.7× cold (f7e6711777, the table above); almost
-  all of the cold gain is start-up. All twelve days compile with Spinel unchanged (no workaround
+  shape the code. Spinel gains 1.6× warm and 4.0× cold; almost all of the cold gain is
+  start-up. All twelve days compile with Spinel unchanged (no workaround
   since 83f314c0a8). The two performance problems we reported upstream, an eager `each_char`
   (≈ 200×) and slow regular expressions (≈ 4.7×), were fixed within a day
   ([matz/spinel#14996](https://github.com/matz/spinel/issues/14996),
   [#14997](https://github.com/matz/spinel/issues/14997)); Spinel is now as fast as CRuby or
   faster on both minimal programs.
 
-**Spinel re-measured after the fixes** (Spinel 7f5ce427d7, which CI now pins; 2026-12-13,
-14:45–14:52, load 5.0–11.0, so absolute times are ≈ 50 % above the table's and only the ratios
-count). CRuby + YJIT vs Spinel, all 23 parts: warm 455 vs 284 ms (1.6×, was 1.5×), warm with the
-fastest version of each part 417 vs 263 ms (1.6×, was 1.4×), cold 1,636 vs 410 ms (4.0×, was
-3.7×), start-up alone 45.0 vs 4.9 ms. Details: [`ruby/docs/spinel.md`](ruby/docs/spinel.md).
+**Spinel before and after the fixes.** The table's Ruby columns use Spinel 7f5ce427d7 (CI's
+pin), measured on 2026-12-13, 15:35–15:40, at load 3.0–4.1. With f7e6711777 on 2026-12-12 (load
+3.9–6.4) Spinel took 203 ms warm and 290 ms cold, CRuby + YJIT 299 ms and 1,076 ms, so Spinel's
+gain grew from 1.5× to 1.6× warm and from 3.7× to 4.0× cold. Most of it comes from the regex fix
+(days 7, 8 and 11 part one). With the fastest version of each part: 268 vs 165 ms (1.6×).
+Details: [`ruby/docs/spinel.md`](ruby/docs/spinel.md).
 
 ## What we learnt across the three ports
 
 1. **Algorithm ≫ language > compiler.** A better algorithm gave 1.5–360× (naive → optimised). Switching language
-   gave 2–3× (Go vs Rust, per comparable part) to 14× (Ruby vs Go). The compiler gave 1.0–1.5× (Go PGO: nothing in
-   total; Spinel: 1.5–1.6× warm). Day 11 shows it best: Go went from 440 µs to 51 µs with an idea
+   gave 2–3× (Go vs Rust, per comparable part) to 14× (Ruby vs Go). The compiler gave 1.0–1.6× (Go PGO: nothing in
+   total; Spinel: 1.6× warm). Day 11 shows it best: Go went from 440 µs to 51 µs with an idea
    from a community solution, and is now 19× faster than Rust, which uses another algorithm.
 2. **Independent solutions are the best test.** Writing each port from scratch produced
    different algorithms (day 11 forwards vs backwards, day 7 as a linear system). Real inputs
@@ -113,7 +114,7 @@ fastest version of each part 417 vs 263 ms (1.6×, was 1.4×), cold 1,636 vs 410
    measured gains. In Rust, a comparison with a human expert showed that we had over-optimised
    days that run in microseconds.
 5. **What you measure decides the answer.** Warm vs cold changes the Ruby/Spinel verdict from
-   1.5× to 3.7×. Measurements taken while other work runs are provisional. Allocation counts are
+   1.6× to 4.0×. Measurements taken while other work runs are provisional. Allocation counts are
    a steadier signal than time on a busy machine.
 6. **Agents work well with a model day and hard rules.** The setup that worked in every port:
    the lead writes day 1 completely, then parallel agents take the remaining days under explicit
