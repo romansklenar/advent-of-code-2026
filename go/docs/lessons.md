@@ -18,12 +18,12 @@ This page keeps what is specific to Go.
 ## 1. Speed: Go between Rust and Ruby, closer to Rust
 
 - **Warm, on comparable parts, Go is about 2× slower than Rust** (1.6–4.6×, a few parts at
-  parity) and **about 14× faster than Ruby + YJIT** (10× faster than Spinel). Over all 23 parts
+  parity) and **about 14× faster than Ruby + YJIT** (8× faster than Spinel). Over all 23 parts
   Go's total (21.3 ms) even equals Rust's (22.8 ms), but only because Go uses cheaper algorithms
   on days 10 and 11: *the algorithm beats the language*, as in the Ruby port.
 - **Cold, Go and Rust are indistinguishable** for days 1–9: a Go binary starts in 3–4 ms, and
   most parts compute for less than that. Go's 23 cold runs take 95 ms in total, Spinel's
-  290 ms and CRuby's 1,076 ms (≈ 29 ms start-up each).
+  247 ms and CRuby's 980 ms (≈ 26 ms start-up each; Spinel 7f5ce427d7).
 - **The gap to Rust is mostly memory, not arithmetic.** Where Go is 3–7× behind (days 1, 6, 7,
   10 part one) the profiles show maps and allocations (`mapassign`, `madvise`, GC
   background work), while Rust uses flat arrays. Where Go matches Rust (days 2, 5, 8) the code
@@ -32,7 +32,7 @@ This page keeps what is specific to Go.
   up by 1.22× and slowed day 6 down by 1.4×: 17 → 6,297 allocations per call, all in
   `strings.SplitSeq` inside `parse`, most likely because the profile changed an inlining
   decision and the iterator's closure escaped (a hypothesis; the allocations are measured).
-  Ruby's counterpart (Spinel) gained 1.5× warm and 3.7× cold; Go's ahead-of-time compiler leaves
+  Ruby's counterpart (Spinel) gained 1.6× warm and 4.0× cold; Go's ahead-of-time compiler leaves
   no such reserve.
 
 ## 2. Writing it from scratch again paid off
