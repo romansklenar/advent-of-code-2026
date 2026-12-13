@@ -80,19 +80,25 @@ What each language was best at, and what it cost:
 - **Go:** close to Rust's speed, explicit errors and a small toolchain. It loses where it uses
   maps and allocations and Rust uses flat arrays.
 - **Ruby:** the shortest and most readable code, but 10–30× the run time, and YJIT's quirks
-  shape the code. Spinel gains 1.5× warm and 3.7× cold; almost all of the cold gain is start-up.
-  All twelve days compile with Spinel unchanged (no workaround since Spinel 83f314c0a8, which
-  CI pins; the numbers were measured with f7e6711777). Two Spinel performance problems remain
-  open (an eager `each_char`, ≈ 200×, and regular expressions, ≈ 4.7×; see
-  [`ruby/docs/spinel.md`](ruby/docs/spinel.md)), reported upstream as
-  [matz/spinel#14996](https://github.com/matz/spinel/issues/14996) and
-  [#14997](https://github.com/matz/spinel/issues/14997).
+  shape the code. Spinel gains 1.5× warm and 3.7× cold (f7e6711777, the table above); almost
+  all of the cold gain is start-up. All twelve days compile with Spinel unchanged (no workaround
+  since 83f314c0a8). The two performance problems we reported upstream, an eager `each_char`
+  (≈ 200×) and slow regular expressions (≈ 4.7×), were fixed within a day
+  ([matz/spinel#14996](https://github.com/matz/spinel/issues/14996),
+  [#14997](https://github.com/matz/spinel/issues/14997)); Spinel is now as fast as CRuby or
+  faster on both minimal programs.
+
+**Spinel re-measured after the fixes** (Spinel 7f5ce427d7, which CI now pins; 2026-12-13,
+14:45–14:52, load 5.0–11.0, so absolute times are ≈ 50 % above the table's and only the ratios
+count). CRuby + YJIT vs Spinel, all 23 parts: warm 455 vs 284 ms (1.6×, was 1.5×), warm with the
+fastest version of each part 417 vs 263 ms (1.6×, was 1.4×), cold 1,636 vs 410 ms (4.0×, was
+3.7×), start-up alone 45.0 vs 4.9 ms. Details: [`ruby/docs/spinel.md`](ruby/docs/spinel.md).
 
 ## What we learnt across the three ports
 
 1. **Algorithm ≫ language > compiler.** A better algorithm gave 1.5–360× (naive → optimised). Switching language
    gave 2–3× (Go vs Rust, per comparable part) to 14× (Ruby vs Go). The compiler gave 1.0–1.5× (Go PGO: nothing in
-   total; Spinel: 1.5× warm). Day 11 shows it best: Go went from 440 µs to 51 µs with an idea
+   total; Spinel: 1.5–1.6× warm). Day 11 shows it best: Go went from 440 µs to 51 µs with an idea
    from a community solution, and is now 19× faster than Rust, which uses another algorithm.
 2. **Independent solutions are the best test.** Writing each port from scratch produced
    different algorithms (day 11 forwards vs backwards, day 7 as a linear system). Real inputs
