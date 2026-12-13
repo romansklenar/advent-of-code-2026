@@ -34,3 +34,6 @@ data/timings.json
 
 # Local editor settings (the template's .vscode/ was removed on purpose)
 .vscode/
+
+# OpenKnowledge local state (e.g. ruby/docs/.ok/)
+.ok/
