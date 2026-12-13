@@ -12,7 +12,7 @@ Numbers are in [`benchmarks.md`](benchmarks.md) and `dayNN.md`; the comparison i
 ## 0. The three ports side by side
 
 The comparison of all three ports (why the experiment exists, the results table, the lessons
-common to Rust, Ruby and Go) is in the repository root: [`EXPERIMENT.md`](../../EXPERIMENT.md).
+common to Rust, Ruby and Go) is in the repository root: [`README.md`](../../README.md).
 This page keeps what is specific to Go.
 
 ## 1. Speed: Go between Rust and Ruby, closer to Rust

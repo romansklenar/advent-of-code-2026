@@ -1,7 +1,7 @@
 # Rust timings in one run (2026-12-13)
 
 All parts measured in one session after the simplification of 2026-12-13, so they can be set
-against the Go and Ruby ports (`../../EXPERIMENT.md`, `../../go/docs/benchmarks.md`). The per-day
+against the Go and Ruby ports (`../../README.md`, `../../go/docs/benchmarks.md`). The per-day
 notes (`dayNN.md`) keep their own, more careful measurements; where the two differ, trust the
 per-day notes for absolute values and this table for a same-run comparison.
 
