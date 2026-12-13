@@ -326,4 +326,6 @@ issues and pull requests of matz/spinel, open and closed: none of these was repo
    Built from a tarball inside our repository it reported our revision (`6ee3d01`); built
    elsewhere it says `unreleased (unknown)`.
 
-None of this has been reported upstream yet. Drafts for 2 and 3 were prepared on 2026-12-13.
+Problems 2 and 3 were reported upstream on 2026-12-13 as
+[matz/spinel#14996](https://github.com/matz/spinel/issues/14996) (each_char) and
+[matz/spinel#14997](https://github.com/matz/spinel/issues/14997) (regex).
