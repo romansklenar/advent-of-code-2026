@@ -73,7 +73,9 @@ The order of magnitude of the levers, measured on the same tasks:
   times they help even more (day 3: 3.9×). What is cheap in CRuby can be expensive in Spinel:
   in Spinel `each_char` is first converted entirely into an array (the naive day 4 is 10×
   slower) and its own regex engine is ~3× slower than Onigmo (day 8). You have to measure in
-  the target environment.
+  the target environment. (Both were Spinel issues; reported as matz/spinel#14996 and #14997,
+  they were fixed the same day in 7f5ce427d7, and day 8 went from 0.8–1.0× to 2.3–2.4×. A
+  minimal reproduction and a measurement make a report easy to act on.)
 - **The binaries' correctness can be verified even without tests.** Minitest is a gem, so it
   does not run in Spinel. `rake spinel:check` therefore compares the binaries' answers with
   CRuby on all inputs and examples. Edge cases from the tests are not verified in Spinel.

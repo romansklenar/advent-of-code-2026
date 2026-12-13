@@ -78,50 +78,56 @@ not verified in Spinel.
 
 ## Results
 
-### Spinel 7f5ce427d7, after the reported issues were fixed (2026-12-13)
+### Current numbers: Spinel 7f5ce427d7, after the reported issues were fixed (2026-12-13)
 
 Spinel master 7f5ce427d7 (2026-12-13) fixes both performance problems we reported
 ([#14996](https://github.com/matz/spinel/issues/14996) each_char,
 [#14997](https://github.com/matz/spinel/issues/14997) regex). Measured on 2026-12-13 at
-14:45–14:52: `rake spinel:bench`, then `rake spinel:cold`, all 12 days, same Ruby and inputs as
-below. `rake spinel:check` passes (all answers match CRuby).
+15:35–15:40: `rake spinel:bench`, then `rake spinel:cold`, all 12 days one after another, same
+Ruby, solutions and inputs as the 2026-12-12 table below. Load average 3.0 at the start, 3.6
+between the runs, 4.1 at the end (as quiet as 2026-12-12, 3.9–6.4; CRuby's warm total agrees
+within 3 %). `rake spinel:check` passes (all answers match CRuby).
 
-**The machine was busy:** load average 11.0 at the start, 5.0–6.6 later (other sessions). The
-absolute times are therefore about 50 % higher than in the 2026-12-12 table below, for CRuby
-and Spinel alike; compare the **ratios**, which both runtimes share the same load for. A re-run
-on a quiet machine is still to do.
+Totals, all 12 days, every part:
 
-Ratios where something changed (CRuby + YJIT / Spinel, warm):
-
-| Day | Part | Version | f7e6711777 (2026-12-12) | 7f5ce427d7 (2026-12-13) | Why |
-|---|---|---|---|---|---|
-| 7 | 1 | readable | 1.3× | 1.6× | probably regex parsing (#14997) |
-| 7 | 2 | readable | 1.2× | 1.6× | probably regex parsing (#14997) |
-| 8 | 1 | readable | 1.0× | 2.4× | regex parsing (#14997) |
-| 8 | 2 | readable | 0.8× | 2.5× | regex parsing (#14997) |
-| 11 | 1 | readable | 0.8× | 1.7× | regex parsing (#14997) |
-
-Every other row moved by +0.3× at most, except the two tightest loops (day 2 part 1 5.3× → 5.9×,
-day 11 fast 5.1× → 5.7×); the load seems to slow CRuby slightly more than Spinel, so treat such
-small shifts as noise. Spinel is no longer slower than CRuby in any row. The each_char fix (#14996) does not show in the solutions: the readable
-versions no longer stop early over `each_char`, and the optimised ones read bytes.
-
-Totals, all 12 days, every part (same load for both columns):
-
-| | CRuby + YJIT | Spinel | ratio (2026-12-12) |
+| | CRuby + YJIT | Spinel 7f5ce427d7 | Spinel f7e6711777 (2026-12-12) |
 |---|---|---|---|
-| warm, readable versions | 455 ms | 284 ms (1.6×) | 1.5× |
-| warm, fastest version of each part | 417 ms | 263 ms (1.6×) | 1.4× |
-| cold, readable versions (23 runs) | 1,636 ms | 410 ms (4.0×) | 3.7× |
-| cold start without computing, average | 45.0 ms | 4.9 ms (9.2×) | 9.5× |
+| warm, readable versions | 292 ms | 178 ms (1.6×) | 203 ms (1.5×) |
+| warm, fastest version of each part | 268 ms | 165 ms (1.6×) | 189 ms (1.4×) |
+| cold, readable versions (23 runs) | 980 ms | 247 ms (4.0×) | 290 ms (3.7×) |
+| cold start without computing, average | 26.1 ms | 2.4 ms (11×) | 3.1 ms (9.5×) |
 
-Days 8 and 11 part 1 clearly profit from the regex fix. Day 7 (+0.3–0.4×) sits at the edge of
-that noise, so the day 7 hypothesis below (its anchored regular expressions cost more in Spinel)
-is supported, not proven; a quiet re-run would settle it.
+Rows that changed (warm, time of one call; CRuby + YJIT is unchanged within noise):
 
-### Current numbers: all 12 days after the readability pass (2026-12-12)
+| Day | Part | Version | CRuby + YJIT | Spinel f7e6711777 | Spinel 7f5ce427d7 | CRuby / Spinel |
+|---|---|---|---|---|---|---|
+| 7 | 1 | readable | 1.84 ms | 1.48 ms | 1.10 ms | 1.3× → 1.7× |
+| 7 | 2 | readable | 1.78 ms | 1.51 ms | 1.09 ms | 1.2× → 1.6× |
+| 8 | 1 | readable | 2.92 µs | 2.87 µs | 1.20 µs | 1.0× → 2.4× |
+| 8 | 2 | readable | 3.79 µs | 4.97 µs | 1.65 µs | 0.8× → 2.3× |
+| 10 | 2 | readable | 73.9 ms | 69.6 ms | 54.9 ms | 1.1× → 1.3× |
+| 11 | 1 | readable | 98.7 µs | 123 µs | 59.0 µs | 0.8× → 1.7× |
+| 11 | 2 | fast | 3.01 ms | 599 µs | 527 µs | 5.1× → 5.7× |
+| 2 | 1 | readable | 9.13 µs | 1.84 µs | 1.54 µs | 5.3× → 5.9× |
 
-The latest absolute numbers measured on a fairly quiet machine (Spinel f7e6711777). Measured on 2026-12-12 at 18:29–18:39: `rake spinel:bench`, then
+All other rows are within ±0.3× of the 2026-12-12 ratios, mostly a little in favour of Spinel. What this shows:
+
+- **The regex fix (#14997) is what moved the parsing days:** days 7, 8 and 11 part 1 parse with
+  regular expressions and gained 1.3–3×. Spinel is no longer slower than CRuby in any row. This
+  confirms the day 7 hypothesis below (its anchored regular expressions cost more in Spinel's
+  regex engine).
+- **Day 10 part 2, day 11 fast and day 2 part 1** got faster without using regular expressions
+  or `each_char`; other codegen changes between f7e6711777 and 7f5ce427d7, not investigated.
+- **The each_char fix (#14996) does not show in the solutions:** the readable versions no longer
+  stop early over `each_char`, and the optimised ones read bytes.
+- **Cold start** of a Spinel binary dropped from 3.1 to 2.4 ms on average.
+
+An earlier run the same day (14:45–14:52, load average 11 → 5–6) gave the same ratios with all
+absolute times about 50 % higher, for CRuby and Spinel alike: under load, compare ratios only.
+
+### Previous numbers: all 12 days after the readability pass (2026-12-12)
+
+Spinel f7e6711777. Measured on 2026-12-12 at 18:29–18:39: `rake spinel:bench`, then
 `rake spinel:cold`, all 12 days one after another, after the readability and robustness pass of
 the same day. Same Spinel commit and Ruby as below. The load average was 3.9–6.4 (other sessions
 on the machine), so the absolute numbers are a few percent pessimistic; the ratios hold.
