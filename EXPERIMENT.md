@@ -73,7 +73,9 @@ What each language was best at, and what it cost:
   All twelve days compile with Spinel unchanged (no workaround since Spinel 83f314c0a8, which
   CI pins; the numbers were measured with f7e6711777). Two Spinel performance problems remain
   open (an eager `each_char`, ≈ 200×, and regular expressions, ≈ 4.7×; see
-  [`ruby/docs/spinel.md`](ruby/docs/spinel.md)), not yet reported upstream.
+  [`ruby/docs/spinel.md`](ruby/docs/spinel.md)), reported upstream as
+  [matz/spinel#14996](https://github.com/matz/spinel/issues/14996) and
+  [#14997](https://github.com/matz/spinel/issues/14997).
 
 ## What we learnt across the three ports
 
