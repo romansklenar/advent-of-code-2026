@@ -55,11 +55,22 @@ not languages on the same code. Days 7, 10, 11 and 12 differ most
 | | Rust | Go | Ruby (CRuby + YJIT) | Ruby (Spinel AOT) |
 |---|---|---|---|---|
 | warm, all 23 parts | 22.8 ms | 21.3 ms | 298 ms | 203 ms |
-| warm, compared with Rust | 1× | ≈ 2× slower per comparable part (1.6–4.6×) | 13× slower in total (10–30× per day) | 9× slower in total |
-| cold, all 23 parts (23 processes) | ≈ Go | 95 ms | 1,076 ms | 290 ms |
+| warm, compared with Rust (same run) | 1× | ≈ 2–3× slower per comparable part (median 2.8×, 1.0–7.1×); about equal in total | 13× slower in total (10–30× per day) | 9× slower in total |
+| cold, one process per day (same run) | 90 ms | 95 ms | 1,076 ms | 290 ms |
 | start-up of one process | < 2.5 ms | 3–4 ms | ≈ 29 ms | ≈ 3 ms |
 | solution files (comments included) | 7,500 lines (tests inline) | 3,954 lines | 1,995 lines | (the Ruby files) |
 | dependencies | template + `rustc-hash`, `num-rational` | standard library only | standard library (gems only for tests and tools) | – |
+
+**Rust and Go re-measured in one run** (2026-12-13, 02:20–02:34, Rust at commit 1d13d84 after
+its simplification; per day: Rust's criterion `part_one`/`part_two`, then Go's `go test -bench`
+on the optimised versions; load 4.4–7.6). Totals: Rust 33.6 ms, Go 32.9 ms, so Go/Rust 0.98 in
+total. On the comparable parts (all but days 7, 10, 11 and 12) Go is 1.0–7.1× slower, median
+2.8×. Cold, one process per day: Rust 90 ms, Go 95 ms. The absolute numbers of this run are
+higher than the evening's for memory-heavy parts in *both* languages: Rust days 9, 10 and 12 by
+50–70 %, Go days 1 and 6 by ≈ 1.5×. Rust days 1–6 matched their docs within 1 %. Turning off
+Go's GC or limiting it to one core changed nothing, so the cause is the machine (other work
+competing for memory, a hypothesis), not the code. Use this run for the ratios and the table
+above for absolute numbers.
 
 What each language was best at, and what it cost:
 
@@ -80,7 +91,7 @@ What each language was best at, and what it cost:
 ## What we learnt across the three ports
 
 1. **Algorithm ≫ language > compiler.** A better algorithm gave 1.5–360× (naive → optimised). Switching language
-   gave 2× (Go vs Rust) to 14× (Ruby vs Go). The compiler gave 1.0–1.5× (Go PGO: nothing in
+   gave 2–3× (Go vs Rust, per comparable part) to 14× (Ruby vs Go). The compiler gave 1.0–1.5× (Go PGO: nothing in
    total; Spinel: 1.5× warm). Day 11 shows it best: Go went from 440 µs to 51 µs with an idea
    from a community solution, and is now 19× faster than Rust, which uses another algorithm.
 2. **Independent solutions are the best test.** Writing each port from scratch produced
