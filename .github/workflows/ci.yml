@@ -67,9 +67,9 @@ jobs:
         runs-on: ubuntu-latest
         name: Spinel (every day compiles, answers == CRuby)
         env:
-            # A known Spinel commit (ruby/docs/spinel.md); bump deliberately. 83f314c0a8 fixes the
-            # Hash#sum codegen bug that day 4 used to work around (the measurements used f7e6711777).
-            SPINEL_REF: 83f314c0a88f843de475f1ef4027f55c4156ba89
+            # A known Spinel commit (ruby/docs/spinel.md); bump deliberately. 7f5ce427d7 includes
+            # the fixes for matz/spinel#14996 and #14997, and the Hash#sum codegen fix of 83f314c0a8.
+            SPINEL_REF: 7f5ce427d7a6f00a8702db741824290ba1980cf0
         defaults:
             run:
                 working-directory: ruby
