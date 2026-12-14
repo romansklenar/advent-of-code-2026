@@ -99,7 +99,7 @@ O(n) and O(6n) respectively, but with an allocation for each letter.
 
 ## Optimisations and measurements
 
-Ruby 4.0.10, YJIT on, benchmark-ips, real input (<redacted> letters, colours r, o, g, b, v).
+Ruby 4.0.10, YJIT on, benchmark-ips, real input.
 **The numbers are preliminary:** measured on 2026-12-09, while other agents were running in parallel
 (load average ≈ 5–7). The ratios between versions within one run hold; the absolute times will be
 re-measured sequentially.

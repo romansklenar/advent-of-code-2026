@@ -52,7 +52,7 @@ A table `step[a][b] = (b − a + 5) mod 6 + 1` gives the distance from colour `a
 The numbers below were taken while the day was written (often under load from parallel agents).
 The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (<redacted> instructions), `go test -bench -benchmem
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem
 -count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
 
 | Version | Part one | Part two | Memory | Allocations |
@@ -67,7 +67,7 @@ none; the optimised one stayed at 0.88–0.90 µs (alternating runs, load ≈ 7.
 The closed form against the block walk, test binaries built before and after the change and run
 alternately (`-bench PartTwo/optimised -count 3`, three rounds each, load 6.1 → 5.9): block walk
 836–850 ns, closed form 830–871 ns with one outlier at 926 ns, 0 B and 0 allocations both. No
-measurable difference: counting the <redacted> bytes dominates both, the formula is kept because it is
+measurable difference: counting the ~1,000 bytes dominates both, the formula is kept because it is
 shorter and says why the answer is what it is.
 
 The first optimised version reused the naive parser (`[]byte` copy of the program, 1 allocation):
