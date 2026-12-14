@@ -50,7 +50,7 @@ end
 
 **Why class by class, not left to right:** an invalid period almost always hits a conflict already
 in the first class (according to the Rust notes after ~19 positions on average, 34,750 positions
-for all <redacted> invalid `p`). Walking left to right finds the conflict only after ~950 positions on
+for all `p − 1` invalid candidates). Walking left to right finds the conflict only after ~950 positions on
 average (1.78 million in total). The valid period has to be checked in full (20,000 positions), but
 that happens only once.
 
