@@ -1,0 +1,54 @@
+# Advent of Code 2026 – Rattle
+
+The same puzzles as the Rust, Ruby and Go solutions next door, solved again from scratch in
+[Rattle](https://github.com/anthropics/rattle), a Rust-like language whose compiler proves programs
+safe (and, with contracts, correct) down to the x86 executable. The shared `../data/` holds the
+inputs, examples and `answers.txt`; nothing is copied here.
+
+> Status: work in progress. Every day is first checked with plain `rustc` (see below); the Rattle
+> build and its verdicts are filled in as the compiler runs. Rattle is a research preview.
+
+## Why a remote machine
+
+Rattle supports only x86-64 Linux with AVX2, has no prebuilt releases, and bootstrapping its
+compiler from source takes hours and about 32 GiB of memory. So the port is edited here and built
+on an x86-64 Linux VM:
+
+- `scripts/vm-setup.sh` runs on the VM: installs the tools (rustup, a checksum-pinned Bazelisk),
+  checks out Rattle at a pinned commit and bootstraps the compiler. It writes `~/DONE` or
+  `~/FAILED` when it ends.
+- `rattle/vm.env` (gitignored, from `scripts/vm.env.example`) names the VM for the scripts.
+- The inputs go to the VM; `data/answers.txt` and the puzzle texts never do. Answers are compared
+  on this machine.
+
+## Commands
+
+Run from `rattle/`.
+
+| Command | What it does |
+|---|---|
+| `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints only ok/WRONG) |
+| `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
+| `UNPROVED=1 scripts/check.sh` | the same without proofs (faster, no verdict) |
+
+## Layout and conventions
+
+- `dayNN/src/main.rt`: one crate per day in Rattle's **Rust dialect** (`#![dialect(Rust)]`, the
+  first line). In the dialect overflow, a bad index and division by zero panic (and a panic aborts),
+  and the compiler proves the program memory-safe without contracts. Standard library only, and
+  only its common parts (Rattle's library lacks many rarer methods); no `include_str!`.
+  - `part_one(input: &str) -> Result<T, Error>` and `part_two` (day 12 has only part one); `T` is
+    `i64`/`u64`, or `String` when the answer is not a number. `Error` is `NoAnswer` (well-formed,
+    no answer), `Input(..)` (malformed) or `Unsupported(..)` (well-formed but beyond the solution,
+    e.g. an answer that does not fit), never a silently wrong value.
+  - `main` reads standard input and prints `NN P answer`, the format of `data/answers.txt`;
+    errors go to standard error with exit status 1.
+  - Tests are `#[test]` functions in the same file, with the examples as constants (they hard-code
+    only example values, never real answers or input fragments).
+  - One clear solution per part; no naive twin as in the Go port, since the point here is what
+    Rattle can prove.
+- `dayNN/BUILD.bazel`: a `rattle_binary` (at O3) and a `rattle_test` for its tests.
+- `MODULE.bazel`: depends on Rattle through `toolchain`, a gitignored link to the `rattle/`
+  folder of the checkout with the built compiler.
+- `docs/dayNN.md`: the task in our own words (never the puzzle text), the approach, Rattle notes
+  and measurements. Docs never quote the accepted answers; see `data/answers.txt`.
