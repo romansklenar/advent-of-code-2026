@@ -135,11 +135,12 @@ module AdventOfCode
 
       # The door facing `side` of sub-block `cell` across their shared side, nil on the border.
       def facing(cell, side)
-        row, col = cell.divmod(@size)
+        row = cell / @size
+        col = cell % @size
         down, right = STEP[side]
         row += down
         col += right
-        ((((row * @size) + col) * 4) + 3 - side) if row.between?(0, @size - 1) && col.between?(0, @size - 1)
+        ((((row * @size) + col) * 4) + 3 - side) if row >= 0 && row < @size && col >= 0 && col < @size
       end
 
       # Steps from `source` to every node (nil: unreachable). Ruby's integers never overflow, so
@@ -167,7 +168,8 @@ module AdventOfCode
       # Yields [neighbour, steps] for every edge from `node`: to the other doors of its sub-block,
       # and across to the facing door of the neighbouring one.
       def each_edge(node)
-        cell, side = node.divmod(4)
+        cell = node / 4
+        side = node % 4
         inside = @cells[cell][side]
         4.times { |other| yield (cell * 4) + other, inside[other] if other != side && inside[other] }
         across = facing(cell, side)
@@ -189,7 +191,11 @@ module AdventOfCode
       def connected_doors
         groups = UnionFind.new(@cells.size * 4)
         @cells.each_with_index do |matrix, cell|
-          4.times { |from| 4.times { |to| groups.union((cell * 4) + from, (cell * 4) + to) if matrix[from][to] } }
+          4.times do |from|
+            4.times do |to|
+              groups.union((cell * 4) + from, (cell * 4) + to) if from < to && matrix[from][to]
+            end
+          end
           [RIGHT, BOTTOM].each { |side| (across = facing(cell, side)) && groups.union((cell * 4) + side, across) }
         end
         groups

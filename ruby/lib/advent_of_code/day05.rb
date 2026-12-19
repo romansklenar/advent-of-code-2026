@@ -22,9 +22,16 @@ module AdventOfCode
         when :append then (value * shift) + a
         when :multiply then value * a
         when :divide then value / a
-        when :replace then value.to_s.gsub(a, b).to_i # left to right, without overlaps
+        when :replace then replace(value)
         when :octal then value.to_s(8).to_i
         end
+      end
+
+      # Every `a` in the decimal text becomes `b`, left to right, without overlaps; a value
+      # without `a` stays as it is.
+      def replace(value)
+        text = value.to_s
+        text.include?(a) ? text.gsub(a, b).to_i : value
       end
     end
 
