@@ -51,10 +51,17 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
     `aoc.ErrUnsupported` (`aoc.Unsupportedf(...)`, `aoc.ErrOverflow`). Nothing is silently
     wrong: arithmetic that could overflow is either checked (`aoc.Mul`/`Add`/`Sub`) or bounded
     by limits the parser enforces (documented per day).
-  - Empty input: `aoc.ErrNoAnswer` where an empty list is well-formed (days 1–7, 9, 10);
+  - Empty input (the shared rule of every port since 2026-12-19, see
+    [`../docs/algorithms.md`](../docs/algorithms.md)): an empty sum is 0 (days 2, 4 and 9 part
+    one, day 5's reachable values; day 8's empty password is `""`), a missing required item is
+    `aoc.ErrNoAnswer` (fewer than three IDs on day 1, no map on day 3, no barcode in day 4 part
+    two, no wiring on day 6, no equation on day 7, no loop in day 9 part two, no region on day 10);
     `aoc.ErrInput` where the input must name required parts (day 8's seed, day 12's room `T`);
     day 11 runs the empty program as the identity. Whitespace around the input, a final newline
     and `\r\n` are tolerated everywhere.
+  - Since 2026-12-19 `PartOne`/`PartTwo` implement one reference algorithm per day, shared with the
+    other ports, so that the cross-language benchmark compares languages on the same algorithm
+    (`../docs/algorithms.md`); each day's doc says what changed. The naive twins stay as oracles.
   - The first straightforward version stays as `PartOneNaive` / `PartTwoNaive`: the reference that
     tests and benchmarks compare the optimised version with. One reference per part, no third
     variant; parts that already run well under a millisecond are not micro-optimised.

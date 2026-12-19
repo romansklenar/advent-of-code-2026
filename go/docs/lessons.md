@@ -69,7 +69,8 @@ This page keeps what is specific to Go.
 - **`container/heap` costs an allocation per push** (the `any` interface boxes each element):
   on day 12 the hand-written heap is 1.8× faster with 851 instead of 483,252 allocations. A
   generic heap in the standard library would remove the need for the hand-written one.
-- **The standard library was enough for everything**, including exact fractions (`math/big`)
+- **The standard library was enough for everything**, including exact fractions (`math/big`, now
+  only day 7's test oracle: the shared reference uses checked `int64` fractions)
   and overflow checks (`math/bits`). Unlike the Rust port, nothing had to be written by hand
   for lack of a dependency, and unlike Ruby there was no gem to install.
 

@@ -25,7 +25,7 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
   four corners. O(H·W·min(H, W)).
 - **Part one, optimised** (`PartOne`): two trees in the same row, `s` apart, are the top side of a
   square exactly when the row `s` lower has trees in the same two columns. O(Σ k²) over the rows
-  with k trees each (our map: 1,332 trees in 141 rows). This is the `dr = 0` case of part two's
+  with k trees each. This is the `dr = 0` case of part two's
   search below, so both call the same helper, `squares(maxDrop)`: `PartOne` with `maxDrop = 0`,
   `PartTwo` with the map height.
 - **Part two, naive** (`PartTwoNaive`): every ordered pair of trees `p → q` as a side, the other
@@ -45,7 +45,7 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (141 × 141), `go test -bench -benchmem
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem
 -count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
 
 | Version | Part one | Part two | Allocations |
