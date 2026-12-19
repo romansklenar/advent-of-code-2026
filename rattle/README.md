@@ -21,7 +21,9 @@ Rattle is a research preview, and its threat model lists what a verdict trusts.
 | 04 | 3 ms | 08 | 1 ms | 12 | 30 ms |
 
 These are whole-process times on the real input, from one run on a 32-vCPU x86-64 cloud VM, so
-they are provisional and not a benchmark.
+they are provisional and not a benchmark. Day 07 repeats at 309–310 ms there; its unproved build under
+Rosetta on an Apple M4 Pro takes about 240 ms, presumably because that core is faster than the
+VM's 2.8 GHz Xeon (not measured further).
 
 Next, for later work: contracts that prove a day's answers correct, and a measured comparison with
 the other languages.
@@ -52,7 +54,6 @@ Run from `rattle/`.
 |---|---|
 | `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints ok, WRONG or MISSING per part and the run time, never an answer) |
 | `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
-| `UNPROVED=1 scripts/check.sh` | the same without proofs (faster, no verdict) |
 | `scripts/fetch-toolchain.sh` | once: downloads the built compiler and the compiled standard library from the VM into `out/toolchain` |
 | `scripts/local.sh [NN…]` | the fast loop, no VM: compiles each day with the real Rattle compiler **without proofs** in an x86-64 Docker container (Rosetta on a Mac), runs it on the real input and compares the answers |
 
@@ -75,5 +76,6 @@ Run from `rattle/`.
 - `dayNN/BUILD.bazel`: a `rattle_binary` (at O3) and a `rattle_test` for its tests.
 - `MODULE.bazel`: depends on Rattle through `toolchain`, a gitignored link to the `rattle/`
   folder of the checkout with the built compiler.
+- `docs/lessons.md`: what Rattle, its bootstrap and the remote build taught us.
 - `docs/dayNN.md`: the task in our own words (never the puzzle text), the approach, Rattle notes
   and measurements. Docs never quote the accepted answers; see `data/answers.txt`.

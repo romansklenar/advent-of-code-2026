@@ -5,7 +5,7 @@
 #
 #   scripts/check.sh            every day
 #   scripts/check.sh 01 03      some days
-#   UNPROVED=1 scripts/check.sh skip the proofs (faster; no verdict)
+#   (scripts/local.sh builds without proofs, locally and much faster)
 set -euo pipefail
 
 port=$(cd "$(dirname "$0")/.." && pwd)
@@ -37,14 +37,12 @@ COPYFILE_DISABLE=1 tar --no-xattrs -C "$data" -cz $inputs | vm 'mkdir -p ~/aoc/d
 
 targets="" tests=""
 for d in "${days[@]}"; do targets+=" //day$d"; tests+=" //day$d:day${d}_test"; done
-flags=""
-[ -n "${UNPROVED:-}" ] && flags="--@rattle//bazel:proved=False"
 
 mkdir -p "$port/out"
 echo "== build, test and solve on $RATTLE_VM:${days[*]}"
 vm "set -e; cd ~/aoc/rattle
-    bazel build $flags $targets 1>&2
-    bazel test $flags $tests 1>&2
+    bazel build $targets 1>&2
+    bazel test $tests 1>&2
     for d in ${days[*]}; do
       if [ -f ~/aoc/data/inputs/\$d.txt ]; then
         start=\$(date +%s%N)
