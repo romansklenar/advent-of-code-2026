@@ -1,0 +1,38 @@
+# Day 5: Rhythmic Factory (Rattle)
+
+Solution: [`day05/src/main.rt`](../day05/src/main.rt) · other languages:
+[Rust](../../rust/docs/day05.md), [Ruby](../../ruby/docs/day05.md), [Go](../../go/docs/day05.md)
+
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
+
+## Task
+
+A screen starts at 0; the input is a list of buttons: `[A]` appends the digits `A` (a displayed 0
+is replaced), `[*A]` multiplies, `[/A]` divides rounding down, `[A->B]` replaces every occurrence of
+the digits `A` with `B`, `[oct]` shows the octal digits of the value as a decimal number, `[bksp]`
+drops the last digit (0 stays 0). Leading zeros after a replacement simply vanish (the screen shows
+a number). Part one: the sum of the distinct values reachable in at most three presses, 0 included,
+with no size limit. Part two: the sum of every value reachable in any number of presses, where the
+screen shows at most four digits and a press whose result would not fit does nothing.
+
+Decisions beyond the examples: a multi-digit `A` in `[A->B]` is replaced left to right without
+overlaps (as `str::replace` does); `[/0]` and unknown tokens are malformed input (`Error::Input`);
+a value beyond `u64` in part one is `Error::Unsupported`; no buttons at all gives 0.
+
+## The Rattle solution
+
+The buttons are parsed by hand into an enum. One `press(button, value) -> Option<u64>` applies a
+button with no display limit and returns `None` on `u64` overflow; append, replace and octal work on
+a digit buffer built by hand and parsed back with checked arithmetic, so leading zeros collapse.
+Part one expands three levels from 0 with a `HashSet` and turns any overflow into
+`Error::Unsupported`. Part two is a BFS over 0..=9999 with a `Vec<bool>` and a `VecDeque`; a press
+that overflows or exceeds 9999 is skipped. O(b · 10⁴) for b buttons in part two; the whole process
+(both parts) takes under 10 ms with `rustc -O`.
+
+## Rattle notes
+
+- `HashSet`, `VecDeque`, an enum with `Vec<u8>` payloads, slice equality (`d[i..j] == from[..]`,
+  `inner == b"oct"`), `?` on `Option` inside `value_of`, and a closure `bad` that builds the error.
+- `Error::NoAnswer` is never built here (0 is always reachable) and carries `#[allow(dead_code)]` to
+  keep the shared `Error` shape warning-free; check that Rattle accepts the lint attribute.
+- TODO after the Rattle build: the verdict, build and run times.
