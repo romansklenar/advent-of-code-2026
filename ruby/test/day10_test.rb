@@ -82,22 +82,37 @@ class Day10Test < AdventOfCode::DayTest
   def test_rejects_malformed_regions
     [
       map(%w[##### #@.S #####]),              # ragged
-      map(%w[##### #@xS# #####]),             # unknown tile
-      map(%w[##### #@@S# #####]),             # two robots in one room
-      map(%w[#### #@.# #..# #S@# ####]) # the same, further apart
+      map(%w[##### #@xS# #####])              # unknown tile
     ].each do |region|
       assert_part_raises 1, region
       assert_part_raises 2, region
     end
   end
 
-  # 6 rooms of 13 tiles: 13**6 joint positions are more than Broadcast::DENSE, so the fewest moves
-  # go into a Hash. Every robot only needs to walk right, so the farthest one decides.
-  def test_many_positions_use_a_hash
+  # The model of every port: one robot per room. Two robots in one room are unsupported in both
+  # parts, even where part one alone could be solved.
+  def test_robots_sharing_a_room_are_unsupported
+    [
+      map(%w[##### #@@S# #####]),
+      map(%w[#### #@.# #..# #S@# ####]) # further apart
+    ].product([1, 2]).each { |region, part| assert_part_raises part, region, AdventOfCode::Unsupported }
+  end
+
+  # Two rooms of 70 tiles: too big together for a pair table (Broadcast::PAIRED), so only the
+  # farthest robot's distance guides the search.
+  def test_rooms_too_big_for_a_pair_table
+    region = "@#{'.' * 68}S\n#{'#' * 70}\n#{'.' * 10}@#{'.' * 58}S"
+
+    assert_operator 70 * 70, :>, solution::Broadcast::PAIRED
+    assert_part 2, 69, region
+  end
+
+  # 6 rooms of 13 tiles: 13**6 joint positions. Every robot only needs to walk right, so the
+  # farthest one decides.
+  def test_many_rooms
     starts = [0, 3, 5, 1, 8, 2]
     region = starts.map { |start| "#{'.' * start}@#{'.' * (11 - start)}S" }.join("\n#{'#' * 13}\n")
 
-    assert_operator 13**6, :>, solution::Broadcast::DENSE
     assert_part 1, starts.sum { |start| 12 - start }, region
     assert_part 2, 12, region
   end

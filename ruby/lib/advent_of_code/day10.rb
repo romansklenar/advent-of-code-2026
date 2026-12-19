@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
+require_relative "limits"
+
 module AdventOfCode
   # Day 10: Icy Expanse. Each region of the input is a maze of walls (`#`), floor (`.`),
   # robots (`@`) and shelters (`S`); walls split it into rooms, at most one robot per room
-  # (an assumption about the input: `ArgumentError` otherwise).
+  # (an assumption about the input, shared by every port: `Unsupported` otherwise, in both parts).
   # Part one moves the robots one at a time, so a region needs the sum of every robot's
   # distance to its nearest shelter. Part two broadcasts every move to all robots of the region
   # at once (a robot facing a wall stays put) until all of them stand on a shelter together.
@@ -75,7 +77,7 @@ module AdventOfCode
           next if tiles[neighbour] == WALL || seen[neighbour]
           # An input assumption (it holds for our input): with two robots in one room, part one
           # would be an assignment problem and part two would have to let robots block each other.
-          raise ArgumentError, "two robots share a room" if tiles[neighbour] == ROBOT
+          raise Unsupported, "two robots share a room" if tiles[neighbour] == ROBOT
 
           seen[neighbour] = true
           order << neighbour
@@ -150,22 +152,21 @@ module AdventOfCode
     end
 
     # Part two's A* search (the one of `BroadcastNaive`) with a sharper estimate and
-    # without an Array per joint position. A joint position is one Integer, a mixed-radix number
-    # whose digit i is robot i's tile (so the start is 0); the fewest known moves to each are kept
-    # in a flat Array indexed by the position when there are few enough positions, else in a Hash.
-    # The estimate is the larger of the farthest robot's distance and the hardest pair of robots:
-    # the exact fewest broadcasts that shelter two robots together, looked up in a table for every
-    # pair of small rooms (see `Pair`).
+    # without an Array per joint position: the shared reference (docs/algorithms.md). A joint
+    # position is one Integer, a mixed-radix number whose digit i is robot i's tile (so the start
+    # is 0); the fewest known moves to each are kept in a Hash. The estimate is the larger of the
+    # farthest robot's distance and the hardest pair of robots: the exact fewest broadcasts that
+    # shelter two robots together, looked up in a table for every pair of small rooms (see
+    # `Pair`). Each bucket of the queue is a stack (last in, first out).
     class Broadcast
-      DENSE = 1 << 22 # at most this many joint positions: a flat Array (1.2x faster than a Hash)
-      PAIRED = 1 << 10 # a pair table for two rooms whose sizes multiply to at most this
+      PAIRED = 1 << 12 # a pair table for two rooms whose sizes multiply to at most this
 
       def initialize(rooms)
         @rooms = rooms
         @sizes = rooms.map { |room| room.distances.size }
         @places = @sizes.each_with_object([1]) { |size, places| places << (places.last * size) } # digit values
-        positions = @places.pop # the product of the sizes
-        @fewest = positions <= DENSE ? Array.new(positions) : {}
+        @places.pop # the product of all sizes: no digit
+        @fewest = {}
         pair_tables
         @robots = rooms.size
         @tiles = Array.new(@robots) # the position being expanded, one tile per robot
@@ -178,8 +179,8 @@ module AdventOfCode
         remaining = estimate(@tiles) or return # two robots never stand on shelters together
         @fewest[0] = 0
         @queue[remaining] = [0]
-        @queue.each_with_index do |bucket, bound| # `@queue` and its buckets grow while we walk them
-          bucket&.each do |position|
+        @queue.each_with_index do |bucket, bound| # `@queue` grows while we walk it
+          while (position = bucket&.pop) # a broadcast may push onto this very bucket
             made = visit(position, bound)
             return made if made
           end
