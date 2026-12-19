@@ -26,14 +26,14 @@ if [ $# -gt 0 ]; then days=("$@"); else
 fi
 
 echo "== upload: the port, data/examples and data/inputs (no answers, no puzzles)"
-COPYFILE_DISABLE=1 tar -C "$port" -cz --exclude ./toolchain --exclude './bazel-*' --exclude ./out \
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$port" -cz --exclude ./toolchain --exclude './bazel-*' --exclude ./out \
     --exclude ./vm.env . |
   vm 'rm -rf ~/aoc/rattle && mkdir -p ~/aoc/rattle && tar -C ~/aoc/rattle -xzf - \
       && ln -sfn ~/rattle-src/rattle ~/aoc/rattle/toolchain'
 inputs=examples
 [ -d "$data/inputs" ] && inputs="examples inputs"
 # shellcheck disable=SC2086
-COPYFILE_DISABLE=1 tar -C "$data" -cz $inputs | vm 'mkdir -p ~/aoc/data && tar -C ~/aoc/data -xzf -'
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$data" -cz $inputs | vm 'mkdir -p ~/aoc/data && tar -C ~/aoc/data -xzf -'
 
 targets="" tests=""
 for d in "${days[@]}"; do targets+=" //day$d"; tests+=" //day$d:day${d}_test"; done
