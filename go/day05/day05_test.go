@@ -52,16 +52,20 @@ func TestStatementButtons(t *testing.T) {
 		{"[oct]", 123, 173}, {"[oct]", 173, 255}, {"[1->8]", 101, 808}, {"[/7]", 118, 16},
 		{"[/7]", 16, 2}, {"[*11]", 123, 1353}, {"[bksp]", 26, 2}, {"[bksp]", 2, 0},
 		{"[1->0]", 101, 0}, {"[3]", 0, 3}, {"[3]", 3, 33}, {"[0->8]", 0, 8},
+		// Our rules beyond the statement: leading zeros of an appended number count, a
+		// multi-digit replacement goes left to right without overlaps, leading zeros collapse.
+		{"[05]", 3, 305}, {"[05]", 0, 5}, {"[1->0]", 112, 2}, {"[12->3]", 1212, 33},
+		{"[11->2]", 111, 21}, {"[1->23]", 515, 5235},
 	} {
 		btn, err := parseButton(c.btn)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := press(btn, c.from); got != c.out {
-			t.Errorf("press(%s, %d) = %d, want %d", c.btn, c.from, got, c.out)
+		if got, ok := press(btn, c.from); !ok || got != c.out {
+			t.Errorf("press(%s, %d) = %d, %v; want %d", c.btn, c.from, got, ok, c.out)
 		}
-		if got := pressString(btn, strconv.Itoa(c.from)); got != strconv.Itoa(c.out) {
-			t.Errorf("pressString(%s, %d) = %s, want %d", c.btn, c.from, got, c.out)
+		if got, ok := pressString(btn, strconv.Itoa(c.from)); !ok || got != strconv.Itoa(c.out) {
+			t.Errorf("pressString(%s, %d) = %s, %v; want %d", c.btn, c.from, got, ok, c.out)
 		}
 	}
 }
@@ -72,20 +76,34 @@ func TestToleratesWhitespaceAndCRLF(t *testing.T) {
 	partTwo.Expect(t, input, 35332647)
 }
 
-func TestNoButtons(t *testing.T) {
+func TestNoButtonsReachOnlyZero(t *testing.T) {
 	for _, input := range []string{"", "\n", " \r\n "} {
-		partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
-		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partOne.Expect(t, input, 0)
+		partTwo.Expect(t, input, 0)
 	}
 }
 
 func TestRejectsMalformedButtons(t *testing.T) {
 	for _, input := range []string{
-		"[/0]", "[9", "9]", "[]", "[x]", "[*]", "[-3]", "[07]", "[12345]", "[12->3]", "[1->]",
-		"[1->x]", "[octal]", "[9] [*9] oops",
+		"[/0]", "[/000]", "[9", "9]", "[]", "[x]", "[*]", "[-3]", "[1->]", "[->1]", "[1-9]",
+		"[1->x]", "[1->2->3]", "[*3x]", "[octal]", "[9] [*9] oops",
 	} {
 		partOne.ExpectErr(t, input, aoc.ErrInput)
 		partTwo.ExpectErr(t, input, aoc.ErrInput)
+	}
+}
+
+func TestOverflow(t *testing.T) {
+	// Part one has no display limit: a value beyond int64 is unsupported.
+	partOne.ExpectErr(t, "[9999999] [*9999999]", aoc.ErrUnsupported)
+	partOne.ExpectErr(t, "[999999999999] [oct]", aoc.ErrUnsupported)
+	partOne.ExpectErr(t, "[9999999] [9->99]", aoc.ErrUnsupported)
+	// Part two caps the display, so the same buttons do nothing there.
+	partTwo.Expect(t, "[9999999] [*9999999]", 0)
+	// A number in a button beyond int64 is unsupported in both parts.
+	for _, input := range []string{"[*99999999999999999999]", "[0000000000000000000001]"} {
+		partOne.ExpectErr(t, input, aoc.ErrUnsupported)
+		partTwo.ExpectErr(t, input, aoc.ErrUnsupported)
 	}
 }
 
@@ -106,13 +124,17 @@ func randomButton(rng *rand.Rand) string {
 	operand := func() string { return strconv.Itoa(rng.IntN([]int{10, 100, 10000}[rng.IntN(3)])) }
 	switch rng.IntN(6) {
 	case 0:
+		if rng.IntN(4) == 0 {
+			return "[0" + operand() + "]" // a leading zero counts when appending
+		}
 		return "[" + operand() + "]"
 	case 1:
 		return "[*" + operand() + "]"
 	case 2:
 		return "[/" + strconv.Itoa(1+rng.IntN(20)) + "]"
 	case 3:
-		return "[" + strconv.Itoa(rng.IntN(10)) + "->" + strconv.Itoa(rng.IntN(10)) + "]"
+		digits := func() string { return strconv.Itoa(rng.IntN([]int{10, 10, 100}[rng.IntN(3)])) }
+		return "[" + digits() + "->" + digits() + "]"
 	case 4:
 		return "[oct]"
 	default:
