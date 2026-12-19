@@ -1,0 +1,69 @@
+#![dialect(Rattle)]
+
+//! The proved core of part one: the machine, its instructions and one run of a program, against
+//! the mathematical meaning in `specs/Lib.antt` (integers without bounds).
+
+/// What a line does to the accumulator.
+#[derive(Clone, Copy)]
+pub enum Op {
+    /// `acc = acc + X`
+    Add(i64),
+    /// `acc = X - acc`
+    SubFrom(i64),
+}
+
+/// When a line runs.
+#[derive(Clone, Copy)]
+pub enum Cond {
+    Always,
+    /// `if acc < Y`
+    Less(i64),
+    /// `if acc > Y`
+    Greater(i64),
+}
+
+#[derive(Clone, Copy)]
+pub struct Instr {
+    pub op: Op,
+    pub cond: Cond,
+}
+
+#[total]
+pub fn holds(cond: Cond, acc: i64) -> bool
+    ensures { result ≡ specs.holds cond acc }
+{
+    match cond {
+        Cond::Always => true,
+        Cond::Less(y) => acc < y,
+        Cond::Greater(y) => acc > y,
+    }
+}
+
+/// The new accumulator, or `None` if it does not fit an `i64`.
+#[total]
+pub fn apply(op: Op, acc: i64) -> Option<i64>
+    ensures { (v : ℤ) → result ≡ Some v → v ≡ specs.apply op acc }
+{
+    match op {
+        Op::Add(x) => acc.checked_add(x),
+        Op::SubFrom(x) => x.checked_sub(acc),
+    }
+}
+
+/// The accumulator after running `program` once from `start`, or `None` if a value on the way
+/// does not fit an `i64`. Every value it returns is the program's mathematical result.
+#[total]
+pub fn run(program: &[Instr], start: i64) -> Option<i64>
+    ensures { (v : ℤ) → result ≡ Some v → v ≡ specs.run program.now start }
+{
+    let mut acc = start;
+    for instr in program {
+        if holds(instr.cond, acc) {
+            match apply(instr.op, acc) {
+                Some(next) => acc = next,
+                None => return None,
+            }
+        }
+    }
+    Some(acc)
+}

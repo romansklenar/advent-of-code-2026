@@ -7,6 +7,9 @@
 
 use std::io::Read;
 
+mod machine;
+use machine::{Cond, Instr, Op};
+
 #[derive(Debug, PartialEq)]
 enum Error {
     /// A well-formed input without an answer (never produced by this day; kept for the shape).
@@ -22,29 +25,6 @@ enum Error {
 const ITEM: i64 = 2026;
 /// Part two refuses inputs whose preimage splits into more intervals than this.
 const MAX_INTERVALS: usize = 1_000_000;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Op {
-    /// `acc = acc + X`
-    Add(i64),
-    /// `acc = X - acc`
-    SubFrom(i64),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Cond {
-    Always,
-    /// `if acc < Y`
-    Less(i64),
-    /// `if acc > Y`
-    Greater(i64),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Instr {
-    op: Op,
-    cond: Cond,
-}
 
 fn overflow() -> Error {
     Error::Unsupported("a value overflows i64".to_string())
@@ -99,34 +79,6 @@ fn parse(input: &str) -> Result<Vec<Instr>, Error> {
     Ok(program)
 }
 
-fn holds(cond: Cond, acc: i64) -> bool {
-    match cond {
-        Cond::Always => true,
-        Cond::Less(y) => acc < y,
-        Cond::Greater(y) => acc > y,
-    }
-}
-
-fn apply(op: Op, acc: i64) -> Result<i64, Error> {
-    let result = match op {
-        Op::Add(x) => acc.checked_add(x),
-        Op::SubFrom(x) => x.checked_sub(acc),
-    };
-    match result {
-        Some(value) => Ok(value),
-        None => Err(overflow()),
-    }
-}
-
-fn run(program: &[Instr], start: i64) -> Result<i64, Error> {
-    let mut acc = start;
-    for instr in program {
-        if holds(instr.cond, acc) {
-            acc = apply(instr.op, acc)?;
-        }
-    }
-    Ok(acc)
-}
 
 /// Sorts inclusive intervals and merges overlapping or touching ones.
 fn normalise(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
@@ -208,8 +160,9 @@ fn preimage(instr: Instr, set: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, Error> 
     Ok(normalise(out))
 }
 
+/// Proved: every value that `machine::run` returns is the program's result on unbounded integers.
 fn part_one(input: &str) -> Result<i64, Error> {
-    run(&parse(input)?, ITEM)
+    machine::run(&parse(input)?, ITEM).ok_or_else(overflow)
 }
 
 fn part_two(input: &str) -> Result<u64, Error> {
@@ -288,7 +241,7 @@ fn example_preimage_matches_brute_force() {
     let program = parse(EXAMPLE).unwrap();
     let mut count = 0;
     for x in -10_000..10_000 {
-        if run(&program, x) == Ok(ITEM) {
+        if machine::run(&program, x) == Some(ITEM) {
             count += 1;
         }
     }

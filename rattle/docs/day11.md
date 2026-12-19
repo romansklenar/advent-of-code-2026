@@ -34,6 +34,29 @@ is the total width of the final intervals (computed as a wrapped `i64` differenc
 `u64`, which is exact because the interval is non-empty). A test checks the interval arithmetic
 against brute force over a range of start values on the example. Both parts take well under 10 ms.
 
+## Proved correct (part one)
+
+Part one's machine is plain Rattle with contracts, in [`day11/src/machine.rt`](../day11/src/machine.rt)
+(the instruction types, `holds`, `apply` and `run`); parsing and part two stay in the Rust
+dialect, which builds and reads those types.
+
+- [`specs/Lib.antt`](../day11/specs/Lib.antt) gives the machine's meaning on integers without
+  bounds (`ℤ`): a guard holds by `<`/`>`, a line adds or subtracts, and `run` applies the lines in
+  order, skipping those whose guard is false.
+- `holds` returns exactly the spec's guard; every value that `apply` or `run` returns is the
+  spec's value. They may return `None` when an `i64` would overflow (`checked_add`/`checked_sub`,
+  whose contracts are in Rattle's `core`), so part one never prints a wrapped number; that they
+  return `None` *only* on overflow is not proved.
+- The proof is one loop invariant (running the rest of the program from the current accumulator
+  gives what the whole program gives from the start); the default tactic does the rest.
+- Checked against itself: comparing the wrong way in `if acc < Y`, or computing `acc - X` for
+  `acc = X - acc`, makes the build fail.
+
+How much this adds: here the spec is the puzzle's own definition of the machine, and the code is
+close to it, so the proof mostly rules out arithmetic slips and overflow, not a wrong algorithm.
+(Day 2 is the stronger case, where the spec walks waypoint by waypoint and the code uses a
+formula.) Part two, the clever part (intervals run backwards), has no contract.
+
 ## Rattle notes
 
 - Only `Vec`, tuples, `sort`, `checked_*`, `wrapping_sub` and `as` casts between `i64` and `u64`.

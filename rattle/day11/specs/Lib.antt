@@ -1,0 +1,23 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, false, true, ℕ, ℤ, ◌+ℤ◌, ◌-ℤ◌, ◌∷◌, ◌≡◌
+from RattleIntegers.Integer use ltb_ℤ
+
+-- The machine's meaning, on integers without bounds.
+from Rattle.day11.types use machine-Op, machine-Cond, machine-Instr, Add, SubFrom, Always, Less, Greater
+
+-- Whether a line runs: `if acc < Y`, `if acc > Y`, or always.
+abbrev pub holds : machine-Cond → ℤ → Bool
+holds Always _ = true
+holds (Less y) acc = ltb_ℤ acc y
+holds (Greater y) acc = ltb_ℤ y acc
+
+-- What a line does: `acc = acc + X` or `acc = X - acc`.
+abbrev pub apply : machine-Op → ℤ → ℤ
+apply (Add x) acc = acc +ℤ x
+apply (SubFrom x) acc = x -ℤ acc
+
+-- The accumulator after the program, line by line from `acc`.
+abbrev pub run : List machine-Instr → ℤ → ℤ
+run [] acc = acc
+run (line ∷ rest) acc = run rest (cond (holds line.cond acc) (apply line.op acc) acc)

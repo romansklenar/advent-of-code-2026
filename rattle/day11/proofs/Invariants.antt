@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.day11.crate.given use machine-run-given
+from Rattle.day11.specs use run
+from RattleGenerated.Prelude use ◌≡◌
+
+-- Running the rest of the program from the current accumulator gives what the whole program
+-- gives from the start.
+abbrev pub machine-run {𝓁} : machine-run-given {𝓁, _}
+machine-run = record {
+  loop-instr = λ now. run now.instr-iterator now.acc ≡ run now.program.now now.args.start;
+}
