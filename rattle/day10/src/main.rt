@@ -4,18 +4,16 @@
 //! moves one robot at a time: the fewest moves are a minimum-cost assignment of robots to
 //! shelters (Hungarian algorithm on BFS distances). Part two broadcasts every move to all robots
 //! of a region at once: an A* search over the joint robot positions, guided by the exact
-//! distances of every pair of robots.
+//! distances of each robot alone and of every small pair of robots.
 
 use std::collections::HashMap;
-use std::collections::HashSet;
-use std::collections::VecDeque;
 use std::io::Read;
 
 #[derive(Debug, PartialEq)]
 enum Error {
     /// A well-formed input without an answer: no regions, or robots that cannot all be sheltered.
     NoAnswer,
-    /// A malformed input: an unknown character or a region without robots.
+    /// A malformed input: an unknown character.
     Input(String),
     /// A well-formed input beyond the documented limits (see `part_two`), or an overflow.
     Unsupported(String),
@@ -23,105 +21,157 @@ enum Error {
 
 /// Part two refuses a region whose search would visit more joint states than this.
 const MAX_STATES: usize = 50_000_000;
-/// Part two refuses a region where a pair of robots has more joint positions than this.
-const MAX_PAIR_STATES: usize = 20_000_000;
+/// Part two builds the exact table of a pair of robots only when their compartment sizes multiply
+/// to at most this; a larger table would cost more than the search it saves.
+const PAIR_LIMIT: usize = 4096;
 /// Part one refuses a region with more robots than this (the assignment is cubic).
 const MAX_ROBOTS: usize = 2_000;
 const INF: u32 = u32::MAX;
-/// Up, down, left, right as (row, column) steps.
-const STEPS: [(i64, i64); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
+/// A region with a wall border all round, row by row in one vector. The border stands for the
+/// outside of the diagram (a wall), so a step from an open cell never leaves the vector.
 struct Region {
-    rows: Vec<Vec<u8>>,
+    width: usize,
+    cells: Vec<u8>,
+    robots: Vec<usize>,
+    shelters: Vec<usize>,
 }
 
 impl Region {
-    /// Whether (r, c) is a path, shelter or robot start; outside the diagram counts as a wall.
-    fn open(&self, r: i64, c: i64) -> bool {
-        if r < 0 || c < 0 {
-            return false;
+    /// The cell one step from `cell` in direction `k`: up, down, left, right.
+    fn step(&self, cell: usize, k: usize) -> usize {
+        match k {
+            0 => cell - self.width,
+            1 => cell + self.width,
+            2 => cell - 1,
+            _ => cell + 1,
         }
-        let (r, c) = (r as usize, c as usize);
-        r < self.rows.len() && c < self.rows[r].len() && self.rows[r][c] != b'#'
-    }
-
-    fn find(&self, what: u8) -> Vec<(i64, i64)> {
-        let mut found = Vec::new();
-        for (r, row) in self.rows.iter().enumerate() {
-            for (c, &cell) in row.iter().enumerate() {
-                if cell == what {
-                    found.push((r as i64, c as i64));
-                }
-            }
-        }
-        found
-    }
-
-    /// BFS distances from `start` to every open cell, keyed by position.
-    fn distances(&self, start: (i64, i64)) -> HashMap<(i64, i64), u32> {
-        let mut dist = HashMap::new();
-        let mut queue = VecDeque::new();
-        dist.insert(start, 0u32);
-        queue.push_back(start);
-        while let Some((r, c)) = queue.pop_front() {
-            let d = dist[&(r, c)];
-            for &(dr, dc) in &STEPS {
-                let next = (r + dr, c + dc);
-                if self.open(next.0, next.1) && !dist.contains_key(&next) {
-                    dist.insert(next, d + 1);
-                    queue.push_back(next);
-                }
-            }
-        }
-        dist
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Region>, Error> {
     let mut regions = Vec::new();
-    let mut rows: Vec<Vec<u8>> = Vec::new();
+    let mut rows: Vec<&str> = Vec::new();
     for line in input.lines() {
         let line = line.trim();
         if line.is_empty() {
             if !rows.is_empty() {
-                regions.push(Region { rows });
+                regions.push(region(&rows)?);
                 rows = Vec::new();
             }
             continue;
         }
-        for b in line.bytes() {
-            if b != b'#' && b != b'.' && b != b'@' && b != b'S' {
-                return Err(Error::Input(format!("unexpected character in {line:?}")));
-            }
-        }
-        rows.push(line.bytes().collect());
+        rows.push(line);
     }
     if !rows.is_empty() {
-        regions.push(Region { rows });
+        regions.push(region(&rows)?);
     }
     if regions.is_empty() {
         return Err(Error::NoAnswer);
     }
-    for region in &regions {
-        if region.find(b'@').is_empty() {
-            return Err(Error::Input("a region without robots".to_string()));
+    Ok(regions)
+}
+
+fn region(rows: &[&str]) -> Result<Region, Error> {
+    let mut width = 0;
+    for row in rows {
+        if row.len() > width {
+            width = row.len();
         }
     }
-    Ok(regions)
+    let width = width + 2;
+    let mut cells = vec![b'#'; width * (rows.len() + 2)];
+    let mut robots = Vec::new();
+    let mut shelters = Vec::new();
+    for (r, row) in rows.iter().enumerate() {
+        for (c, b) in row.bytes().enumerate() {
+            let cell = (r + 1) * width + c + 1;
+            match b {
+                b'#' | b'.' => {}
+                b'@' => robots.push(cell),
+                b'S' => shelters.push(cell),
+                _ => return Err(Error::Input(format!("unexpected character in {row:?}"))),
+            }
+            cells[cell] = b;
+        }
+    }
+    Ok(Region { width, cells, robots, shelters })
+}
+
+/// One robot and the cells it can reach, numbered in BFS order from its start (local cell 0).
+struct Robot {
+    /// The region cell of each local cell, and its distance from the start.
+    cells: Vec<usize>,
+    dist: Vec<u32>,
+    /// `next[cell][k]`: the local cell after a move in direction `k` (a blocked move stays put).
+    next: Vec<[u32; 4]>,
+    /// `prev[k][cell]`: every local cell that move `k` takes to `cell`.
+    prev: [Vec<Vec<u32>>; 4],
+    shelter: Vec<bool>,
+}
+
+/// The BFS flood fill from `start`; other robots do not block it.
+fn flood(region: &Region, start: usize) -> Robot {
+    let mut local = vec![INF; region.cells.len()];
+    let mut cells = vec![start];
+    let mut dist = vec![0];
+    local[start] = 0;
+    let mut i = 0;
+    while i < cells.len() {
+        for k in 0..4 {
+            let n = region.step(cells[i], k);
+            if region.cells[n] != b'#' && local[n] == INF {
+                local[n] = cells.len() as u32;
+                cells.push(n);
+                dist.push(dist[i] + 1);
+            }
+        }
+        i += 1;
+    }
+    let size = cells.len();
+    let mut next = Vec::new();
+    let mut prev: [Vec<Vec<u32>>; 4] =
+        [vec![Vec::new(); size], vec![Vec::new(); size], vec![Vec::new(); size], vec![Vec::new(); size]];
+    let mut shelter = Vec::new();
+    for (i, &cell) in cells.iter().enumerate() {
+        let mut to = [i as u32; 4];
+        for k in 0..4 {
+            let n = region.step(cell, k);
+            if local[n] != INF {
+                to[k] = local[n];
+            }
+            prev[k][to[k] as usize].push(i as u32);
+        }
+        next.push(to);
+        shelter.push(region.cells[cell] == b'S');
+    }
+    Robot { cells, dist, next, prev, shelter }
+}
+
+/// A one-cell compartment that is a shelter: paired with a robot, it gives that robot's own
+/// distances.
+fn always_sheltered() -> Robot {
+    let stay = vec![vec![0]];
+    Robot {
+        cells: vec![0],
+        dist: vec![0],
+        next: vec![[0; 4]],
+        prev: [stay.clone(), stay.clone(), stay.clone(), stay],
+        shelter: vec![true],
+    }
 }
 
 fn product(values: &[u64]) -> Result<u64, Error> {
     let mut product: u64 = 1;
     for &v in values {
-        product = match product.checked_mul(v) {
-            Some(p) => p,
-            None => return Err(Error::Unsupported("the product overflows u64".to_string())),
-        };
+        product = product
+            .checked_mul(v)
+            .ok_or_else(|| Error::Unsupported("the product overflows u64".to_string()))?;
     }
     Ok(product)
 }
 
-/// Minimum-cost assignment of every row to a distinct column (rows <= columns), or `None` if
+/// Minimum-cost assignment of every row to a distinct column (0 < rows <= columns), or `None` if
 /// some row cannot be assigned. `cost[i][j] == None` marks a forbidden pair. Hungarian
 /// algorithm with potentials, O(rows^2 * columns).
 fn assignment(cost: &[Vec<Option<u32>>]) -> Option<u64> {
@@ -208,96 +258,59 @@ fn assignment(cost: &[Vec<Option<u32>>]) -> Option<u64> {
     Some(total as u64)
 }
 
-/// Fewest single-robot moves for one region. Robots are interchangeable, so the minimum-cost
-/// matching of robots to shelters is a lower bound that can always be met by moving the robots
-/// in a suitable order (a robot in the way takes over the blocked robot's shelter).
+/// Fewest single-robot moves for one region. Each robot's BFS ignores the other robots, so the
+/// minimum-cost assignment of robots to shelters is a lower bound. It is exact when every robot
+/// has an area of its own (the examples and our input): the robots never meet, and it is the sum
+/// of their distances to the nearest shelter. When robots share an area, the code assumes that
+/// the bound is reached (a robot in the way takes over the blocked robot's path and shelter,
+/// which by the triangle inequality costs no more); that argument is a sketch, not a proof.
 fn individual_moves(region: &Region) -> Result<u64, Error> {
-    let robots = region.find(b'@');
-    let shelters = region.find(b'S');
+    let (robots, shelters) = (&region.robots, &region.shelters);
     if robots.len() > MAX_ROBOTS {
         return Err(Error::Unsupported(format!("more than {MAX_ROBOTS} robots in a region")));
+    }
+    if robots.is_empty() {
+        return Ok(0);
     }
     if robots.len() > shelters.len() {
         return Err(Error::NoAnswer);
     }
+    let mut column = vec![None; region.cells.len()];
+    for (j, &s) in shelters.iter().enumerate() {
+        column[s] = Some(j);
+    }
     let mut cost = Vec::new();
-    for &robot in &robots {
-        let dist = region.distances(robot);
-        let mut row = Vec::new();
-        for s in &shelters {
-            row.push(dist.get(s).copied());
+    for &start in robots {
+        let robot = flood(region, start);
+        let mut row = vec![None; shelters.len()];
+        for (i, &cell) in robot.cells.iter().enumerate() {
+            if let Some(j) = column[cell] {
+                row[j] = Some(robot.dist[i]);
+            }
         }
         cost.push(row);
     }
-    match assignment(&cost) {
-        Some(total) => Ok(total),
-        None => Err(Error::NoAnswer),
-    }
-}
-
-/// One robot of a broadcast region, as a small automaton over the cells of its compartment.
-struct Robot {
-    /// `next[k][cell]`: the cell after a broadcast move in direction `k`.
-    next: [Vec<u32>; 4],
-    /// `prev[k][cell]`: every cell that move `k` takes to `cell`.
-    prev: [Vec<Vec<u32>>; 4],
-    shelter: Vec<bool>,
-    start: u32,
-    /// Bits of the packed joint state, and the shift of this robot's field.
-    bits: u32,
-    shift: u32,
-}
-
-fn robot_automaton(region: &Region, start: (i64, i64)) -> Robot {
-    let dist = region.distances(start);
-    let mut cells: Vec<(i64, i64)> = dist.keys().copied().collect();
-    cells.sort();
-    let mut index: HashMap<(i64, i64), u32> = HashMap::new();
-    for (i, &cell) in cells.iter().enumerate() {
-        index.insert(cell, i as u32);
-    }
-    let size = cells.len();
-    let mut next: [Vec<u32>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
-    let mut prev: [Vec<Vec<u32>>; 4] = [
-        vec![Vec::new(); size],
-        vec![Vec::new(); size],
-        vec![Vec::new(); size],
-        vec![Vec::new(); size],
-    ];
-    for k in 0..4 {
-        let (dr, dc) = STEPS[k];
-        for (i, &(r, c)) in cells.iter().enumerate() {
-            let to = if region.open(r + dr, c + dc) { index[&(r + dr, c + dc)] } else { i as u32 };
-            next[k].push(to);
-            prev[k][to as usize].push(i as u32);
-        }
-    }
-    let mut shelter = Vec::new();
-    for &(r, c) in &cells {
-        shelter.push(region.rows[r as usize][c as usize] == b'S');
-    }
-    let mut bits = 1;
-    while (1usize << bits) < size {
-        bits += 1;
-    }
-    Robot { next, prev, shelter, start: index[&start], bits, shift: 0 }
+    assignment(&cost).ok_or(Error::NoAnswer)
 }
 
 /// Exact broadcast distances to "both robots sheltered" for every joint position of robots `a`
 /// and `b`, by a backwards BFS from all sheltered pairs. Index: `pa * size(b) + pb`.
 fn pair_distances(a: &Robot, b: &Robot) -> Vec<u32> {
-    let (sa, sb) = (a.shelter.len(), b.shelter.len());
-    let mut dist = vec![INF; sa * sb];
-    let mut queue = VecDeque::new();
-    for pa in 0..sa {
+    let sb = b.cells.len();
+    let mut dist = vec![INF; a.cells.len() * sb];
+    let mut queue = Vec::new();
+    for pa in 0..a.cells.len() {
         for pb in 0..sb {
             if a.shelter[pa] && b.shelter[pb] {
                 dist[pa * sb + pb] = 0;
-                queue.push_back((pa, pb));
+                queue.push((pa, pb));
             }
         }
     }
-    while let Some((pa, pb)) = queue.pop_front() {
+    let mut head = 0;
+    while head < queue.len() {
+        let (pa, pb) = queue[head];
+        head += 1;
         let d = dist[pa * sb + pb];
         for k in 0..4 {
             for &qa in &a.prev[k][pa] {
@@ -305,7 +318,7 @@ fn pair_distances(a: &Robot, b: &Robot) -> Vec<u32> {
                     let i = qa as usize * sb + qb as usize;
                     if dist[i] == INF {
                         dist[i] = d + 1;
-                        queue.push_back((qa as usize, qb as usize));
+                        queue.push((qa as usize, qb as usize));
                     }
                 }
             }
@@ -314,111 +327,140 @@ fn pair_distances(a: &Robot, b: &Robot) -> Vec<u32> {
     dist
 }
 
+/// One term of the heuristic: the exact distances of robot `a` alone (`b == None`, indexed by
+/// its position) or of the pair `a`, `b` (indexed as in `pair_distances`).
+struct Term {
+    a: usize,
+    b: Option<usize>,
+    dist: Vec<u32>,
+}
+
 /// Fewest broadcast moves for one region.
 fn broadcast_moves(region: &Region) -> Result<u64, Error> {
-    let starts = region.find(b'@');
-    let mut robots: Vec<Robot> = Vec::new();
-    let mut claimed: HashSet<(i64, i64)> = HashSet::new();
-    for &start in &starts {
-        if claimed.contains(&start) {
-            return Err(Error::Unsupported(
-                "two robots share a compartment; collisions are not modelled".to_string(),
-            ));
+    let mut robots = Vec::new();
+    for &start in &region.robots {
+        let robot = flood(region, start);
+        for &cell in &robot.cells[1..] {
+            if region.cells[cell] == b'@' {
+                return Err(Error::Unsupported(
+                    "two robots share a compartment; collisions are not modelled".to_string(),
+                ));
+            }
         }
-        for cell in region.distances(start).keys() {
-            claimed.insert(*cell);
+        robots.push(robot);
+    }
+    if robots.is_empty() {
+        return Ok(0);
+    }
+    // The joint state packs each robot's local cell into a bit field of its own; every robot
+    // starts on local cell 0, so the start state is 0.
+    let mut shifts = Vec::new();
+    let mut masks = Vec::new();
+    let mut bits: u32 = 0;
+    for robot in &robots {
+        let mut width: u32 = 0;
+        while (1usize << width) < robot.cells.len() {
+            width += 1;
         }
-        robots.push(robot_automaton(region, start));
+        shifts.push(bits);
+        masks.push((1u64 << width) - 1);
+        bits += width;
     }
-    let mut shift = 0;
-    for robot in robots.iter_mut() {
-        robot.shift = shift;
-        shift += robot.bits;
-    }
-    if shift > 64 {
+    if bits > 64 {
         return Err(Error::Unsupported("the joint state does not fit 64 bits".to_string()));
     }
-    // Heuristic tables: every pair of robots (or the robot alone if there is only one).
-    let mut pairs: Vec<(usize, usize, Vec<u32>)> = Vec::new();
-    for i in 0..robots.len() {
-        for j in i..robots.len() {
-            if j == i && robots.len() > 1 {
-                continue;
+    let pack = |pos: &[usize]| -> u64 {
+        let mut state = 0;
+        for i in 0..pos.len() {
+            state |= (pos[i] as u64) << shifts[i];
+        }
+        state
+    };
+    // The heuristic is the largest exact distance of a sub-problem: every robot alone, and every
+    // pair of robots with a small table. Each is a lower bound that one move changes by at most
+    // one, so their maximum is consistent. It is 0 only when every robot is sheltered.
+    let home = always_sheltered();
+    let mut terms = Vec::new();
+    for a in 0..robots.len() {
+        terms.push(Term { a, b: None, dist: pair_distances(&robots[a], &home) });
+    }
+    for a in 0..robots.len() {
+        for b in (a + 1)..robots.len() {
+            if robots[a].cells.len() * robots[b].cells.len() <= PAIR_LIMIT {
+                terms.push(Term { a, b: Some(b), dist: pair_distances(&robots[a], &robots[b]) });
             }
-            if robots[i].shelter.len() * robots[j].shelter.len() > MAX_PAIR_STATES {
-                return Err(Error::Unsupported("a pair of compartments is too large".to_string()));
-            }
-            pairs.push((i, j, pair_distances(&robots[i], &robots[j])));
         }
     }
-    let unpack = |state: u64, robot: &Robot| -> usize {
-        ((state >> robot.shift) & ((1u64 << robot.bits) - 1)) as usize
-    };
-    let heuristic = |state: u64| -> u32 {
+    let estimate = |pos: &[usize]| -> u32 {
         let mut h = 0;
-        for (i, j, table) in &pairs {
-            let (a, b) = (&robots[*i], &robots[*j]);
-            let d = table[unpack(state, a) * b.shelter.len() + unpack(state, b)];
-            if d > h {
-                h = d;
+        for t in &terms {
+            let i = match t.b {
+                None => pos[t.a],
+                Some(b) => pos[t.a] * robots[b].cells.len() + pos[b],
+            };
+            if t.dist[i] > h {
+                h = t.dist[i];
             }
         }
         h
     };
-    let mut start: u64 = 0;
-    for robot in &robots {
-        start |= (robot.start as u64) << robot.shift;
-    }
-    // A* with a bucket queue: the heuristic is consistent, so a state is final when popped.
-    let h0 = heuristic(start);
+    let mut pos = vec![0; robots.len()];
+    let h0 = estimate(&pos);
     if h0 == INF {
         return Err(Error::NoAnswer);
     }
+    // A* with a bucket queue indexed by f = g + h; an entry holds its state and g. The heuristic
+    // is consistent, so a state is final when it is popped.
+    // The fewest known moves to each joint state reached so far.
     let mut best: HashMap<u64, u32> = HashMap::new();
-    let mut buckets: Vec<Vec<u64>> = vec![Vec::new(); h0 as usize + 1];
-    best.insert(start, 0);
-    buckets[h0 as usize].push(start);
+    best.insert(0, 0);
+    let mut states = 1;
+    let mut buckets: Vec<Vec<(u64, u32)>> = vec![Vec::new(); h0 as usize + 1];
+    buckets[h0 as usize].push((0, 0));
+    let mut next_pos = vec![0; robots.len()];
     let mut f = h0 as usize;
     while f < buckets.len() {
-        let state = match buckets[f].pop() {
-            Some(s) => s,
+        let (state, g) = match buckets[f].pop() {
+            Some(entry) => entry,
             None => {
                 f += 1;
                 continue;
             }
         };
-        let g = best[&state];
-        let h = heuristic(state);
-        if g as usize + h as usize != f {
-            continue; // a stale entry
+        if best.get(&state).copied().unwrap_or(INF) != g {
+            continue; // a stale entry: the state was reached in fewer moves later
         }
-        if h == 0 {
-            return Ok(g as u64);
+        if g as usize == f {
+            return Ok(g as u64); // h = 0: every robot is sheltered
+        }
+        for i in 0..robots.len() {
+            pos[i] = ((state >> shifts[i]) & masks[i]) as usize;
         }
         for k in 0..4 {
-            let mut next: u64 = 0;
-            for robot in &robots {
-                next |= (robot.next[k][unpack(state, robot)] as u64) << robot.shift;
+            for i in 0..robots.len() {
+                next_pos[i] = robots[i].next[pos[i]][k] as usize;
             }
-            let ng = g + 1;
-            if let Some(&old) = best.get(&next) {
-                if old <= ng {
-                    continue;
-                }
-            }
-            let nh = heuristic(next);
-            if nh == INF {
+            let next = pack(&next_pos);
+            let old = best.get(&next).copied().unwrap_or(INF);
+            if old <= g + 1 {
                 continue;
             }
-            best.insert(next, ng);
-            if best.len() > MAX_STATES {
-                return Err(Error::Unsupported(format!("more than {MAX_STATES} joint states")));
+            let h = estimate(&next_pos);
+            if h == INF {
+                continue;
             }
-            let nf = ng as usize + nh as usize;
+            if old == INF {
+                states += 1;
+                if states > MAX_STATES {
+                    return Err(Error::Unsupported(format!("more than {MAX_STATES} joint states")));
+                }
+            }
+            best.insert(next, g + 1);
+            let nf = (g + 1 + h) as usize;
             while buckets.len() <= nf {
                 buckets.push(Vec::new());
             }
-            buckets[nf].push(next);
+            buckets[nf].push((next, g + 1));
         }
     }
     Err(Error::NoAnswer)
@@ -534,6 +576,13 @@ fn no_way_to_shelter() {
     assert_eq!(part_one("#####\n#@#S#\n#####\n"), Err(Error::NoAnswer));
     assert_eq!(part_two("#####\n#@#S#\n#####\n"), Err(Error::NoAnswer));
     assert_eq!(part_one(""), Err(Error::NoAnswer));
+    assert_eq!(part_two(""), Err(Error::NoAnswer));
+}
+
+#[test]
+fn a_region_without_robots_takes_no_moves() {
+    assert_eq!(part_one("###\n#S#\n###"), Ok(0));
+    assert_eq!(part_two("###\n#S#\n###"), Ok(0));
 }
 
 #[test]
@@ -546,13 +595,47 @@ fn broadcast_needs_a_wall_to_sync() {
 }
 
 #[test]
-fn malformed_input() {
-    assert!(matches!(part_one("#x#"), Err(Error::Input(_))));
-    assert!(matches!(part_one("###\n#S#\n###"), Err(Error::Input(_))));
+fn compartments_too_large_for_a_pair_table() {
+    // Two corridors of 71 and 66 cells (71 * 66 > PAIR_LIMIT): only the single-robot terms
+    // guide the search. Moving right 70 times shelters both robots against the far walls.
+    let (mut long, mut short, mut wall) = (String::from("#@"), String::from("#@"), String::new());
+    for i in 0..69 {
+        long.push('.');
+        short.push(if i < 64 { '.' } else if i == 64 { 'S' } else { '#' });
+    }
+    long.push_str("S#");
+    short.push_str("##");
+    for _ in 0..long.len() {
+        wall.push('#');
+    }
+    let region = format!("{wall}\n{long}\n{wall}\n{short}\n{wall}\n");
+    assert_eq!(part_two(&region), Ok(70));
 }
 
 #[test]
-fn whitespace_is_tolerated() {
+fn many_robots_in_a_wide_joint_state() {
+    // Twelve compartments of two cells: 12 robots of 2 bits each. One move right shelters them all.
+    let mut row = String::new();
+    for _ in 0..12 {
+        row.push_str("#@.S");
+    }
+    row.push('#');
+    let mut wall = String::new();
+    for _ in 0..row.len() {
+        wall.push('#');
+    }
+    assert_eq!(part_two(&format!("{wall}\n{row}\n{wall}\n")), Ok(2));
+}
+
+#[test]
+fn malformed_input() {
+    assert!(matches!(part_one("#x#"), Err(Error::Input(_))));
+}
+
+#[test]
+fn whitespace_and_ragged_rows_are_tolerated() {
     let crlf = REGION_1.replace('\n', "\r\n");
     assert_eq!(part_one(&format!("\r\n{crlf}\r\n\r\n")), Ok(28));
+    // Outside the diagram counts as wall: the short row ends in an implicit wall.
+    assert_eq!(part_two("#####\n#@.S\n#####\n"), Ok(2));
 }
