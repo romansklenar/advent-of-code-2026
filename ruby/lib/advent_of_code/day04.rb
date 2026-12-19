@@ -14,15 +14,14 @@ module AdventOfCode
 
     module_function
 
-    # Every line on its own, repeated barcodes too: the shared reference algorithm solves each
-    # line (docs/day04.md). An empty document sums to 0.
+    # Every line on its own, repeated barcodes too. An empty document sums to 0.
     def part_one(input) = checked(input).split.sum { |barcode| min_period(barcode) }
 
     # nil for an empty document: there is no barcode to print.
     def part_two(input) = min_period(checked(input).delete(WHITESPACE))
 
-    # The first straightforward version: every period is checked position by position from the
-    # left, remembering the color seen in each residue class.
+    # Every period checked position by position from the left, remembering the color seen in
+    # each residue class.
     def part_one_naive(input) = checked(input).split.sum { |barcode| min_period_naive(barcode) }
     def part_two_naive(input) = min_period_naive(checked(input).split.join)
 
@@ -63,8 +62,7 @@ module AdventOfCode
       true
     end
 
-    # The best variant, the port's fastest (the `_fast` twins from before the shared reference;
-    # docs/day04.md): part one solves each distinct barcode once (`tally`), and both loops over
+    # The best variant: part one solves each distinct barcode once (`tally`), and the loops over
     # periods and offsets are `while` loops, so no block is called and none is left with `return`.
     def part_one_best(input)
       checked(input).split.tally.sum { |barcode, count| min_period_best(barcode) * count }

@@ -101,13 +101,12 @@ module AdventOfCode
       Button.new(:divide, divisor)
     end
 
-    # The best variant, the port's fastest (the optimised code from before the shared reference):
-    # the same search with today's parsing, but a one-digit `[A->B]` replaces arithmetically,
-    # about 2x faster in part two.
+    # The best variant: the same search and parsing, but a one-digit `[A->B]` replaces
+    # arithmetically, about 2x faster in part two.
     def part_one_best(input) = reachable(Best.buttons(input), presses: 3).sum
     def part_two_best(input) = reachable(Best.buttons(input), limit: DISPLAY_LIMIT).sum
 
-    # The best variant's own button and parser, apart from the reference's.
+    # The best variant's button, apart from the reference's so that one stays as it is.
     module Best
       # `Day05::Button` plus `:replace_digit`: `[A->B]` with one-digit A and B, a and b as numbers,
       # replaced digit by digit, arithmetically.
@@ -123,8 +122,7 @@ module AdventOfCode
           end
         end
 
-        # Digit by digit from the right. Arithmetic beats `to_s.tr.to_i` almost 5x because it
-        # allocates no strings, see docs/day05.md.
+        # Digit by digit from the right: arithmetic allocates no strings.
         def replace_digit(value)
           return value == a ? b : value if value < 10
 
@@ -150,9 +148,8 @@ module AdventOfCode
       end
     end
 
-    # The first straightforward version: try every sequence of up to three presses,
-    # working on the labels and the display as text.
-    # `buttons` only for its checks, the same as the optimised version's.
+    # Every sequence of up to three presses, on the labels and the display as text.
+    # `buttons` only for its checks, the same as the reference's.
     def part_one_naive(input)
       button_labels = labels(input).tap { buttons(input) }
       values = (0..3).flat_map do |presses|

@@ -2,7 +2,8 @@
 
 Summary of the experiment: days 1–9 written again from scratch in Ruby (with tests, benchmarks
 and optimisation), then compiled with the Spinel AOT compiler and compared with CRuby + YJIT and
-with Rust. Measurements and details are in `dayNN.md`, `benchmarks.md` and `spinel.md`. Only the
+with Rust. Measurements and details are in `dayNN.md`, `spinel.md` and
+[`../../docs/benchmarks.md`](../../docs/benchmarks.md). Only the
 general conclusions are here. Lessons from the Rust version are in
 [`../../rust/docs/lessons.md`](../../rust/docs/lessons.md), from the Go version in
 [`../../go/docs/lessons.md`](../../go/docs/lessons.md), and the whole three-language experiment
@@ -49,24 +50,23 @@ The order of magnitude of the levers, measured on the same tasks:
   slowest of the parsers, because it allocates a `MatchData` for every match.
 - **Allocations are the main cost.** An array as a sort key (`[-count, id]`) in a hot loop,
   `divmod` returning an array, `String#[]` creating a new string: every such change was
-  measurable. Day 9 dropped from 156,000 to 20,600 allocated objects and got 2× faster.
+  measurable. Day 9 allocated 7.5× fewer objects and got 2× faster.
 - **With YJIT the opposite holds than without it.** YJIT cannot compile a block called from a
   C method (`step`, `all?`, `each_byte`) together with the loop. `Integer#times` and `while`
   are written in Ruby, so they compile completely. Day 4: `while` is 2.2× faster than `step`
   with a block. Watch out: `Integer#upto` is in C, only `times` is in Ruby.
-- **Readability versus speed need not be either-or.** For days 1–4 each part has a readable
-  version (`part_one`) and a fast one (`part_one_fast`). Tests and benchmarks find both
-  automatically and check that they give the same result as the naive version. The difference
-  between them is also information: it shows what the idiomatic style costs.
-  (Retired on 2026-12-19: for the cross-language benchmark every port implements one shared
-  reference algorithm per day, `../../docs/algorithms.md`, and Ruby's is the readable form.
-  Ruby keeps its arbitrary-precision integers: explicit 64-bit bounds that made it refuse what
-  overflows the other ports' checked integers were tried and removed the same day, since they
-  only added noise around the arithmetic. Spinel raises a `RangeError` on overflow by itself.)
-  The same day the fastest code came back as `part_one_best` / `part_two_best` for a second,
-  best-per-language benchmark (days 3–6, 8 and day 10 part two). Grafting the old hot loop onto
-  the reference's parser kept the contract for free on every day but 6, where the speed-up *is*
-  the missing check: a best variant can only be as fast as the contract it is allowed to trust.
+- **Readability versus speed need not be either-or.** Each part keeps its readable version
+  (`part_one`, since 2026-12-19 the reference algorithm the ports share,
+  [`../../docs/algorithms.md`](../../docs/algorithms.md)) and, where it is clearly faster, the
+  port's fastest code as `part_one_best` (days 3–6, 8 and day 10 part two; before, readable
+  and `part_one_fast` twins side by side). Tests and benchmarks find every version by name and check
+  them against the naive one; the gap shows what the idiomatic style costs. Grafting the old hot
+  loop onto the reference's parser kept the contract for free on every day but 6, where the
+  speed-up *is* the missing check: a best variant can only be as fast as the contract it is
+  allowed to trust.
+- **Exact integers are part of the language.** Explicit 64-bit bounds, to refuse what overflows
+  the other ports' checked integers, were tried and removed the same day: they only added noise
+  around the arithmetic. Spinel raises a `RangeError` on overflow by itself.
 
 ## 4. Spinel
 
@@ -91,8 +91,8 @@ The order of magnitude of the levers, measured on the same tasks:
 
 - **Days 10–12 (added 2026-12-12) confirmed it.** All three compiled unchanged; Spinel gains
   1.1–5.4× warm. Memory-heavy searches (day 10's A\*, like day 9) gain least, a `while` loop
-  over a flat Integer array (day 11 fast) gains most. One more CRuby-cheap, Spinel-expensive
-  method: `Array#any?` without a block scans the whole array, which made day 11's naive
+  over a flat Integer array (day 11's former fast version) gains most. One more CRuby-cheap,
+  Spinel-expensive method: `Array#any?` without a block scans the whole array, which made day 11's naive
   version 40× slower until it checked `first`/`last` instead.
 
 ## 5. Measurement: first be clear about what is measured
@@ -111,8 +111,8 @@ The order of magnitude of the levers, measured on the same tasks:
   start-up then came out at 71 ms instead of 27 ms. A suspicious number (start-up 2.5× longer
   than a manual try) has to be explained, not written down.
 - **Concurrent work spoils the numbers.** Benchmarks from agents running in parallel are
-  indicative. Valid numbers came only from sequential re-measurement (`benchmarks.md`) and
-  waiting for a quiet machine. The load average has to be recorded with the results. The
+  indicative. Valid numbers came only from sequential re-measurement
+  ([`../../docs/benchmarks.md`](../../docs/benchmarks.md)) and waiting for a quiet machine. The load average has to be recorded with the results. The
   fastest batch out of several is more robust against interference than the average.
 
 ## 6. Working with agents

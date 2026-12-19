@@ -127,11 +127,10 @@ module AdventOfCode
 
     def orient(spot, (rotation, flip)) = (flip ? spot.conj : spot) * rotation
 
-    # The best variant, the port's fastest (the optimised code from before the shared reference,
-    # about 2.5x faster; docs/day06.md, "Best variant"). It keeps that code's narrower contract: it
-    # trusts the input to be a square grid (no full check, so a wiring that is not one gives nil or
-    # a guess instead of an ArgumentError), keeps the wiring in an Array indexed by light ID, walks
-    # the diagonal to the middle for part one and lays out only what part two needs.
+    # The best variant, about 2.5x faster, with a narrower contract: it trusts the input to be a
+    # square grid (no full check, so a wiring that is not one gives nil or a guess instead of an
+    # ArgumentError), keeps the wiring in an Array indexed by light ID, walks the diagonal to the
+    # middle for part one and lays out only what part two needs.
     def part_one_best(input) = Best.part_one(input)
     def part_two_best(input) = Best.locate(input, ANCHORS, TARGET)
     def locate_best(input, anchors, target) = Best.locate(input, anchors, target)

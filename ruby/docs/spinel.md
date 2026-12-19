@@ -44,13 +44,15 @@ enough.
 Almost nothing. Eight of the nine days compiled on the first try and without changes. The
 rules from `README.md` helped (no `eval`, dynamic `send`, refinements or gems in the
 solutions). Spinel also handled things we were not sure about: `Complex` (day 6's grid spots,
-day 7's positions, since 2026-12-19 Complex values of Rationals) and `Rational` (day 7), exceptions as control flow, `dup` with `initialize_copy` and inheritance (day 9),
-regular expressions (days 5, 7, 8, 9, 11), `Struct`, `Set`, recursion and destructuring in parameters.
+day 7's positions, Complex values of Rationals) and `Rational` (day 7), exceptions as control
+flow, `dup` with `initialize_copy` and inheritance (day 9), regular expressions (days 5, 7, 8, 9,
+11), `Struct`, `Set`, recursion and destructuring in parameters.
 
 Days 10–12 (added on 2026-12-12) compiled without changes as well. Day 11 has one change for
-speed, not correctness (`Array#any?`, see the problems below).
+speed, not correctness (`Array#any?`, see problem 4 below).
 
-The only change needed for correctness was in day 4 (removed again on 2026-12-13, see below). `input.split.tally.sum { |barcode, count| ... }` generated C that
+The only change needed for correctness was in day 4 (removed again on 2026-12-13, see below).
+`input.split.tally.sum { |barcode, count| ... }` generated C that
 did not compile (`passing 'const char *' to parameter of incompatible type
 'sp_RbVal'`). The bug is in Spinel's code generation for `Hash#sum` with a two-parameter block
 over a hash with string keys. The smallest program that triggers it:
@@ -99,13 +101,14 @@ that run's, and the current ones are in [`docs/benchmarks.md`](../../docs/benchm
   With our code it is far from Rust: Spinel speeds up what is in Ruby, but the algorithm and
   data structures stay. The Rust versions are built differently (bit masks, flat arrays, no
   allocations).
-- **It helps most with `while` loops over numbers and bytes.** The fast variants of day 3 are
+- **It helps most with `while` loops over numbers and bytes.** The fast variants of day 3 (now
+  its best variant) are
   3.8–3.9× faster in Spinel, the readable ones only 1.3–2.2×. The gap between the readable and
   the fast version grows even further in Spinel: day 3 part 2 has 6.10 vs. 1.15 ms (5.3×),
   in CRuby 1.8×.
   *Hypothesis:* blocks, `sum` and `each` are called through closures in Spinel, which the C
   compiler does not optimise as well as a bare loop.
-- **It does not hold in general.** For day 2 part 1 and day 4 the fast variant in Spinel is as
+- **It does not hold in general.** For day 2 part 1 and day 4 the then fast variant in Spinel is as
   fast as or slower than the readable one (3.0 vs. 1.7 µs and 471 vs. 446 µs). The readable
   versions there rely on methods that are written directly in C in Spinel (`tr`, `bytes`,
   `delete`, `tally`). A hand-written loop with `getbyte` adds nothing. Optimisations "for YJIT"
@@ -120,10 +123,10 @@ that run's, and the current ones are in [`docs/benchmarks.md`](../../docs/benchm
 - **The naive day 4, part 2, is 10× slower in Spinel.** The naive period check is
   `barcode.each_char.with_index.all? { ... }` and for a wrong period it usually stops after a
   few characters. The CRuby enumerator is lazy: it produces only the characters that `all?`
-  actually reads. Spinel first converts the whole `each_char` into an array (20,000 strings)
-  and only then evaluates `all?`. Microbenchmark (`all?` that stops at the first character,
+  actually reads. Spinel first converts the whole `each_char` into an array (one string per
+  character) and only then evaluates `all?`. Microbenchmark (`all?` that stops at the first character,
   1,000×): Spinel 712 ms, CRuby 1.2 ms, i.e. ~600×. When the whole string is traversed,
-  Spinel is 1.2–5× faster instead. The optimised versions of day 4 do not suffer from this,
+  Spinel is 1.2–5× faster instead. The other versions of day 4 do not suffer from this,
   because they read bytes with `getbyte`.
 
 ## Spinel problems found (candidates for reporting upstream)

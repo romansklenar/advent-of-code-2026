@@ -127,7 +127,7 @@ class Day12Test < AdventOfCode::DayTest
     [row, col].include?(size / 2) && random.rand < 0.85
   end
 
-  # The reference: draw the whole map and walk it breadth-first from every floor cell of the
+  # The oracle: draw the whole map and walk it breadth-first from every floor cell of the
   # left column. Only for a few expansions (the map grows by the template size per expansion).
   def brute_force(input, expansions)
     rooms = solution.parse(input)

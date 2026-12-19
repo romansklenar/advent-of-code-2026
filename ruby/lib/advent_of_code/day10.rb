@@ -154,8 +154,8 @@ module AdventOfCode
       def farthest(tiles) = tiles.each_with_index.map { |tile, robot| @rooms[robot].distances[tile] }.max || 0
     end
 
-    # Part two's A* search (the one of `BroadcastNaive`) with a sharper estimate and
-    # without an Array per joint position: the shared reference (docs/algorithms.md). A joint
+    # Part two's A* search (as in `BroadcastNaive`) with a sharper estimate and without an
+    # Array per joint position: the shared reference (../docs/algorithms.md). A joint
     # position is one Integer, a mixed-radix number whose digit i is robot i's tile (so the start
     # is 0); the fewest known moves to each are kept in a Hash. The estimate is the larger of the
     # farthest robot's distance and the hardest pair of robots: the exact fewest broadcasts that
@@ -251,10 +251,10 @@ module AdventOfCode
       end
     end
 
-    # The best variant's search, the port's fastest (`Broadcast` from before the shared
-    # reference, about 10 % faster; docs/day10.md, "Best variant"): the fewest known moves in a
-    # flat Array indexed by the joint position when there are few enough positions, pair tables
-    # only up to a size product of 1024, and each bucket of the queue walked in order.
+    # The best variant's search, about 10 % faster (docs/day10.md, "Best variant"): the fewest
+    # known moves in a flat Array indexed by the joint position when there are few enough
+    # positions, pair tables only up to a size product of 1024, and each bucket of the queue
+    # walked in order.
     class BroadcastBest < Broadcast
       DENSE = 1 << 22 # at most this many joint positions: a flat Array (1.2x faster than a Hash)
       PAIRED = 1 << 10 # a pair table for two rooms whose sizes multiply to at most this

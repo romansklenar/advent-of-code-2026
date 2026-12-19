@@ -101,7 +101,7 @@ module AdventOfCode
     # sit just below it stay behind on one side and move on the other, so one pair of changes,
     # one moved and one not, makes up for it. The list grows by at most two per condition and
     # is never sorted or merged; its length does not depend on how fragmented the set of inputs
-    # becomes (the shared reference, from the Go port; docs/algorithms.md).
+    # becomes (the shared reference, from the Go port; ../docs/algorithms.md).
     def part_two(input)
       program = program(input)
       bound = program.sum(ITEM.abs) { |instruction| instruction.constant.abs }
@@ -128,10 +128,9 @@ module AdventOfCode
     # How many inputs reach `value`.
     def inputs_up_to(changes, value) = changes.sum { |change| change.at <= value ? change.inputs : 0 }
 
-    # The first straightforward version of part two, an independent cross-check: run the program
-    # backwards on sets of integers, sorted lists of disjoint ranges starting from 2026 alone.
-    # Undo every range of every step on its own (at most two pieces each: an instruction is a
-    # shift or a mirror on its half-line), then sort the pieces and merge the ones that touch.
+    # An independent cross-check: run the program backwards on sets of integers, sorted lists of
+    # disjoint ranges starting from 2026 alone. Every range undoes into at most two pieces (an
+    # instruction is a shift or a mirror on its half-line); then sort and merge touching pieces.
     def part_two_naive(input)
       program(input).reverse_each.reduce([ITEM..ITEM]) do |ranges, instruction|
         normalise(ranges.flat_map { instruction.preimage_pieces(it) })

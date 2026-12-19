@@ -14,7 +14,7 @@ module AdventOfCode
   # side, and from outside it is only the steps between those four doors: a 4 x 4 matrix,
   # computed from the matrices one level down. That holds while no other opening on a block's
   # border connects to a second one; every block built is checked, and an input that breaks it
-  # is Unsupported (the shared reference, from the Go and Rattle ports; docs/algorithms.md).
+  # is Unsupported (the shared reference, from the Go and Rattle ports; ../docs/algorithms.md).
   module Day12
     START = "T"
     EXPANSIONS = 8

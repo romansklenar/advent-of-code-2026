@@ -72,9 +72,8 @@ module AdventOfCode
     # column past the row's end or a row below the map.
     def tree?(rows, row, col) = col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE
 
-    # The best variant, the port's fastest (the `_fast` twins from before the shared reference,
-    # about 2x faster in part two; docs/day03.md): the same search as `count_squares`, with
-    # `while` loops instead of blocks.
+    # The best variant: the same search as `count_squares`, with `while` loops instead of
+    # blocks, about 2x faster (docs/day03.md).
     def part_one_best(input) = count_squares_best(read_map(input), tilted: false)
     def part_two_best(input) = count_squares_best(read_map(input), tilted: true)
 
@@ -115,7 +114,7 @@ module AdventOfCode
       count
     end
 
-    # The first straightforward versions: the trees as a set of [row, col] pairs.
+    # The naive versions: the trees as a set of [row, col] pairs.
 
     # Every tree as the top-left corner of every possible size.
     def part_one_naive(input)

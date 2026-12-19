@@ -46,7 +46,7 @@ class Day06Test < AdventOfCode::DayTest
   end
 
   # The full grid check: the wiring must be exactly an n x n grid (as in the shared reference,
-  # docs/algorithms.md), else an ArgumentError, never a guess. Not the best variant's contract:
+  # ../docs/algorithms.md), else an ArgumentError, never a guess. Not the best variant's contract:
   # it trusts the input to be a grid (docs/day06.md, "Best variant").
   def test_rejects_wirings_that_are_not_a_grid
     [

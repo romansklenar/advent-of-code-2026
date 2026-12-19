@@ -30,9 +30,8 @@ module AdventOfCode
 
     def part_two_naive(input) = password_by_root(parse(input, shift: PART_TWO_SHIFT))
 
-    # The best variant, the port's fastest (the optimised code from before the shared reference,
-    # several times faster; docs/day08.md): `password` with the block from the integer square root
-    # (`letter_by_root`) instead of the binary search. Part two is the naive part two, so the
+    # The best variant, several times faster: `password` with the block from the integer square
+    # root (`letter_by_root`) instead of the binary search. Part two is the naive part two, so the
     # reference is the best variant's independent check.
     def part_one_best(input) = password_by_root(parse(input))
     def part_two_best(input) = password_by_root(parse(input, shift: PART_TWO_SHIFT))
@@ -77,8 +76,9 @@ module AdventOfCode
     # Block k starts after 1 + 2 + ... + k = triangle(k) appended letters, so the q-th appended
     # letter lies in the largest block k with triangle(k) <= q: a binary search over k, the
     # shared reference (no square root, which not every port has exactly). The block number has
-    # at most about half the bits of `appended` (k * k / 2 <= appended), which keeps every
-    # triangle(k) the search tries within 64 bits.
+    # at most about half the bits of `appended` (k * k / 2 <= appended); capping the range there
+    # keeps every triangle(k) the search tries within 64 bits for positions below 2**63, which
+    # Spinel needs (it raises on Int64 overflow).
     def block_of(appended)
       (0..(1 << ((appended.bit_length / 2) + 1))).bsearch { |block| triangle(block + 1) > appended }
     end

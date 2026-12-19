@@ -83,8 +83,8 @@ class Day08Test < AdventOfCode::DayTest
     end
   end
 
-  # Ruby's Integers do not overflow, so a window may end beyond 64 bits. Only the optimised
-  # part one: the naive one would grow the text that far.
+  # Ruby's Integers do not overflow, so a window may end beyond 64 bits. Part one only in the
+  # reference: the naive one would grow the text that far.
   def test_a_window_beyond_64_bits
     input = "Seed: ab\nPassword start: 9223372036854775800\nPassword length: 9\n"
     password = solution.part_one(input)

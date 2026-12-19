@@ -98,7 +98,7 @@ class Day07Test < AdventOfCode::DayTest
 
   private
 
-  # Both versions must give `expected` for location `name` in `lines`.
+  # The reference and the naive solver must give `expected` for location `name` in `lines`.
   def assert_location(expected, lines, name)
     input = Array(lines).join("\n")
     %i[locate locate_naive].each { |method| assert_answer expected, method, input, name }
@@ -110,7 +110,7 @@ class Day07Test < AdventOfCode::DayTest
   end
 
   # The naive elimination runs once per input; every name's expected answer is read off its rows
-  # the way `locate_naive` does, and the optimised `locate` has to agree for each name.
+  # the way `locate_naive` does, and the reference `locate` has to agree for each name.
   def compare_every_location(input, outcomes)
     rows = solution.eliminate_naive(solution.equations(input))
     input.scan(/[A-Z]+/).uniq.each do |name|

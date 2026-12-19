@@ -45,7 +45,7 @@ module AdventOfCode
 
     # The print time of the one loop the circuit can be repaired into; nil when there is none
     # (also on a board without free tiles), or more than one (the shared reference counts up to
-    # two, docs/algorithms.md).
+    # two, ../docs/algorithms.md).
     def only_loop(circuit)
       return unless circuit.free_tiles?
 
