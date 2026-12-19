@@ -1,0 +1,31 @@
+# Day 2: Fulminating Farmland (Rattle)
+
+Solution: [`day02/src/main.rt`](../day02/src/main.rt) · other languages:
+[Rust](../../rust/docs/day02.md), [Ruby](../../ruby/docs/day02.md), [Go](../../go/docs/day02.md)
+
+> We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
+
+## Task
+
+Waypoints lie in a line in a repeating cycle of six colours (`r o y g b v`), and a robot starts on a
+red one. The input is a program of colour letters; each instruction sends the robot to the next
+waypoint of that colour ahead, so a move is 1 to 6 waypoints long (6 for its own colour). Part one:
+the total distance of the program as written. Part two: the same letters reordered greedily, each
+move taking the remaining colour that gives the longest move; the total distance of that order.
+Whitespace is ignored; any other character is malformed input (`Error::Input`). An empty program
+travels 0 in part one and has no reordering in part two (`Error::NoAnswer`).
+
+## The Rattle solution
+
+Colours are indices 0..6, and the move from colour `a` to `b` is `(b + 6 - a) % 6`, with 0 meaning
+6. Part one sums the moves along the program. Part two keeps a count per colour and, at each step,
+tries distances 6, 5, …, 1 and takes the first colour `(at + d) % 6` that is still left. Each
+distance belongs to exactly one colour, so the greedy choice has no ties. Both parts are O(n) for a
+program of n letters (part two does at most six checks per step). Sums use `checked_add`.
+
+## Rattle notes
+
+- Only arrays, `Vec`, `chars`, `is_whitespace` and `checked_add`; no collections.
+- The colour lookup scans a `&[u8]` byte-string constant (`b"roygbv"`) and compares with
+  `colour as char`.
+- TODO after the Rattle build: the verdict, build and run times.
