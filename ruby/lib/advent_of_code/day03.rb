@@ -9,8 +9,20 @@ module AdventOfCode
 
     module_function
 
-    def part_one(input) = count_squares(input.split, tilted: false)
-    def part_two(input) = count_squares(input.split, tilted: true)
+    def part_one(input) = count_squares(read_map(input), tilted: false)
+    def part_two(input) = count_squares(read_map(input), tilted: true)
+
+    # The rows of the map: blank lines, surrounding spaces and CRLF are skipped, every row must be
+    # as long as the first and hold only trees and ground (ArgumentError otherwise). An empty map
+    # has no squares: 0.
+    def read_map(input)
+      rows = input.split
+      rows.each_with_index do |row, index|
+        raise ArgumentError, "row #{index + 1} is not as long as row 1" unless row.size == rows.first.size
+        raise ArgumentError, "row #{index + 1} holds more than # and ." unless row.count("^#.").zero?
+      end
+      rows
+    end
 
     # Walking round a square, its sides as (right, down) steps are (r, d), (-d, r), (-r, -d) and
     # (d, -r): each one the previous turned by 90 degrees. Exactly one of the four has right >= 1
@@ -60,55 +72,12 @@ module AdventOfCode
     # column past the row's end or a row below the map.
     def tree?(rows, row, col) = col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE
 
-    # Speed-first twins of part_one / part_two (about 2x faster on the real input, a few
-    # milliseconds per call in part two; see docs/day03.md): the same search as
-    # `count_squares`, with `while` loops instead of blocks.
-    def part_one_fast(input) = count_squares_fast(input.split, tilted: false)
-    def part_two_fast(input) = count_squares_fast(input.split, tilted: true)
-
-    def count_squares_fast(rows, tilted:)
-      trees_by_row = rows.map { |row| tree_columns(row) }
-      count = 0
-      row = 0
-      while row < rows.size
-        trees = trees_by_row[row]
-        index = 0
-        while index < trees.size
-          col = trees[index]
-          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0 # more would leave the map
-          down = 0
-          while down <= max_tilt
-            count += squares_from_fast(rows, trees_by_row[row + down], row, col, down)
-            down += 1
-          end
-          index += 1
-        end
-        row += 1
-      end
-      count
-    end
-
-    # `squares_from` over the candidate ends `ends` (the trees of row `row + down`).
-    def squares_from_fast(rows, ends, row, col, down)
-      count = 0
-      index = 0
-      while index < ends.size
-        right = ends[index] - col
-        index += 1
-        next if right < 1
-        break if row + right + down >= rows.size
-
-        count += 1 if tree?(rows, row + right, col - down) && tree?(rows, row + right + down, col + right - down)
-      end
-      count
-    end
-
     # The first straightforward versions: the trees as a set of [row, col] pairs.
 
     # Every tree as the top-left corner of every possible size.
     def part_one_naive(input)
       trees = tree_set(input)
-      size = input.split.size
+      size = read_map(input).size
       trees.sum do |row, col|
         (1..size).count do |side|
           [[row, col + side], [row + side, col], [row + side, col + side]].all? { |corner| trees.include?(corner) }
@@ -129,7 +98,7 @@ module AdventOfCode
     end
 
     def tree_set(input)
-      input.split.each_with_index.flat_map do |line, row|
+      read_map(input).each_with_index.flat_map do |line, row|
         line.each_char.with_index.filter_map { |cell, col| [row, col] if cell == "#" }
       end.to_set
     end

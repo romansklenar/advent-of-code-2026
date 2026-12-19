@@ -80,6 +80,10 @@ class Day03Test < AdventOfCode::DayTest
     assert_part 2, 1, input
   end
 
+  def test_rejects_malformed_maps
+    ["##\n#", "#.\n#x", "#o#"].product([1, 2]).each { |input, part| assert_part_raises part, input }
+  end
+
   def test_optimised_matches_naive_on_random_maps
     random = Random.new(2026)
     100.times do

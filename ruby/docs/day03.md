@@ -13,20 +13,38 @@ that sit exactly on the corners of some square. Part 1: only squares with horizo
 sides (of any size). Part 2: squares at any rotation (a side is any integer vector, e.g. "2 right,
 1 down"). The answer is the number of such squares.
 
-Our input: 141 × 141 cells, 1,332 trees.
+## Shared reference algorithm (2026-12-19)
+
+`part_one` / `part_two` are the shared reference for the cross-language benchmark
+([`../../docs/algorithms.md`](../../docs/algorithms.md)): the row-pair search below with the
+pruning, as before. What changed:
+
+- **Validation added** (as in the other ports): `read_map` raises `ArgumentError` for a row of
+  another length than the first or a character other than `#` and `.`. An empty map still has 0
+  squares (an empty sum is 0).
+- **`part_one_fast` / `part_two_fast` removed:** the same search with `while` loops, about 2×
+  faster in part two. The benchmark compares languages on one algorithm, and Ruby keeps the
+  readable form (decided for the same-algorithm benchmark).
+- `part_one_naive` / `part_two_naive` stay as the independent oracle and share `read_map`.
+
+Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.44 → 0.45 ms, part 2 8.5 → 8.6 ms (the readable version was
+already the optimised one; only the twins are gone).
 
 ## The Ruby solution
 
+*This section still describes the search; the changes are listed in the section above.*
+
 ### Naive version
 
-Trees as a set of `[row, column]` pairs (`to_set`), read with a parser of its own
-(`each_char.with_index`), so that the naive version also checks the parser of the final version.
+Trees as a set of `[row, column]` pairs (`to_set`), read cell by cell (`each_char.with_index`)
+from the rows `read_map` returns, so that the naive version also checks the final version's
+`byteindex` parser.
 
 - `part_one_naive`: every tree as the top-left corner and every side length, three set lookups.
   O(trees × height).
 - `part_two_naive`: every **ordered** pair of trees `permutation(2)` as a side; the side vector
   rotated by 90° gives the other two corners. Every square has four sides that we find this way
-  (with the square on the same side), hence the result `/ 4`. O(trees²), here 1.77 million pairs.
+  (with the square on the same side), hence the result `/ 4`. O(trees²).
 
 ### Final version: one method for both parts
 
@@ -49,8 +67,8 @@ division and no set of found squares. Squares aligned with the grid are the case
 both parts call the same method:
 
 ```ruby
-def part_one(input) = count_squares(input.split, tilted: false)   # only down = 0
-def part_two(input) = count_squares(input.split, tilted: true)    # down = 0..min(col, rest of height)
+def part_one(input) = count_squares(read_map(input), tilted: false)   # only down = 0
+def part_two(input) = count_squares(read_map(input), tilted: true)    # down = 0..min(col, rest of height)
 ```
 
 - `tree_columns(row)`: the tree columns in a row (ascending), see the optimisations below.
@@ -59,29 +77,24 @@ def part_two(input) = count_squares(input.split, tilted: true)    # down = 0..mi
   search (`break`).
 - `tree?(rows, row, col)`: `col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE`, so a
   corner off the map (left, right or below; the search never goes above, since `right ≥ 1`) is
-  simply not a tree. Until 2026-12-12 it was only `rows[row].getbyte(col)`
-  and relied on its callers: a negative column would have read from the *end* of the row in Ruby
-  (a wrong tree), a row below the map would have raised `NoMethodError`. The callers never passed
-  either (`max_tilt ≤ col` keeps `col - down ≥ 0`, the `break` keeps the corners' rows on the
-  map), but nothing enforced it; now those two checks are only pruning, and correctness of the
-  corner lookups does not depend on them. (The other half of the bound, `down ≤ rows.size − 1 − row`,
-  is still required: it keeps `trees_by_row[row + down]` on the map.) A column past the end of a
-  row returns `nil` from `getbyte` either way. The guard costs about 1–4 % in the main version and
-  7–10 % in the fast one (same-run comparison below).
-- `input.split` splits on whitespace, so it handles `\r\n` and a trailing newline by itself.
+  simply not a tree. Until 2026-12-12 it was only `rows[row].getbyte(col)` and relied on its
+  callers (a negative column would have read from the *end* of the row, a row below the map would
+  have raised `NoMethodError`); now `max_tilt ≤ col` and the `break` are only pruning. (The other
+  half of the bound, `down ≤ rows.size − 1 − row`, is still required: it keeps
+  `trees_by_row[row + down]` on the map.) The guard cost about 1–4 %.
+- `read_map` splits on whitespace (`input.split`), so it handles `\r\n` and a trailing newline by
+  itself, then validates the rows.
 
 **Complexity:** O(Σ over trees and `down` of the number of trees in row `row + down`). On our input
-591,642 passes through the inner loop: 393,925 only skip a tree left of `col`, 23,571 end with
-`break` and 174,146 are real candidates. Thanks to the short-circuit `&&` the candidates cost only
-186,795 byte reads in total (the second corner is read only if the first one holds a tree). For
-part 1 only pairs of trees in the same row. Memory: the rows and the arrays of tree columns,
-O(height + trees).
+about two thirds of the inner-loop passes only skip a tree left of `col`, a few per cent end with
+`break`, and the rest are real candidates; thanks to the short-circuit `&&` the second corner is
+read only if the first one holds a tree. For part 1 only pairs of trees in the same row. Memory:
+the rows and the arrays of tree columns, O(height + trees).
 
 ## Optimisations and measurements
 
-Ruby 4.0.10, YJIT, benchmark-ips, real input. **Preliminary numbers from 2026-12-09**: other agents
-were working on the machine at the same time (load average ≈ 5); the lead agent will re-measure the
-benchmarks sequentially. Mainly the ratios within one run are worth comparing.
+Ruby 4.0.10, YJIT, benchmark-ips, real input. **Preliminary numbers from 2026-12-09** (load average
+≈ 5, other agents running); mainly the ratios within one run are worth comparing.
 
 | Version | Part 1 | Part 2 | |
 |---|---|---|---|
@@ -90,13 +103,13 @@ benchmarks sequentially. Mainly the ratios within one run are worth comparing.
 | 2. **final:** parser via `byteindex` | **435 µs** | **8.41 ms** | 91× and 33× faster than naive |
 
 Why:
-- **The main gain is the algorithm.** In part 2 the naive version tries all 1.77 million ordered
-  pairs, hashing `[r, c]` arrays (an allocation for every lookup). The final one tries only the
+- **The main gain is the algorithm.** In part 2 the naive version tries all ordered pairs of
+  trees, hashing `[r, c]` arrays (an allocation for every lookup). The final one tries only the
   trees that can be the end of a "canonical" side at all, and reads string bytes.
 - **Parser via `byteindex` (part 1 2×).** The profile of the first version showed that in part 1
-  finding the trees in the rows took 54 % of the time (`Enumerable#select` over all 141 columns,
-  a block for every cell). `byteindex("#", from)` skips the ground in C, and Ruby loops only once
-  per tree (the map is ≈ 6.7 % trees). Microbenchmark, all 141 rows:
+  finding the trees in the rows took 54 % of the time (`Enumerable#select` over every column, a
+  block for every cell). `byteindex("#", from)` skips the ground in C, and Ruby loops only once
+  per tree (the map is mostly ground). Microbenchmark, all rows of the input:
 
   | Row parser | Time |
   |---|---|
@@ -113,77 +126,31 @@ cent slower, so I compare them with each other):
 
 | Attempt | Time | Why rejected |
 |---|---|---|
-| `while` loops instead of `sum`/`each` (no blocks) | 5.67 ms (vs. 8.45 ms) | **now `part_one_fast` / `part_two_fast`**, see below; originally rejected: manual indices and counters |
+| `while` loops instead of `sum`/`each` (no blocks) | 5.67 ms (vs. 8.45 ms) | manual indices and counters; was `part_*_fast` 2026-12-09 to 12-19, see below |
 | `tree?` inlined straight into the condition | 8.01 ms (vs. 8.45 ms) | 5 %, not worth losing a named idea |
 | find the start in the row with `bsearch_index` instead of skipping | 15.7 ms (vs. 8.0 ms) | calling `bsearch` with a block costs more than skipping a few trees |
-| precomputed "trees right of a column" (shared array slices) | 11.1 ms (vs. 8.39 ms) | building 141 × 141 slices costs more than it saves |
+| precomputed "trees right of a column" (shared array slices) | 11.1 ms (vs. 8.39 ms) | building a slice per cell costs more than it saves |
 | index table "first tree to the right" | 12.6 ms (vs. 8.39 ms) | the same |
 | `count { right.between?(...) && ... }` without `break` | 26.0 ms | cannot stop early |
 | walk pairs of rows, then pairs of trees | 14.7 ms | more passes, no early exit |
-| bit masks as Integer (rows, columns, diagonals; like the final Rust version), popcount via `to_s(2).count("1")` | 11.3 ms | the masks have 141 bits, i.e. bignums: every shift and `&` allocates; also a problem for Spinel |
+| bit masks as Integer (rows, columns, diagonals; like the final Rust version), popcount via `to_s(2).count("1")` | 11.3 ms | the masks are wider than 62 bits, i.e. bignums: every shift and `&` allocates; also a problem for Spinel |
 | part 1: pairs of rows as Integer masks, `popcount(m & (m >> s))` | 980 µs (vs. 867 µs in version 1) | slower than pairs of trees, bignums, and above all it would split an otherwise elegant shared method |
 
-**Fast twins `part_one_fast` / `part_two_fast`.** The user's decision from 2026-12-09: keep both,
-the readable optimised version and the fastest one measured. Re-examined on 2026-12-12, see
-"Readability pass" below: kept. `count_squares_fast` and
-`squares_from_fast` search exactly like `count_squares` and `squares_from` (the same parser
-`tree_columns`, the same `tree?`), only instead of `sum`/`each` with blocks they use `while` loops
-with manual indices and counters. Measurements (`rake 'bench[3]'`, YJIT, real input; other agents
-were running at the same time, load average ≈ 4):
-
-| Part | Naive | Optimised | **Fast** | Fast vs. optimised |
-|---|---|---|---|---|
-| 1 | 39.2 ms | 425 µs | **185 µs** | 2.3× |
-| 2 | 274 ms | 8.18 ms | **4.56 ms** | 1.8× |
-
-In part 1 the gain is bigger than the part 2 attempt suggested: there the inner loop is short
-(pairs of trees in one row), so the overhead of the `sum` blocks is a bigger share of the time.
+**Fast twins (removed 2026-12-19).** From 2026-12-09 `part_one_fast` / `part_two_fast` ran the
+same search with `while` loops and manual counters instead of `sum`/`each` blocks: 2.2× faster in
+part 1 and 1.7–1.9× in part 2 (a few ms per call). The readability pass of 2026-12-12 (below) kept
+them for that gain; the same-algorithm benchmark removed them.
 
 ### Readability pass (2026-12-12)
 
-The user decided on 2026-12-12 that readability mostly outweighs speed: a `_fast` twin stays only
-for a substantial measured gain, and goes at about 1.2× or less or a gain of a few µs (days 1 and 2
-lost theirs). Changes here:
-
-- the comment on `count_squares` now states the proof that each square is counted once as the four
-  side vectors `(r, d)`, `(-d, r)`, `(-r, -d)`, `(d, -r)`, exactly one of which has `right ≥ 1`
-  and `down ≥ 0`;
-- `tree?` is safe for any corner the search can produce (a negative column, a column past the
-  row's end, a row below the map: no tree; a row *above* the map cannot occur, since `right ≥ 1`),
-  with a direct test
-  `test_corners_off_the_map_are_not_trees` (it fails on the old `tree?`: the negative column read
-  the tree at the row's end, and the row below the map raised `NoMethodError`);
-- the stale "2.3x / 1.8x" in the fast twins' comment updated.
-
-**Decision: the fast twins stay.** Same-run comparison (one process, YJIT, real input, load
-average ≈ 8–9, provisional); the New columns have the guarded `tree?`, the Old ones the
-unguarded one:
-
-| Part | Old main | New main | Old fast | New fast | Fast vs new main |
-|---|---|---|---|---|---|
-| 1 | 441 µs | 447 µs | 193 µs | 207 µs | 2.2× (saves ~240 µs) |
-| 2 | 8.37 ms | 8.68 ms | 4.71 ms | 5.19 ms | 1.7× (saves ~3.5 ms) |
-
-`rake 'bench[3]'` after the change (load ≈ 14–36): part 1 optimised 449 µs, fast 205 µs (2.19×),
-naive 40.5 ms; part 2 9.66 ms, fast 5.07 ms (1.91×), naive 291 ms. Before (load ≈ 12–22): part 1
-617 µs, fast 291 µs (2.12×), naive 61.3 ms; part 2 14.2 ms, fast 6.39 ms (2.21×), naive 365 ms.
-
-That is 1.7–2.2× and milliseconds per call in part 2, well above the "≈ 1.2× or a few µs" bar, so
-the twins stay; the main version remains the one to read. Also measured and not adopted, to see
-whether the readable code could close the gap instead:
-
-| Variant (whole `count_squares`, same run) | Part 1 | Part 2 |
-|---|---|---|
-| main (nested `sum`) | 441 µs | 8.63 ms |
-| outer loops as `each` + `count +=` instead of nested `sum` | 324 µs | 7.89 ms |
-| main outer loops + the `while` inner loop of the fast twin | 408 µs | 7.18 ms |
-| fast twin | 219 µs | 5.69 ms |
-
-Neither closes the gap (part 1 still 1.5×, part 2 1.3–1.4×), and each would only trade one style
-for another, so the nested `sum`s stay.
-
-`lib/advent_of_code/day03.rb`: 135 → 137 lines (the longer proof comment and the guard; nothing
-removed). `test/day03_test.rb`: 90 → 99.
+The user decided on 2026-12-12 that readability mostly outweighs speed (a `_fast` twin only for a
+substantial measured gain). Here: the comment on `count_squares` now states the proof with the
+four side vectors, and `tree?` became safe for any corner the search can produce, with the direct
+test `test_corners_off_the_map_are_not_trees` (it fails on the old `tree?`). Two readable
+alternatives were also measured to see whether they could close the gap to the `while` loops:
+`each` + `count +=` instead of nested `sum` (part 1 324 µs, part 2 7.89 ms, vs. 441 µs and
+8.63 ms) and a `while` inner loop only (408 µs, 7.18 ms). Neither closes it, and each only trades
+one style for another, so the nested `sum`s stay.
 
 Lesson: if you want fast Ruby, let C do the "empty" work (`byteindex` over the ground) and loop in
 Ruby only over what actually carries information (the trees). The Rust trick (64 candidates in one
@@ -191,8 +158,10 @@ word) does not carry over to Ruby: an Integer with more than 62 bits is a bignum
 
 ## Tests
 
+*Since 2026-12-19 also `test_rejects_malformed_maps` (ragged rows, other characters).*
+
 `bundle exec rake test TEST=test/day03_test.rb`. Every check except the `tree?` one runs for the
-naive, the optimised and the fast version:
+naive and the optimised version:
 
 - `data/examples/03.txt` (a 3 × 3 grid of trees): part 1 = 5, part 2 = 6 (plus a "diamond" through
   the midpoints of the sides; the puzzle gives no number for part 2, counted by hand);
@@ -204,8 +173,8 @@ naive, the optimised and the fast version:
 - `tree?` directly: a negative column, a column past the row's end and a row below the map are
   not trees;
 - `\r\n` and a trailing newline;
-- 100 random maps up to 25 × 25 with varying density (`Random.new(2026)`): optimised =
-  fast = naive and part 2 ≥ part 1.
+- 100 random maps up to 25 × 25 with varying density (`Random.new(2026)`): optimised = naive and
+  part 2 ≥ part 1.
 
 `test/answers_test.rb` checks both parts on the real input against `data/answers.txt` (the accepted answers).
 
@@ -219,12 +188,11 @@ naive, the optimised and the fast version:
   Before the parser change: `Enumerable#select` + `Range#each` + `tree_columns` 54 % together.
 - **part 2:** `squares_from` 37 %, `Array#each` 28 %, `Enumerable#sum` 12 %, `tree?` 8 %,
   `Range#each` 4 %; the parser is under 1 %, GC 2 %. The time is in the inner loop itself, which
-  only a less readable `while` can speed up further (that is what `part_two_fast` does, see above).
+  only a less readable `while` can speed up further.
 
-memory_profiler (both parts the same): one run allocates 134 kB in 1,758 objects, retained 0 B.
-Roughly: 141 strings from `split` and 141 column arrays (parser), 1,332 ranges `0..max_tilt`
-(one per tree), 141 pairs `[trees, row]` from `each_with_index.sum` and a few others. So counting
-allocates one small `Range` per tree, but nothing per candidate.
+memory_profiler (both parts the same): one run allocates 134 kB, retained 0 B: a string and a
+column array per row (`split` and the parser), one small `Range` `0..max_tilt` per tree, a pair
+`[trees, row]` per row from `each_with_index.sum` and a few others; nothing per candidate.
 
 ## ActiveSupport
 
@@ -232,9 +200,9 @@ The solution does not use ActiveSupport.
 
 ## Spinel
 
-- **No bignums:** all numbers are coordinates (< 141) and square counts (at most on the order of
-  trees², here a little over a thousand); nothing comes close to 2⁶³. The rejected variant with Integer masks would,
-  on the other hand, need 141-bit numbers.
+- **No bignums:** all numbers are coordinates and square counts (at most on the order of trees²);
+  nothing comes close to 2⁶³. The rejected variant with Integer masks would, on the other hand,
+  need numbers as wide as a row.
 - The final version uses only `String#split`, `String#byteindex`, `String#getbyte`, arrays,
   ranges, `sum`/`each`/`map`, the keyword argument `tilted:` and endless methods. To check in
   Spinel (unverified, I do not know whether it supports them): an enumerator without a block
@@ -249,6 +217,9 @@ The solution does not use ActiveSupport.
 
 The valid numbers after code review and `/simplify` (2026-12-09, benchmarks one after another) are
 in [`docs/benchmarks.md`](../../docs/benchmarks.md), including a comparison with Rust.
+
+Those numbers predate the shared reference algorithm of 2026-12-19 (see above), so they describe
+removed code where the two differ.
 
 ## Spinel: verified
 
