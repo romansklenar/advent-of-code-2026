@@ -5,9 +5,9 @@ require_relative "test_helper"
 class Day05Test < AdventOfCode::DayTest
   day 5
 
-  # Invented buttons covering every kind: leading zeros, `[*0]`, `[/0]`, digit replacements
-  # with 0 on either side and multi-digit patterns (the general `gsub` path).
-  POOL = %w[[3] [05] [12] [0] [*2] [*11] [*0] [/2] [/7] [/0] [bksp] [oct]
+  # Invented buttons covering every kind: leading zeros, `[*0]`, digit replacements with 0 on
+  # either side and multi-digit patterns.
+  POOL = %w[[3] [05] [12] [0] [*2] [*11] [*0] [/2] [/7] [bksp] [oct]
             [1->9] [0->8] [5->0] [12->3] [1->23] [00->7]].freeze
 
   def test_examples
@@ -28,14 +28,11 @@ class Day05Test < AdventOfCode::DayTest
     end
   end
 
-  def test_single_digit_replacement_matches_gsub
-    (0..9).to_a.repeated_permutation(2) do |from, to|
-      fast = solution.button("#{from}->#{to}")
-      general = AdventOfCode::Day05::Button.new(:replace, from.to_s, to.to_s)
-
-      assert_equal :replace_digit, fast.action
-      # Up to three digits covers every arrangement of `from` among the other digits.
-      (0..999).each { |value| assert_equal general.press(value), fast.press(value), "[#{from}->#{to}] on #{value}" }
+  def test_replacements_go_left_to_right_without_overlaps
+    { ["11->2", 111] => 21, ["11->1", 1111] => 11, ["12->21", 1212] => 2121,
+      ["0->00", 101] => 1001 }.each do |(label, value), expected|
+      assert_equal expected, solution.button(label).press(value), "[#{label}] on #{value}"
+      assert_equal expected, solution.press_label(label, value), "naive [#{label}] on #{value}"
     end
   end
 
@@ -46,13 +43,22 @@ class Day05Test < AdventOfCode::DayTest
     assert_part 1, 12_345 + 1_234_512_345 + 123_451_234_512_345, "[12345]"
   end
 
-  def test_division_by_zero_does_nothing
-    assert_part 1, 7 + 77 + 777, "[/0] [7]"
-    assert_part 2, 7 + 77 + 777 + 7777, "[/0] [7]"
+  def test_division_by_zero_is_malformed
+    ["[/0] [7]", "[/00]"].product([1, 2]).each { |input, part| assert_part_raises part, input }
+  end
+
+  # Like the other ports' checked 64-bit arithmetic: a number, a value or the sum beyond 64 bits.
+  def test_numbers_beyond_64_bits_are_unsupported
+    ["[9223372036854775808]", "[*9223372036854775808]",
+     "[0000000000000000000001]"].product([1, 2]).each do |input, part|
+      assert_part_raises part, input, AdventOfCode::Unsupported
+    end
+    assert_part_raises 1, "[999999999] [*999999]", AdventOfCode::Unsupported
+    assert_part 2, 9 + 99 + 999 + 9999, "[9] [*999999999999]"
   end
 
   def test_buttons_that_never_leave_zero
-    ["[bksp] [*5] [/3] [/0] [1->2]", ""].product([1, 2]).each { |input, part| assert_part part, 0, input }
+    ["[bksp] [*5] [/3] [1->2]", ""].product([1, 2]).each { |input, part| assert_part part, 0, input }
   end
 
   def test_every_digit_reaches_the_whole_display
@@ -69,7 +75,10 @@ class Day05Test < AdventOfCode::DayTest
   end
 
   def test_rejects_unknown_buttons
-    %w[[+1] [*] [/x] [1->] [OCT]].product([1, 2]).each { |input, part| assert_part_raises part, input }
+    ["[+1]", "[*]", "[/x]", "[1->]", "[OCT]", "[]", "3", "[3]x", "[3] x [4]", "[3][4]",
+     "[->1]"].product([1, 2]).each do |input, part|
+      assert_part_raises part, input
+    end
   end
 
   def test_optimised_matches_naive_on_random_buttons
