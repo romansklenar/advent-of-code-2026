@@ -39,6 +39,11 @@ on an x86-64 Linux VM:
 - The inputs go to the VM; `data/answers.txt` and the puzzle texts never do. Answers are compared
   on this machine.
 
+The compiler is a static x86-64 executable, so once it is built it also runs on a Mac in an
+x86-64 Docker container under Rosetta, which has AVX2 (enable "Use Rosetta for x86/amd64
+emulation" in Docker Desktop). There an unproved build of a day takes about 0.5 s and every answer
+matches, so day-to-day work needs no VM; only the proofs (`scripts/check.sh`) do.
+
 ## Commands
 
 Run from `rattle/`.
@@ -48,6 +53,8 @@ Run from `rattle/`.
 | `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints ok, WRONG or MISSING per part and the run time, never an answer) |
 | `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
 | `UNPROVED=1 scripts/check.sh` | the same without proofs (faster, no verdict) |
+| `scripts/fetch-toolchain.sh` | once: downloads the built compiler and the compiled standard library from the VM into `out/toolchain` |
+| `scripts/local.sh [NN…]` | the fast loop, no VM: compiles each day with the real Rattle compiler **without proofs** in an x86-64 Docker container (Rosetta on a Mac), runs it on the real input and compares the answers |
 
 ## Layout and conventions
 
