@@ -99,57 +99,33 @@ fn normalise(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
     merged
 }
 
-/// The interval of accumulator values for which `cond` holds, as an inclusive `(lo, hi)`.
-fn cond_range(cond: Cond) -> (i64, i64) {
+/// Splits the values `lo..=hi` into those where `cond` holds and those where it does not.
+fn split(cond: Cond, lo: i64, hi: i64) -> (Option<(i64, i64)>, Option<(i64, i64)>) {
+    let span = |a: i64, b: i64| if a <= b { Some((a, b)) } else { None };
     match cond {
-        Cond::Always => (i64::MIN, i64::MAX),
-        Cond::Less(y) => match y.checked_sub(1) {
-            Some(hi) => (i64::MIN, hi),
-            None => (0, -1), // empty
-        },
-        Cond::Greater(y) => match y.checked_add(1) {
-            Some(lo) => (lo, i64::MAX),
-            None => (0, -1),
-        },
+        Cond::Always => (span(lo, hi), None),
+        // `acc < y` holds up to y - 1 (nowhere if y is the smallest i64).
+        Cond::Less(y) => (y.checked_sub(1).and_then(|top| span(lo, hi.min(top))), span(lo.max(y), hi)),
+        // `acc > y` holds from y + 1 (nowhere if y is the largest i64).
+        Cond::Greater(y) => (y.checked_add(1).and_then(|bottom| span(lo.max(bottom), hi)), span(lo, hi.min(y))),
     }
 }
 
 /// The set of accumulator values before `instr` that end up in `set` after it.
 fn preimage(instr: Instr, set: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, Error> {
-    let (clo, chi) = cond_range(instr.cond);
     let mut out = Vec::new();
     for &(lo, hi) in set {
-        // Values where the instruction does not run stay as they are.
-        match instr.cond {
-            Cond::Always => {}
-            Cond::Less(y) => {
-                let a = if lo > y { lo } else { y };
-                if a <= hi {
-                    out.push((a, hi));
-                }
-            }
-            Cond::Greater(y) => {
-                let b = if hi < y { hi } else { y };
-                if lo <= b {
-                    out.push((lo, b));
-                }
-            }
+        // Values where the line does not run stay as they are.
+        if let (_, Some(kept)) = split(instr.cond, lo, hi) {
+            out.push(kept);
         }
-        // Values where it runs must land in [lo, hi].
-        let (plo, phi) = match instr.op {
-            Op::Add(x) => match (lo.checked_sub(x), hi.checked_sub(x)) {
-                (Some(a), Some(b)) => (a, b),
-                _ => return Err(overflow()),
-            },
-            Op::SubFrom(x) => match (x.checked_sub(hi), x.checked_sub(lo)) {
-                (Some(a), Some(b)) => (a, b),
-                _ => return Err(overflow()),
-            },
+        // Values where it runs must land in lo..=hi.
+        let (from, to) = match instr.op {
+            Op::Add(x) => (lo.checked_sub(x), hi.checked_sub(x)),
+            Op::SubFrom(x) => (x.checked_sub(hi), x.checked_sub(lo)),
         };
-        let a = if plo > clo { plo } else { clo };
-        let b = if phi < chi { phi } else { chi };
-        if a <= b {
-            out.push((a, b));
+        if let (Some(ran), _) = split(instr.cond, from.ok_or_else(overflow)?, to.ok_or_else(overflow)?) {
+            out.push(ran);
         }
     }
     if out.len() > MAX_INTERVALS {
@@ -168,19 +144,16 @@ fn part_one(input: &str) -> Result<i64, Error> {
 fn part_two(input: &str) -> Result<u64, Error> {
     let program = parse(input)?;
     let mut set = vec![(ITEM, ITEM)];
-    let mut i = program.len();
-    while i > 0 {
-        i -= 1;
-        set = preimage(program[i], &set)?;
+    for &instr in program.iter().rev() {
+        set = preimage(instr, &set)?;
     }
     let mut count: u64 = 0;
     for (lo, hi) in set {
         // hi - lo can exceed i64 but not u64: the wrapped difference is exact as a u64.
         let width = (hi.wrapping_sub(lo) as u64).checked_add(1);
-        count = match width.and_then(|w| count.checked_add(w)) {
-            Some(c) => c,
-            None => return Err(Error::Unsupported("the count overflows u64".to_string())),
-        };
+        count = width
+            .and_then(|w| count.checked_add(w))
+            .ok_or_else(|| Error::Unsupported("the count overflows u64".to_string()))?;
     }
     Ok(count)
 }
