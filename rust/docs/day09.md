@@ -23,7 +23,7 @@ The puzzle has three examples: 6 × 6 with the result 290,521, 3 × 3 already fi
 50,104, and 10 × 10 with the result 1,853,455. They are in `data/examples/09.txt`, `09-2.txt` and
 `09-3.txt`.
 
-Our input has 140 × 140 tiles: 584 obstacles, 5,784 known shapes and 13,232 damaged tiles.
+Our input is a square board with obstacles, known shapes and damaged tiles.
 
 ### Algorithm 1: narrowing shape sets (`part_one_naive`, `deduce_naive`)
 
@@ -35,7 +35,7 @@ obstacles answer only "no".
 
 We sweep the whole grid over and over as long as something changes. The technical term for this is
 *arc consistency* (AC). At the end we count the tiles that have a single shape left. This matches all
-three examples, and on our input 16 sweeps of the grid are enough.
+three examples, and on our input a few sweeps of the grid are enough.
 
 The complexity is O(sweeps · tiles). In the worst case there can be up to O(tiles) sweeps, when
 information "travels" across the whole grid one tile per sweep.
@@ -63,8 +63,7 @@ algorithm 1, just formulated differently. The tests compare both versions on 210
 | edges + tile queue + flat grid with a border (`part_one`) | 356 µs (9.3×) | points 1–3 below |
 | no wasted work in the queue (after `/simplify`) | 268 µs (13×) | points 4–5 below |
 
-1. **A queue instead of sweeps.** In each of its 16 sweeps the naive version checks all 19,600
-   tiles, even though only a few of them change in the later sweeps. Now a tile gets into the queue
+1. **A queue instead of sweeps.** In each sweep the naive version checks every tile, even though only a few of them change in the later sweeps. Now a tile gets into the queue
    only when one of its edges has changed. Each tile is thus processed only as many times as
    something changed around it.
 2. **A border of obstacles.** The grid is stored as a single array of width `columns + 2` with a row
@@ -73,10 +72,9 @@ algorithm 1, just formulated differently. The tests compare both versions on 210
    `size + id - width`, `size + id` (vertical), so addition is enough, without division or `Option`.
 3. **Edges instead of shape masks.** One write to the edge array affects both neighbouring tiles at
    once. The question "what can the neighbour do" for each of the four directions goes away.
-4. **No queue while loading the prescribed shapes.** Each of the 5,784 known shapes sets 4 edges, and
-   each set pushes 2 tiles into the queue. That is about 46,000 entries which bring nothing new after
-   the initial pass over all tiles. On top of that, the queue grew twice because of them
-   (19,600 → 39,000 → 78,000 entries). Now the queue is emptied after each prescribed shape, because
+4. **No queue while loading the prescribed shapes.** Each known shape sets 4 edges, and each set pushes
+   2 tiles into the queue: many entries which bring nothing new after the initial pass over all
+   tiles, and the queue had to grow twice because of them. Now the queue is emptied after each prescribed shape, because
    the initial pass checks all tiles anyway.
 5. **A finished tile does not go back into the queue.** When `propagate` fills in a tile's last
    unknown edges, that tile is decided. `set` gets its index (`done`) and does not push it into the
@@ -116,7 +114,7 @@ All four functions (`part_one`, `part_two` and both naive ones) behave the same 
 
 ### Result
 
-On our input 17,122 shapes are known and the print time is the accepted answer, kept in the gitignored `data/answers.txt` (accepted on
+On our input the print time is the accepted answer, kept in the gitignored `data/answers.txt` (accepted on
 adventofcode.com on 2026-12-09). Independent verification: a Python script (`python3 -I`) with the
 same deduction, but written differently (character sets, a queue), gave the same result on all three
 examples and on the input.
@@ -149,7 +147,7 @@ of a path), "connected" is tried, and on a contradiction "disconnected". The sta
 branch. `solutions(input, 2)` looks for up to two solutions, so it can verify that the solution is
 unique.
 
-**On our input, propagation alone connects all 19,016 edges of the loop and the search never
+**On our input, propagation alone connects every edge of the loop and the search never
 starts.** So this puzzle is decided by the rule against smaller loops.
 
 ### Algorithm 2 (final): `Board` with the single-loop rule (`part_two`)
@@ -179,7 +177,7 @@ described in part 1.
    - the obstacles match;
    - the prescribed shapes stayed;
    - every connector fits its neighbour;
-   - walking the loop from the first tile returns after 19,016 steps, i.e. through all free tiles.
+   - walking the loop from the first tile returns after visiting every free tile.
 
    It then independently computed the same print time.
 
@@ -204,7 +202,7 @@ On our input: the accepted answer, kept in the gitignored `data/answers.txt` (ac
 
 ## Benchmark and profiling
 
-`cargo bench --bench day09` (Apple Silicon, release, real input; in CI `data/examples/09-3.txt` is
+`cargo bench --bench day09` (arm64 laptop, release, real input; in CI `data/examples/09-3.txt` is
 used instead). Final values after code review and `/simplify`, measured sequentially on a quiet
 machine:
 
@@ -220,7 +218,7 @@ contradiction check (empty shape set) from the code review. The naive part two g
 (915 → 795 µs), because the edges next to obstacles are now set only once, from the obstacle tile.
 
 A curiosity: the naive part two is faster than the naive part one. It has a queue from the start,
-whereas the naive part one sweeps the grid 16 times over.
+whereas the naive part one sweeps the whole grid several times.
 
 DHAT (`cargo solve 9 --dhat`):
 
@@ -235,6 +233,17 @@ Before `/simplify` the peak was mostly the queue: the needless pushes while load
 it twice. Now it fits into the capacity it gets at the start (one entry per tile). The rest is the
 queue (8 bytes per tile), the edge array (2 bytes per tile), the `blocked` array and, in part 2,
 `end` (8 bytes per tile).
+
+## Unique loop only (2026-12-19)
+
+The shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)) keeps this edge-state
+design and lets the fallback search count up to two solutions. `Board::solve` now searches on after
+the first complete board and returns it only when the loop is unique; `part_two_naive` uses
+`solutions(input, 2)` the same way. A board with several loops (e.g. an empty 4 × 4 board, six
+loops) gives `None` in both versions; before, each returned the first loop it found, and the two
+could differ. On the real input the search never starts, so the work is unchanged: a `--quick` run after the
+change (load average falling from about 20) gave `part_two` 359 µs and `part_two_naive` 985 µs,
+within the load noise of the 313 / 795 µs below.
 
 ## Open questions
 

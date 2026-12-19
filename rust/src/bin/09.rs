@@ -407,9 +407,12 @@ pub fn solutions(input: &str, limit: usize) -> Vec<Loop> {
     found
 }
 
+/// `None` unless exactly one loop exists (the search stops at the second).
 pub fn part_two_naive(input: &str) -> Option<u64> {
-    let found = solutions(input, 1);
-    found.first().map(Loop::print_time)
+    match solutions(input, 2).as_slice() {
+        [only] => Some(only.print_time()),
+        _ => None,
+    }
 }
 
 /// Optimised solver for both parts, on edges like [`Loop`] but on a flat grid with a
@@ -561,19 +564,34 @@ impl Board {
         Some(())
     }
 
-    /// Finishes the loop by guessing when propagation alone is not enough
-    /// (never on the real input); returns the first complete board.
+    /// Finishes the loop by guessing when propagation alone is not enough (never on the real
+    /// input). Counts up to two solutions, as the shared reference does
+    /// (`../docs/algorithms.md`): the board only when the loop is unique, `None` when there is
+    /// none or more than one.
     pub fn solve(self) -> Option<Board> {
+        let mut found = Vec::new();
+        self.search(&mut found);
+        if found.len() == 1 { found.pop() } else { None }
+    }
+
+    /// Depth-first search that stops once `found` holds two complete boards.
+    fn search(self, found: &mut Vec<Board>) {
         if self.on_count == self.free {
-            return Some(self);
+            found.push(self);
+            return;
         }
-        let e = self.edges.iter().position(|&s| s == UNKNOWN)?;
-        [ON, OFF].into_iter().find_map(|value| {
+        let Some(e) = self.edges.iter().position(|&s| s == UNKNOWN) else {
+            return;
+        };
+        for value in [ON, OFF] {
+            if found.len() >= 2 {
+                return;
+            }
             let mut next = self.clone();
-            next.set(e, value, usize::MAX)?;
-            next.propagate()?;
-            next.solve()
-        })
+            if next.set(e, value, usize::MAX).is_some() && next.propagate().is_some() {
+                next.search(found);
+            }
+        }
     }
 
     /// Sum of print times over cells whose shape is known (exactly two on edges).
@@ -729,14 +747,11 @@ mod tests {
     #[test]
     fn test_part_two_matches_naive_on_generated_boards() {
         for board in generated_boards() {
+            // A board with several possible loops has no answer in either version.
+            let unique = solutions(&board, 2).len() == 1;
             let naive = part_two_naive(&board);
-            assert!(naive.is_some(), "{board}");
-            // With several possible loops the two searches may pick different ones.
-            if solutions(&board, 2).len() == 1 {
-                assert_eq!(part_two(&board), naive, "{board}");
-            } else {
-                assert!(part_two(&board).is_some(), "{board}");
-            }
+            assert_eq!(naive.is_some(), unique, "{board}");
+            assert_eq!(part_two(&board), naive, "{board}");
         }
     }
 
@@ -747,6 +762,17 @@ mod tests {
             assert_eq!(part_two(board), None, "{board}");
             assert_eq!(part_two_naive(board), None, "{board}");
         }
+    }
+
+    #[test]
+    fn test_part_two_rejects_several_loops() {
+        // An empty 4 × 4 board has six loops through every cell: no unique answer.
+        let board = "....\n....\n....\n....\n";
+        assert_eq!(solutions(board, 10).len(), 6);
+        assert_eq!(part_two(board), None);
+        assert_eq!(part_two_naive(board), None);
+        // A 2 × 4 board has only its rim.
+        assert!(part_two("....\n....\n").is_some());
     }
 
     #[test]
