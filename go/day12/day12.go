@@ -17,12 +17,13 @@ const (
 	rootName   = 'T'
 )
 
-// PartOne returns the fewest steps across the workshop: four doorway distances per room and
-// level, built up level by level, computing only what room T needs.
+// PartOne returns the fewest steps across the workshop: four doorway distances per block, built up
+// level by level from single cells (level-0 blocks), computing only the blocks room T needs.
 func PartOne(input string) (int, error) { return solve(input, expansions) }
 
-// PartOneNaive is the first version of the same idea: every room at every level, a fresh scratch
-// graph per block and a full Dijkstra from each of its four middle doorways. The literal first
+// PartOneNaive is the first version of the same idea: every room at every level, the floor plans
+// measured by BFS, then a fresh scratch graph per block and a full Dijkstra from each of its four
+// middle doorways. The literal first
 // version, walking the expanded floor plan cell by cell, is bruteForce; it cannot run at the
 // puzzle's size (a side of 19^10 cells), so it serves only as the oracle in the tests.
 func PartOneNaive(input string) (int, error) { return naive(input, expansions) }
@@ -47,8 +48,9 @@ type doors [4][4]int
 const unreachable = -1
 
 var (
-	// errSideDoor: a block can be entered or left through a doorway that is not in the middle of
-	// its side, so four doorways no longer describe it. The puzzle inputs never do this.
+	// errSideDoor: a block (a floor plan included) can be entered or left through a doorway that
+	// is not in the middle of its side, so four doorways no longer describe it. The puzzle inputs
+	// never do this.
 	errSideDoor = aoc.Unsupportedf("a block is passable through a doorway off the middle of a side")
 	// errTooLarge: the expanded floor plan is too big to walk cell by cell.
 	errTooLarge = aoc.Unsupportedf("the expanded floor plan is too large to walk cell by cell")
@@ -164,24 +166,13 @@ func square(grid []string, k int) error {
 	return nil
 }
 
-// checkFloor wants walls and floor only, and exactly one opening per outer wall, in its middle.
+// checkFloor wants walls and floor only. Where the openings are is not a matter of form: a
+// walled middle doorway simply leads nowhere, and an opening off the middle is refused only if it
+// connects to another one on the outer wall (errSideDoor).
 func checkFloor(floor []string) error {
-	k := len(floor)
 	for _, row := range floor {
 		if strings.Trim(row, "#.") != "" {
 			return aoc.Inputf("floor row %q has more than walls (#) and floor (.)", row)
-		}
-	}
-	for side := range 4 {
-		var open []int
-		for i := range k {
-			r, c := wallCell(side, i, k)
-			if floor[r][c] == '.' {
-				open = append(open, i)
-			}
-		}
-		if !slices.Equal(open, []int{k / 2}) {
-			return aoc.Inputf("wall %d has openings at %v, want only the middle %d", side, open, k/2)
 		}
 	}
 	return nil
@@ -201,7 +192,8 @@ func wallCell(side, i, k int) (row, col int) {
 	}
 }
 
-// roomDoors measures the steps between the four doorways inside one floor plan (BFS).
+// roomDoors measures the steps between the four doorways inside one floor plan (BFS, the naive
+// version); a walled doorway is unreachable.
 func roomDoors(floor []string) doors {
 	k := len(floor)
 	var d doors
@@ -211,6 +203,12 @@ func roomDoors(floor []string) doors {
 		r, c := wallCell(from, k/2, k)
 		for i := range dist {
 			dist[i] = unreachable
+		}
+		if floor[r][c] != '.' {
+			for to := range 4 {
+				d[from][to] = unreachable
+			}
+			continue
 		}
 		dist[r*k+c] = 0
 		queue = append(queue[:0], r*k+c)
@@ -233,6 +231,46 @@ func roomDoors(floor []string) doors {
 	return d
 }
 
+// floorSideDoor is the naive side-door check of a floor plan: flood-fill the floor, and refuse a
+// component that holds two cells' worth of outer wall openings, one of them off the middle. (A
+// corner counts once for each of its two walls.)
+func floorSideDoor(floor []string) bool {
+	k := len(floor)
+	comp := slices.Repeat([]int{-1}, k*k)
+	for start := range comp {
+		if floor[start/k][start%k] != '.' || comp[start] >= 0 {
+			continue
+		}
+		comp[start] = start
+		queue := []int{start}
+		for i := 0; i < len(queue); i++ {
+			cell := queue[i]
+			for dir := range 4 {
+				nr, nc := cell/k+dRow[dir], cell%k+dCol[dir]
+				if nr >= 0 && nr < k && nc >= 0 && nc < k && floor[nr][nc] == '.' && comp[nr*k+nc] < 0 {
+					comp[nr*k+nc] = start
+					queue = append(queue, nr*k+nc)
+				}
+			}
+		}
+	}
+	outer, offMiddle := map[int]int{}, map[int]bool{}
+	for side := range 4 {
+		for i := range k {
+			if r, c := wallCell(side, i, k); floor[r][c] == '.' {
+				outer[comp[r*k+c]]++
+				offMiddle[comp[r*k+c]] = offMiddle[comp[r*k+c]] || i != k/2
+			}
+		}
+	}
+	for c, n := range outer {
+		if n > 1 && offMiddle[c] {
+			return true
+		}
+	}
+	return false
+}
+
 // level is every room's doorway distances at one level; bad marks blocks that errSideDoor
 // rules out (they only fail the answer if room T uses them).
 type level struct {
@@ -249,7 +287,7 @@ func naive(input string, n int) (int, error) {
 	}
 	cur := level{doors: make([]doors, len(s.floors)), bad: make([]bool, len(s.floors))}
 	for r, floor := range s.floors {
-		cur.doors[r] = roomDoors(floor)
+		cur.doors[r], cur.bad[r] = roomDoors(floor), floorSideDoor(floor)
 	}
 	for range n + 1 {
 		next := level{doors: make([]doors, len(s.plans)), bad: make([]bool, len(s.plans))}
@@ -316,7 +354,7 @@ func combine(k int, plan []int, below level, g *blockGraph) (doors, bool, error)
 	m := k / 2
 	for from := range 4 {
 		r, c := wallCell(from, m, k)
-		if err := g.dijkstra(plan, below.doors, (r*k+c)*4+from, nil); err != nil {
+		if err := g.dijkstra(plan, below.doors, (r*k+c)*4+from); err != nil {
 			return d, false, err
 		}
 		for to := range 4 {
@@ -338,11 +376,9 @@ func (g *blockGraph) unusable(plan []int, below level) bool {
 	return g.sideDoor(plan, below.doors)
 }
 
-// dijkstra measures from start over the block's doorway graph into g.dist. With targets it
-// stops once all of them are settled (they must be reachable); nil runs to the end.
-func (g *blockGraph) dijkstra(plan []int, below []doors, start int, targets []int) error {
+// dijkstra measures from start over the block's doorway graph into g.dist, to the end.
+func (g *blockGraph) dijkstra(plan []int, below []doors, start int) error {
 	k := g.k
-	left := len(targets)
 	for i := range g.dist {
 		g.dist[i] = unreachable
 	}
@@ -352,11 +388,6 @@ func (g *blockGraph) dijkstra(plan []int, below []doors, start int, targets []in
 		it := g.heap.pop()
 		if it.dist != g.dist[it.node] {
 			continue // stale
-		}
-		if left > 0 && slices.Contains(targets, it.node) {
-			if left--; left == 0 {
-				return nil
-			}
 		}
 		cell, side := it.node/4, it.node%4
 		relax := func(node, w int) error {
@@ -481,15 +512,26 @@ func (h *nodeHeap) pop() item {
 	return top
 }
 
-// solve is naive with less work: only the blocks room T uses, one scratch graph for all, and
-// Dijkstra only between middle doorways that the side-door check's union-find already found
-// connected, from three of them (distances are symmetric), stopping once the targets are settled.
+// cells are the two blocks of level 0, indexed by a floor plan's cell: a wall (its four doorways
+// unreachable) and a floor cell (its four doorways 0 apart). So a floor plan is the plan of a
+// level-1 block and is measured like every level above it.
+var cells = []doors{
+	{{unreachable, unreachable, unreachable, unreachable}, {unreachable, unreachable, unreachable, unreachable},
+		{unreachable, unreachable, unreachable, unreachable}, {unreachable, unreachable, unreachable, unreachable}},
+	{},
+}
+
+// solve is the reference (the model of the Go and Rattle ports): a floor plan is a block of
+// single cells, a room at the next level a block of the blocks below, each described by the
+// distances between its four middle doorways (blockDoors). Only the blocks room T uses are
+// computed, and any of them with a passable doorway off the middle is refused.
 func solve(input string, n int) (int, error) {
 	s, err := parse(input)
 	if err != nil {
 		return 0, err
 	}
-	// need[L][r]: room T's block at level n+1 contains room r's block at level L.
+	// need[L][r]: room T's block at level n+1 contains room r's block at level L (level 0: the
+	// floor plans).
 	need := make([][]bool, n+2)
 	need[n+1] = make([]bool, len(s.plans))
 	need[n+1][s.root] = true
@@ -503,64 +545,58 @@ func solve(input string, n int) (int, error) {
 			}
 		}
 	}
-	cur := level{doors: make([]doors, len(s.floors)), bad: make([]bool, len(s.floors))}
+	g := newBlockGraph(s.k)
+	cur := make([]doors, len(s.floors))
 	for r, floor := range s.floors {
 		if need[0][r] {
-			cur.doors[r] = roomDoors(floor)
+			plan := make([]int, 0, s.k*s.k) // 0 a wall, 1 a floor cell: indices into cells
+			for _, row := range floor {
+				for i := range len(row) {
+					plan = append(plan, strings.IndexByte("#.", row[i]))
+				}
+			}
+			if cur[r], err = g.blockDoors(plan, cells); err != nil {
+				return 0, err
+			}
 		}
 	}
-	next := level{doors: make([]doors, len(s.plans)), bad: make([]bool, len(s.plans))}
-	g := newBlockGraph(s.k)
+	next := make([]doors, len(s.plans))
 	for l := 1; l <= n+1; l++ {
 		for r, plan := range s.plans {
 			if need[l][r] {
-				next.doors[r], next.bad[r], err = combineConnected(s.k, plan, cur, g)
-				if err != nil {
+				if next[r], err = g.blockDoors(plan, cur); err != nil {
 					return 0, err
 				}
 			}
 		}
 		cur, next = next, cur
 	}
-	return answer(cur.doors[s.root], cur.bad[s.root])
+	return answer(cur[s.root], false)
 }
 
-// combineConnected is combine with Dijkstra only where the union-find says there is a path.
-func combineConnected(k int, plan []int, below level, g *blockGraph) (doors, bool, error) {
+// blockDoors gives the doorway distances of the block made of the children in plan (doorway
+// distances one level down in below): the side-door check, then Dijkstra over the children's
+// doorways from three of the four middle doorways (distances are symmetric).
+func (g *blockGraph) blockDoors(plan []int, below []doors) (doors, error) {
 	var d doors
-	if g.unusable(plan, below) {
-		return d, true, nil
+	if g.sideDoor(plan, below) {
+		return d, errSideDoor
 	}
-	m := k / 2
-	var node, root [4]int
+	k, m := g.k, g.k/2
+	var node [4]int
 	for side := range 4 {
 		r, c := wallCell(side, m, k)
 		node[side] = (r*k+c)*4 + side
-		root[side] = g.find(node[side])
 	}
-	var targets [3]int
-	for from := range 4 {
-		d[from][from] = 0
-		t := targets[:0]
-		for to := from + 1; to < 4; to++ {
-			d[from][to], d[to][from] = unreachable, unreachable
-			if root[to] == root[from] {
-				t = append(t, node[to])
-			}
-		}
-		if len(t) == 0 {
-			continue
-		}
-		if err := g.dijkstra(plan, below.doors, node[from], t); err != nil {
-			return d, false, err
+	for from := range 3 {
+		if err := g.dijkstra(plan, below, node[from]); err != nil {
+			return d, err
 		}
 		for to := from + 1; to < 4; to++ {
-			if root[to] == root[from] {
-				d[from][to], d[to][from] = g.dist[node[to]], g.dist[node[to]]
-			}
+			d[from][to], d[to][from] = g.dist[node[to]], g.dist[node[to]]
 		}
 	}
-	return d, false, nil
+	return d, nil
 }
 
 // maxCells bounds bruteForce's floor plan (one byte per cell, plus the BFS frontier).

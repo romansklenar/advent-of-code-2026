@@ -100,15 +100,10 @@ func TestRejectsMalformedInput(t *testing.T) {
 		"undefined name": schematicText(room{name: 'T', plan: []string{"TTT", "TxT", "TTT"}, floor: corridor}),
 		"defined twice": schematicText(room{name: 'T', plan: plan, floor: corridor},
 			room{name: 'T', plan: plan, floor: corridor}),
-		"not square":   schematicText(room{name: 'T', plan: []string{"TTT", "TT", "TTT"}, floor: corridor}),
-		"sizes differ": schematicText(room{name: 'T', plan: plan, floor: corridor}, room{name: 'U', plan: []string{"U"}, floor: []string{"."}}),
-		"even side":    schematicText(room{name: 'T', plan: []string{"TT", "TT"}, floor: []string{"..", ".."}}),
-		"odd cell":     schematicText(room{name: 'T', plan: plan, floor: []string{"#.#", ".o.", "#.#"}}),
-		"no opening":   schematicText(room{name: 'T', plan: plan, floor: []string{"###", "#..", "#.#"}}),
-		"two openings": schematicText(room{name: 'T', plan: []string{"TTTTT", "TTTTT", "TTTTT", "TTTTT", "TTTTT"},
-			floor: []string{"#.#.#", "#...#", ".....", "#...#", "##.##"}}),
-		"off the middle": schematicText(room{name: 'T', plan: []string{"TTTTT", "TTTTT", "TTTTT", "TTTTT", "TTTTT"},
-			floor: []string{"#.###", "#...#", ".....", "#...#", "##.##"}}),
+		"not square":    schematicText(room{name: 'T', plan: []string{"TTT", "TT", "TTT"}, floor: corridor}),
+		"sizes differ":  schematicText(room{name: 'T', plan: plan, floor: corridor}, room{name: 'U', plan: []string{"U"}, floor: []string{"."}}),
+		"even side":     schematicText(room{name: 'T', plan: []string{"TT", "TT"}, floor: []string{"..", ".."}}),
+		"odd cell":      schematicText(room{name: 'T', plan: plan, floor: []string{"#.#", ".o.", "#.#"}}),
 		"bad header":    "Room T:\n\nT\n\n.\n",
 		"missing floor": "Room \"T\":\n\nT\n",
 	} {
@@ -117,6 +112,60 @@ func TestRejectsMalformedInput(t *testing.T) {
 			atDepth(0).ExpectErr(t, input, aoc.ErrInput)
 		})
 	}
+}
+
+// closed is room x of side k: only its middle doorways are open, and they lead nowhere.
+func closed(k int) room {
+	return room{name: 'x', plan: grid(k, func(int, int) byte { return 'x' }),
+		floor: grid(k, func(r, c int) byte { return doorway(r, c, k) })}
+}
+
+// framed is a plan of side k with T inside and on the middle row and column, and the closed
+// room x on every other border position (as in the puzzle).
+func framed(k int) []string {
+	return grid(k, func(r, c int) byte {
+		if (r == 0 || r == k-1 || c == 0 || c == k-1) && r != k/2 && c != k/2 {
+			return 'x'
+		}
+		return 'T'
+	})
+}
+
+func TestWalledMiddleDoorway(t *testing.T) {
+	// The west and north doorways of T are walled: no way in from the left column.
+	walled := schematicText(room{name: 'T', plan: framed(3), floor: []string{"###", "#..", "#.#"}}, closed(3))
+	partOne.ExpectErr(t, walled, aoc.ErrNoAnswer)
+	for n := range 2 {
+		atDepth(n).Agree(t, walled)
+	}
+	// A corridor whose rooms have a walled north doorway still crosses.
+	corridor := schematicText(room{name: 'T', plan: framed(3), floor: []string{"###", "...", "#.#"}}, closed(3))
+	for n := range 3 {
+		atDepth(n).Agree(t, corridor)
+	}
+	partOne.Agree(t, corridor)
+}
+
+func TestRefusesOpeningsOffTheMiddleThatConnect(t *testing.T) {
+	for name, floor := range map[string][]string{
+		"two openings":   {"#.#.#", "#...#", ".....", "#...#", "##.##"},
+		"off the middle": {"#.###", "#...#", ".....", "#...#", "##.##"},
+		"floor corner":   {"..###", "#...#", ".....", "#...#", "##.##"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			input := schematicText(room{name: 'T', plan: framed(5), floor: floor}, closed(5))
+			partOne.ExpectErr(t, input, errSideDoor)
+			aoctest.One("solve(·, 0)", func(in string) (int, error) { return solve(in, 0) }).
+				ExpectErr(t, input, errSideDoor)
+		})
+	}
+	// Openings off the middle that lead nowhere are harmless (the north doorway is walled).
+	deadEnd := schematicText(room{name: 'T', plan: framed(5),
+		floor: []string{"#.#.#", "#####", ".....", "#...#", "##.##"}}, closed(5))
+	for n := range 2 {
+		atDepth(n).Agree(t, deadEnd)
+	}
+	partOne.Agree(t, deadEnd)
 }
 
 func TestRejectsPassableSideDoorways(t *testing.T) {
@@ -137,7 +186,8 @@ func TestBruteForceRefusesLargeFloorPlans(t *testing.T) {
 		ExpectErr(t, aoc.Example(day, 0), errTooLarge)
 }
 
-// randomSchematic is puzzle-like: odd side k, doorways in the middle, room T among 2–5 rooms.
+// randomSchematic is puzzle-like: odd side k, doorways in the middle (a few walled), room T among
+// 2–5 rooms.
 // Every off-middle border position of every recursive grid holds the closed room x (its
 // doorways lead nowhere), so the four middle doorways describe every block, as in the puzzle.
 func randomSchematic(rng *rand.Rand, k int) string {
@@ -157,6 +207,9 @@ func randomSchematic(rng *rand.Rand, k int) string {
 		})
 		floor := grid(k, func(r, c int) byte {
 			if r == 0 || r == k-1 || c == 0 || c == k-1 {
+				if rng.IntN(10) == 0 {
+					return '#' // now and then a walled middle doorway
+				}
 				return doorway(r, c, k)
 			}
 			if rng.Float64() < open {

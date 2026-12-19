@@ -9,33 +9,41 @@ Solution: [`day12/day12.go`](../day12/day12.go) · tests and benchmarks:
 ## Task
 
 The input lists room types. Each has a one-character name and two square grids of the same side
-k: a **plan** (a grid of room names) and a **floor** (walls `#` and floor `.`, with one opening in
-each of the four outer walls). The workshop starts as room `T`'s plan; one expansion replaces
+k: a **plan** (a grid of room names) and a **floor** (walls `#` and floor `.`, with an opening in
+the middle of each of the four outer walls). The workshop starts as room `T`'s plan; one expansion replaces
 every name with that room's plan. After eight expansions every name is drawn as its floor. The
 answer is the fewest steps (up, down, left, right) from a floor cell in the leftmost column of
 that map to one in the rightmost column. Day 12 is the last day and has only part one.
 
 The example (k = 5) gives 40 steps without expansions (a 25 × 25 map) and 19,472,200 after eight
-(a side of 5¹⁰). Our input has 36 rooms with k = 19, so the map has a side of 19¹⁰ ≈ 6.1 · 10¹²
-cells and can never be built.
+(a side of 5¹⁰). Our input's map is far larger still and can never be built.
 
 Input policy: a missing room `T`, a name used but not defined, grids that are not square or not
-all of one side, an even side, a character other than `#`/`.` in a floor, or a wall without
-exactly one opening in its middle are malformed (`aoc.ErrInput`). No way across is
-`aoc.ErrNoAnswer`.
+all of one side, an even side, or a character other than `#`/`.` in a floor are malformed
+(`aoc.ErrInput`). No way across is `aoc.ErrNoAnswer`. A block (a floor included) that can be
+entered or left through an opening off the middle of a side is outside the model
+(`errSideDoor`, unsupported, see below); a walled middle doorway simply leads nowhere. Until
+2026-12-19 Go required exactly one opening per outer wall, in its middle, as malformed input; the
+shared contract (the Rattle port's) leaves that to the side-door check.
 
 ## The Go solution
 
-**Blocks.** A block of level 0 is a room's floor; a block of level L is the room's plan filled with
-level-(L − 1) blocks. The whole map is `T`'s block at level 9 (the plan is level 1, plus eight
-expansions). From outside, a block is described by a `doors` value: the fewest steps between its
-four **middle doorways** (north, east, south, west) inside it, `-1` when there is no path.
+**Blocks.** A block of level 0 is a single floor cell (its four doorways 0 apart) or a wall cell
+(no way through); a room's floor is a block of level 1 made of those, and a block of level L + 1 is
+the room's plan filled with level-L blocks. From outside, a block is described by a `doors` value:
+the fewest steps between its four **middle doorways** (north, east, south, west) inside it, `-1`
+when there is no path. The whole map is `T`'s block at the top level (the floor, the plan, plus
+eight expansions).
 
-- Level 0: a BFS from each doorway over the floor (`roomDoors`).
-- Level L (`combine`): a graph with a node per doorway of each of the k × k child blocks, the
-  children's `doors` as edges inside each child and one step between facing doorways of
-  neighbouring children. Dijkstra from the block's four middle doorways gives its `doors`.
-- The answer is `T`'s block at level 9, west to east.
+- Every level, the floors included (`blockDoors`): a graph with a node per doorway of each of the
+  k × k child blocks, the children's `doors` as edges inside each child and one step between facing
+  doorways of neighbouring children. Dijkstra from three of the block's middle doorways (distances
+  are symmetric) gives its `doors`.
+- The answer is `T`'s block at the top level, west to east.
+
+This is the reference of the same-algorithm benchmark (`../../docs/algorithms.md`), the model of
+the Go and Rattle ports, with a cell as a level-0 block (Rattle's idea): one function measures the
+floors and every level above them.
 
 A path that leaves a child and comes back is covered: the parent's graph holds all children and
 all links between them.
@@ -44,11 +52,13 @@ all links between them.
 the other cells of its outer wall. Every child on the wall has its own middle doorways there, so a
 block's outer wall has k^L openings, not four. `sideDoor` checks it for every block: a union-find
 over the block's graph, then every component that holds two or more outer-wall doorways must not
-hold one off the middle (otherwise a path could enter or leave there). A block that fails, or that
-contains a failed child, is marked `bad` (`unusable`, shared by both versions), and if room `T` depends on one the answer is `errSideDoor` (wrapping `aoc.ErrUnsupported`,
-documented as unsupported). On our input and the example every block that `T` depends on passes, at
-every level (a failing block that `T` does not use is ignored): the off-middle doorways always
-lead into closed-off pockets. This is the same observation as in the
+hold one off the middle (otherwise a path could enter or leave there). The reference computes only
+the blocks `T` uses and refuses the first that fails with `errSideDoor` (wrapping
+`aoc.ErrUnsupported`); the naive version marks a failing block `bad` and fails only if `T` depends
+on it, which is the same set. At level 1 this refuses a floor corner on the border or an opening off
+the middle that reaches another opening, and allows a dead-end opening off the middle. On our input
+and the example every block that `T` depends on passes, at every level: the off-middle doorways
+always lead into closed-off pockets. This is the same observation as in the
 Rust and Ruby notes (at most one live port per side), but there the code keeps a general list of
 ports per block; we check the property and keep four fixed doorways instead, with a `[4][4]int`
 per block and no port lists at all.
@@ -61,16 +71,21 @@ around the input and around each line, and a plan written right below its header
 - **Brute force** (`bruteForce(input, n)`, the literal first version): build the map for n
   expansions (side k^(n+2)) and run a layer-by-layer BFS from every open cell of the left column;
   it marks visited cells in the map itself instead of keeping distances. It refuses maps over
-  2²⁴ cells (`errTooLarge`), so it handles the example up to n = 3 and our input only at n = 0
-  (361 × 361; n = 1 would be 6,859², 47 million cells). It is the oracle in the tests and races
-  the others at n = 0 in `BenchmarkNoExpansion`.
-- **Naive** (`PartOneNaive`): the block idea in its first form: every room at every level
-  (10 levels × 36 rooms), a fresh scratch graph per block, a full Dijkstra from all four middle
-  doorways.
-- **Optimised** (`PartOne`): only the blocks `T` actually uses (computed top-down first), one
-  scratch graph reused for all blocks, and Dijkstra only between middle doorways that the
-  union-find of the side-door check already found connected. It runs from at most three of them
-  (distances are symmetric) and stops as soon as the remaining targets are settled.
+  2²⁴ cells (`errTooLarge`), so it handles the example up to n = 3 and our input only at n = 0.
+  It is the oracle in the tests and races the others at n = 0 in `BenchmarkNoExpansion`.
+- **Naive** (`PartOneNaive`): the block idea in its first form: every room at every level, the
+  floors measured by a BFS from each doorway (`roomDoors`, with its own flood-fill side-door check
+  `floorSideDoor`), a fresh scratch graph per block, a full Dijkstra from all four middle doorways.
+- **Reference** (`PartOne`, `solve`): only the blocks `T` actually uses (computed top-down first),
+  one scratch graph reused for all blocks, the floors as blocks of cells, Dijkstra from three middle
+  doorways to the end.
+
+**What changed for the shared reference (2026-12-19).** The floors were measured by BFS
+(`roomDoors`) and the parser demanded one middle opening per wall; now a floor is a block of cells,
+measured and checked like every other level (walled middle doorways and dead-end side openings are
+accepted, connected side openings refused). The optimised version's two shortcuts went too:
+Dijkstra only between doorways the union-find had found connected, and stopping once the targets
+were settled (the latter had gained 0.6 %, as Rust found too). Rattle's version has neither.
 
 Complexity: levels × rooms × (k² union-find + up to 3 Dijkstras on 4k² nodes, O(k² log k)).
 
@@ -85,8 +100,8 @@ agents running, so provisional):
 | Version | Time | Memory | Allocations |
 |---|---|---|---|
 | naive: every room, every level, full Dijkstra × 4 | 24.9 ms | 14.6 MB | 7,415 |
-| **optimised:** only what `T` needs, connected pairs, symmetric, early stop | **12.1 ms** | 0.51 MB | 1,281 |
-| brute force, no expansions (361 × 361 cells) | 0.40 ms | 0.33 MB | 756 |
+| optimised: only what `T` needs, connected pairs, symmetric, early stop | 12.1 ms | 0.51 MB | 1,281 |
+| brute force, no expansions | 0.40 ms | 0.33 MB | 756 |
 | naive, no expansions | 3.3 ms | 2.0 MB | 1,933 |
 | optimised, no expansions | 0.25 ms | 0.51 MB | 1,272 |
 
@@ -103,6 +118,9 @@ load 6–8, `-count 2` twice:
 The times are within the noise (≈ 1 %); the queue that keeps its buffer saves 430 allocations per
 run (the old `queue[1:]` lost its capacity and regrew).
 
+**Reference** (cells as level-0 blocks, three full Dijkstras), measured with the other days of
+the shared rewrite: old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: 14.0–14.5 ms and 0.36 MB, 670 allocations (the version before, with BFS floors, connected pairs and early stopping: 10.2–11.5 ms in the same runs). Without expansions the gap is larger, 1.30–1.41 ms against 0.17–0.18 ms: measuring a floor as a block of cells means Dijkstra over 4k² doorway nodes instead of a BFS over k² cells, and that is most of the work at that size. Both stay well within the other ports' range.
+
 For comparison (their docs): Rust 7.7 ms, Ruby + YJIT 158 ms optimised and 152 ms fast (sequential
 re-measurement), Ruby naive 670 ms.
 
@@ -110,9 +128,9 @@ The first naive version counted the components in `sideDoor` with two maps per b
 28 ms and 18 ms optimised (load ≈ 25, 6,479 allocations per optimised run). Replacing the maps
 with per-root counters in the scratch graph (both versions share `sideDoor`) brought the
 optimised version to about 10.5 ms (1,288 allocations); the naive version profits too, so the
-naive numbers above already include it. The rest of the 2× between the versions is fewer
-Dijkstras, 409 instead of 1,296 per run (counted; only connected pairs, symmetry, only `T` at the
-top), and the reused scratch graph (the naive version allocates 14.6 MB of graphs). A `[256]int`
+naive numbers above already include it. The rest of the 2× between the versions was fewer
+Dijkstras, about a third (counted; only connected pairs, symmetry, only `T` at the top), and the
+reused scratch graph (the naive version allocates 14.6 MB of graphs). A `[256]int`
 instead of a `map[byte]int` for room names in the parser is kept because it reads just as well,
 but it made no measurable difference (10.4 → 10.3 ms).
 
@@ -129,16 +147,16 @@ but it made no measurable difference (10.4 → 10.3 ms).
   stops changing (it is about 13 % of the profile), and building each room's graph once and only
   updating weights per level, as the Rust notes estimate. At 10–12 ms, neither is worth a second
   code path.
-- **Early stopping** is in the optimised version, but it gains almost nothing: without it
-  10.58 ms against 10.52 ms (0.6 %, load ≈ 10), as Rust found too. The targets sit on the far
-  side of the block, so Dijkstra visits most of it anyway. It stays because it costs one line.
+- **Early stopping** gained almost nothing: without it 10.58 ms against 10.52 ms (0.6 %, load ≈ 10),
+  as Rust found too. The targets sit on the far side of the block, so Dijkstra visits most of it
+  anyway. Dropped with the shared reference.
 
 ## Profiling
 
-`make profile DAY=12` (CPU and heap profile of both benchmarks):
+`make profile DAY=12` (CPU and heap profile of both benchmarks, before the shared reference):
 
 - **CPU:** of our code, Dijkstra (`dijkstra` with the heap's `pop` and `push`) is the largest
-  part, then the brute force, `roomDoors` (4 BFSs per room, 144 per run), and `sideDoor` with `find`.
+  part, then the brute force, `roomDoors` (4 BFSs per room), and `sideDoor` with `find`.
   A large share of the samples is the runtime (`kevent`, `madvise`, `pthread_cond_*`): the
   garbage collector, mostly for the naive version's per-block graphs.
 - **Heap** (`-sample_index alloc_space`): `newBlockGraph` (naive: a fresh graph per block) and
@@ -154,28 +172,31 @@ but it made no measurable difference (10.4 → 10.3 ms).
   and at 1–2 expansions all three must agree;
 - the real input at 0 expansions: brute force against both hierarchical versions (no literal);
 - a 1 × 1 workshop (one floor cell): 0 steps, also for the brute force at eight expansions;
-- a walled-off centre: no answer;
+- a walled-off centre: no answer; walled middle doorways (no way in from the left; a corridor that
+  still crosses), against the brute force;
+- openings off the middle that connect (two openings, one off the middle, a floor corner):
+  `errSideDoor`; dead-end openings off the middle: answered, against the brute force;
 - a straight corridor (Ts along the middle row of the plan, a closed room elsewhere):
   5^(n+2) − 1 steps, checked at n = 0, 2 and 8;
 - `\r\n`, extra blank lines, surrounding and leading whitespace and a plan without a blank line after its
   header;
 - malformed inputs (`aoc.ErrInput`): empty input, no room `T`, an undefined name, a room defined
   twice, a grid that is not square, grids of different sides, an even side, an unknown character,
-  a wall without an opening, two openings, an opening off the middle, a bad header, a missing
-  floor;
+  a bad header, a missing floor;
 - a schematic whose doorways all connect, so blocks can be crossed through off-middle doorways:
   `errSideDoor` from both versions, while the brute force still walks it (8 steps at n = 0);
 - the brute force refuses the example at eight expansions (`errTooLarge`);
 - 200 random puzzle-like schematics (`rand.NewPCG(2026, 12)`; k = 3 or 5, 1–4 rooms plus a closed
-  room on every off-middle border position of every plan, so the four-doorway property holds):
+  room on every off-middle border position of every plan, so the four-doorway property holds; a
+  tenth of the floors' middle doorways walled):
   brute force, naive and optimised agree at 0–2 expansions, naive and optimised at eight. The test
-  asserts that both answers and no-answer cases occur (39 and 161 at eight expansions);
+  asserts that both answers and no-answer cases occur;
 - `TestAcceptedAnswers`: the accepted answer on the real input (skipped without it).
 
 Breaking the optimised version on purpose (one extra step in every block distance) turns eight
 tests red.
 
-**Integer range.** Distances are `int` (64-bit). On our input the answer and every block distance
-stay below 10¹⁵, far from 2⁶³ ≈ 9.2 · 10¹⁸. The worst case grows by up to about k² per level, so
+**Integer range.** Distances are `int` (64-bit), far from 2⁶³ ≈ 9.2 · 10¹⁸ on our input. The worst
+case grows by up to about k² per level, so
 an adversarial input could overflow; Dijkstra checks every addition (`aoc.Add`) and returns
 `aoc.ErrOverflow` instead of a wrong number. The "unreachable" value `-1` never enters an addition.
