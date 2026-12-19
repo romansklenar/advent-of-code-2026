@@ -27,7 +27,7 @@ cited below were checked by that survey, not all of them again here.
 | 1 | 1+2 | Go: map, keep the best 3. Ruby: `tally` + `max_by(3)`. Rattle: map, then sort all pairs. Rust: dense array if IDs < 2^16, else FxHashMap, 3 slots | Default map, then one pass keeping the top 3 by `(count, id)` (Go) | O(n + k), no assumption about the ID range |
 | 2 | 1 | All: sum of per-letter distances | The inline formula | Already shared |
 | 2 | 2 | All: closed form over the colour counts | The same | Already shared |
-| 3 | 1 | Rust: per-row bit masks. Go, Ruby: pairs within a row via sorted columns. Rattle: all pairs of trees | `bool` grid + sorted tree columns per row, pairs within a row | The portable form of the row-pair algorithm; Rattle's all-pairs scan is its 154× gap |
+| 3 | 1 | Rust: per-row bit masks. Go, Ruby: pairs within a row via sorted columns. Rattle: all pairs of trees | A tree lookup by cell (a `bool` grid, or Ruby's row strings) + sorted tree columns per row, pairs within a row | The portable form of the row-pair algorithm; Rattle's all-pairs scan is its 154× gap |
 | 3 | 2 | Rust: masks for rows, columns and diagonals with popcount. Go, Ruby: canonical side, pruned. Rattle: all pairs | The Go/Ruby search with pruning | The masks are about 64× faster but need wide words and popcount (bignums in Ruby) |
 | 4 | 1+2 | Go, Rattle: try p = 1, 2, …, check class by class. Ruby: the same. Rust: bit planes and period tables (part one), filtered chunk checks (part two) | Class-by-class check (Go/Rattle; Rattle's is proved) | Simplest and portable; parsing dominates everywhere |
 | 5 | 1 | Go, Rattle: three levels with a set. Ruby: shared level search. Rust: bitmap below 4096 + FxHashSet | Three levels with the default set, one shared `press` | Simple and exact |
@@ -67,8 +67,10 @@ cited below were checked by that survey, not all of them again here.
   amount of work that depends on iteration order.
 - **Dense arrays only where the puzzle bounds the domain** (day 5's 10 000 values), never where
   only our input is small.
-- **Checked 64-bit integers everywhere**, overflow an error: no `i128`/`u128`, `num-rational` or
-  `math/big`; Ruby adds explicit bounds; day 7's fractions are a checked `i64` pair everywhere.
+- **Checked 64-bit integers in Rust, Go and Rattle**, overflow an error: no `i128`/`u128`, `num-rational` or
+  `math/big`; day 7's fractions are a checked `i64` pair in the 64-bit ports. Ruby keeps its
+  exact integers and `Rational` (no 64-bit refusal: on inputs beyond 64 bits it answers where the
+  others report "unsupported"; Spinel's binaries stop with a `RangeError` there).
 - **One error contract** (no answer / malformed / unsupported) and one empty-input rule (an empty
   sum is 0; a missing required item is "no answer"), which differ on days 2–5 and 8 today.
 - **Ruby:** the reference replaces the readable version; the `*_fast` twins leave the comparison.
