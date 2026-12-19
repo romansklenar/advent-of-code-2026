@@ -8,7 +8,7 @@ module AdventOfCode
   # read its examples and `input` its real input (tests that need it skip without it).
   #
   # Every part is checked in every version: `assert_part 1, 42, input` runs `part_one`,
-  # `part_one_naive` and `part_one_fast` (those the day has) and expects 42 (or nil) from each.
+  # and `part_one_naive` (where the day has it) and expects 42 (or nil) from each.
   class DayTest < Minitest::Test
     class << self
       def day(number = nil)
@@ -24,8 +24,7 @@ module AdventOfCode
       AdventOfCode.input(self.class.day) or skip "#{AdventOfCode.input_path(self.class.day)} is missing"
     end
 
-    # Every version of a part the day has: the readable optimised one, its naive twin and the
-    # fastest-but-less-readable `_fast` variant.
+    # Every version of a part the day has: the reference one and its naive twin.
     def versions(part) = AdventOfCode.versions(solution, PARTS.fetch(part))
 
     def assert_part(part, expected, *)

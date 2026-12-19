@@ -19,8 +19,9 @@ bundle install
 | `bundle exec rake` | all tests, including `test/answers_test.rb` (accepted answers on the real inputs) |
 | `bundle exec rake test TEST=test/day01_test.rb` | one day's tests |
 | `bundle exec rake 'solve[1]'` | both parts on the real input, with timings |
-| `bundle exec rake 'bench[1]'` / `rake bench` | benchmark-ips: naive vs optimised vs fast (checks they agree first) |
+| `bundle exec rake 'bench[1]'` / `rake bench` | benchmark-ips: naive vs optimised (checks they agree first) |
 | `bundle exec rake bench:check` | only the agreement checks of every benchmark |
+| `AOC_DATA=/path/to/data bundle exec rake` | the same with the data from elsewhere, e.g. from a git worktree, whose own `data/inputs/` is empty (inputs are never copied) |
 | `bundle exec rake 'profile[1]'` | stackprof (CPU) + memory_profiler (allocations) |
 | `bundle exec rake lint` | RuboCop |
 | `bundle exec rake spinel:check` / `rake 'spinel:bench[1]'` / `rake 'spinel:cold[1]'` | compile with Spinel; compare answers / warm times / cold whole-process times with CRuby + YJIT ([`docs/spinel.md`](docs/spinel.md)) |
@@ -39,22 +40,28 @@ Sequential measurements of every day and a comparison with the Rust solutions:
 - `lib/advent_of_code/dayNN.rb`: `module AdventOfCode::DayNN` with `module_function` and
   `part_one(input)` / `part_two(input)`: raw input text in, the answer out (Integer, or String
   when the answer is not a number). nil means well-formed input without an answer (e.g. fewer
-  than three IDs on day 1); malformed input raises `ArgumentError` where a day checks it
-  (days 1, 2, 5 and 7–12). Days 3, 4 and 6 trust the input format (day 6 tolerates wires
-  listed twice).
+  than three IDs on day 1); malformed input raises `ArgumentError` (every day checks its
+  format; day 6 tolerates wires listed twice), and well-formed input beyond what a solution
+  supports raises its subclass `AdventOfCode::Unsupported` (`lib/advent_of_code/limits.rb`):
+  a number beyond the signed 64-bit range the other ports compute in (`Int64.check`, days 5,
+  7, 8, 11 and 12), or a layout outside the model (day 10: robots sharing a room, day 12: a
+  door off the middle of a side).
   The last day has only `part_one`; the harness asks each module which
-  parts it has (`AdventOfCode.parts`). A straightforward, independent version stays as
-  `part_one_naive` / `part_two_naive` (usually the first version; on day 9 a cross-check
-  written afterwards), so tests and benchmarks can check the optimised one against it.
-  Readability comes first: a faster variant that reads worse (hand-written `while` loops,
-  packed integer keys) is kept as `part_one_fast` / `part_two_fast` only when the gain is
-  substantial (decided 2026-12-12); tests and benchmarks pick up all three automatically.
+  parts it has (`AdventOfCode.parts`).
+  `part_one` / `part_two` (what the benchmarks time) implement the reference algorithm the
+  ports share for the cross-language benchmark ([`../docs/algorithms.md`](../docs/algorithms.md),
+  adopted 2026-12-19). A straightforward, independent version stays as `part_one_naive` /
+  `part_two_naive` where there is one (days 1–5 and 7–11; on day 9 a cross-check written
+  afterwards), so tests and benchmarks can check the reference against it.
+  Readability comes first. The faster-but-less-readable `part_one_fast` / `part_two_fast` twins
+  (days 3, 4 and 11 until then) were retired with the same-algorithm benchmark.
   How this compares with other people's Ruby solutions: [`docs/community.md`](docs/community.md).
 - `test/dayNN_test.rb`: minitest, `class DayNNTest < AdventOfCode::DayTest` with `day NN`;
   the examples, edge cases and a randomised naive == optimised check (seeded `Random`).
   `assert_part 1, expected, input` checks every version of a part, `assert_versions_agree(input)`
-  compares them, `assert_part_raises 1, input` expects `ArgumentError`.
-- `bench/dayNN.rb`: usually one line, `AdventOfCode::Bench.day(NN)` (naive vs optimised vs fast for
+  compares them, `assert_part_raises 1, input` expects `ArgumentError` (or the class given as a
+  third argument, e.g. `AdventOfCode::Unsupported`).
+- `bench/dayNN.rb`: usually one line, `AdventOfCode::Bench.day(NN)` (naive vs optimised for
   every part); a part that needs another input gets it as `Bench.day(NN, 2 => input)`.
   `Bench.compare(title, input, name: callable, ...)` races any other implementations.
 - `docs/dayNN.md`: notes: the approach, every optimisation with measurements

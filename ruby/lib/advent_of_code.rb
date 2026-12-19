@@ -1,19 +1,22 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/object/blank"
+require_relative "advent_of_code/limits"
 
 # Shared plumbing for the Ruby solutions: where the puzzle data lives and how to find a day.
 #
 # Each day is a module `AdventOfCode::DayNN` in `lib/advent_of_code/dayNN.rb` with
 # `part_one(input)` and `part_two(input)` (the last day has only part one): they take the raw
 # input text and return the answer (an Integer, or a String when the answer is not a number),
-# nil when well-formed input has no answer; malformed input raises ArgumentError.
+# nil when well-formed input has no answer; malformed input raises ArgumentError, and
+# well-formed input beyond what a solution supports its subclass Unsupported (limits.rb).
 # The solution files themselves stay plain Ruby (see README.md, "Spinel"), so everything
 # reflective lives here and in the test, bench and bin harness.
 module AdventOfCode
   ROOT = File.expand_path("../..", __dir__)
-  DATA = File.join(ROOT, "data")
-  # Part number => solution method (see `versions` for its naive and fast variants).
+  # AOC_DATA points elsewhere, e.g. a git worktree at the main checkout's inputs (gitignored, never copied).
+  DATA = ENV.fetch("AOC_DATA") { File.join(ROOT, "data") }
+  # Part number => solution method (see `versions` for its naive twin).
   PARTS = { 1 => :part_one, 2 => :part_two }.freeze
 
   module_function
@@ -34,10 +37,10 @@ module AdventOfCode
   # The parts a day solves, as { part number => method name }.
   def parts(solution) = PARTS.select { |_, method| solution.respond_to?(method) }
 
-  # The versions of one part a day has, readable optimised first: `part_one`, `part_one_naive`
-  # (the first straightforward version) and `part_one_fast` (faster, at some cost to readability).
+  # The versions of one part a day has: `part_one` (the shared reference algorithm, what the
+  # benchmarks time) and, where the day has one, `part_one_naive` (an independent, simpler cross-check).
   def versions(solution, method)
-    [method, :"#{method}_naive", :"#{method}_fast"].select { |name| solution.respond_to?(name) }
+    [method, :"#{method}_naive"].select { |name| solution.respond_to?(name) }
   end
 
   def padded(day) = format("%02d", day)

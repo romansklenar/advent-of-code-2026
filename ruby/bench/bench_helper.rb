@@ -7,8 +7,8 @@ module AdventOfCode
   module Bench
     module_function
 
-    # Races every version of every part of a day (naive, optimised and fast, where the day has
-    # them). `inputs` maps a part number to its input when a part needs a different one.
+    # Races every version of every part of a day (optimised and naive, where the day has a naive
+    # one). `inputs` maps a part number to its input when a part needs a different one.
     #
     #   AdventOfCode::Bench.day(4, 2 => AdventOfCode.bench_input(4, 2))
     def day(number, inputs = {})
