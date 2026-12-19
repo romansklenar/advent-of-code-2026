@@ -12,43 +12,53 @@ Each line describes a named location (capital letters) in one of three ways: at 
 at an offset from another location, or exactly halfway between two others. Part one: the
 coordinates `x,y` of `SHOVEL`. Part two: the coordinates of `X`.
 
-The real input is less tidy than the statement suggests: 192 names are described two or three
-times, many names are never pinned down, and `X` appears only as an endpoint of one "halfway"
-line, so it can only be found by solving backwards through several equations at once. Following
-the instructions one by one (fill in whatever has a single unknown) finds `SHOVEL` but **not** `X`
-(we tried this first, as a prototype, and it stopped with 294 of 891 names known).
+The real input is less tidy than the statement suggests: many names are described two or three
+times, many are never pinned down, and `X` appears only as an endpoint of one "halfway" line, so
+it can only be found by solving backwards through several equations at once. Following the
+instructions one by one (fill in whatever has a single unknown) finds `SHOVEL` but **not** `X` (we
+tried this first, as a prototype, and it stopped with about a third of the names known).
 
 Our input policy: every line is one more equation. Instructions that contradict each other
 anywhere in the input are malformed (`aoc.ErrInput`), like unparsable lines. A target that is not
 mentioned, not uniquely determined, or determined but not on integer coordinates has no answer
-(`aoc.ErrNoAnswer`).
+(`aoc.ErrNoAnswer`). A fraction beyond `int64` on the way is unsupported (`aoc.ErrOverflow`).
 
 ## The Go solution
 
 Every line is a linear equation per axis, with the same coefficients for x and y: `Z between X
 and Y` is 2Z − X − Y = 0, `Y is dx,dy from X` is Y − X = (dx, dy), `X is at x,y` is X = (x, y).
-Repeated names on one line merge (`A between A and B` is A − B = 0). Both versions run
-**Gauss–Jordan elimination** with exact fractions and two right-hand sides (x and y): each
-equation is reduced by the pivot rows found so far; if nothing is left it must read 0 = 0
-(otherwise: contradiction), else one of its names becomes a pivot and is eliminated from every
-other pivot row. In the end each pivot row reads pivot + Σ c·free = rhs, so a name is determined
-**exactly when it is a pivot whose row has no free names left** (this does not depend on which
-names were chosen as pivots).
+Repeated names on one line merge (`A between A and B` is A − B = 0). A name is determined
+**exactly when, after elimination, its pivot row has no free names left** (this does not depend
+on which names were chosen as pivots).
 
-- **Naive** (`naive`): rows are `map[string]*big.Rat`, and every new equation scans all pivot
-  rows twice (to reduce it, and to eliminate its pivot from them). O(E·P) map operations on top
-  of the elimination itself, for E equations and P pivots; `math/big` allocates on every step.
-- **Optimised** (`locate`, `eliminate`): names interned to column indices in one pass up front;
-  rows are short slices of (column, fraction); a new equation is reduced only by the pivots of its
-  own (≤ 3) names, since pivot rows never contain another pivot column; each column keeps the
-  list of pivot rows it may occur in, so a new pivot is eliminated only from those. Fractions are
-  pairs of `int` reduced by gcd, with cross-cancelling before multiplying; every product and
-  difference goes through the overflow-checked `aoc.Mul`/`aoc.Sub`, and each operation returns
-  whether it fit (no shared flag). On overflow (or a numerator of `math.MinInt`, which has no
-  positive counterpart) `eliminate` returns the package-internal `errFracOverflow` and `locate`
-  falls back to the `math/big` version, so the answer is exact in every case. After the
-  elimination every row on the real input has 1–3 entries (measured once with a temporary
-  counter).
+- **Reference** (`locate`): the lazy scheme of the Ruby port, the reference of the same-algorithm
+  benchmark (`../../docs/algorithms.md`), with checked `int64` fractions. Names are interned to
+  columns; a row is a short slice of (column, fraction) terms in insertion order (so the work never
+  depends on map order) plus the right-hand side (x, y).
+  - **Forward:** every new equation has all existing pivots substituted (`substitutePivots`). If
+    nothing is left it must read 0 = 0 (otherwise: contradiction); else a name with coefficient
+    ±1 becomes its pivot if there is one (dividing by ±1 keeps integers integers, `makePivot`) and
+    the row is scaled to coefficient 1. Earlier rows are **not** touched.
+  - **Lazy back-substitution:** only the target's row is brought up to date at the end. A row
+    mentions only names that were free when it was added; those that became pivots later are
+    substituted from their own rows, which are first brought up to date **in place** (an explicit
+    stack, no recursion), so every row is updated at most once and the next reader finds it done.
+    This is what makes the scheme linear on an adversarial chain (the Ruby port measured it;
+    `TestLongChainStaysLinear` runs a 15,000-name chain here).
+  - Fractions are pairs of `int` reduced by gcd, with cross-cancelling before multiplying; every
+    product and difference goes through `aoc.Mul`/`aoc.Sub`, and an overflow (or the coordinate
+    `math.MinInt`, which has no positive counterpart) is `aoc.ErrOverflow`.
+- **Naive** (`naive`): textbook Gauss–Jordan with `math/big` rationals, rows as
+  `map[string]*big.Rat`; every new equation scans all pivot rows twice (to reduce it, and to
+  eliminate its pivot from them). Exact, so it stays as the test oracle: on inputs whose fractions
+  leave `int64` it answers where the reference reports the overflow (`TestHugeIntermediateValues`).
+
+**What changed for the shared reference (2026-12-19).** Go's optimised version was an incremental
+Gauss–Jordan: a new pivot was eliminated at once from every earlier row that held it, found through
+per-column occurrence lists, and an overflow fell back to the `math/big` version. The lazy scheme
+replaces the occurrence lists (no eager elimination at all), and the fallback is gone: no port uses
+big numbers in the timed code, so an overflow is now `ErrUnsupported`, never a silent wrong value
+(the real input never overflows).
 
 **A deliberate difference from Rust.** Because the equations are solved over the rationals, a
 "between" whose midpoint is not a grid point still holds as an equation. If another line pins
@@ -63,53 +73,33 @@ inputs never hit this (both answers agree), and `TestContradictionsAreMalformed`
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (790 lines, 891 names), `go test -bench . -benchmem`, load
-average ≈ 12–17 (several agents running in parallel), so **provisional**:
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench . -benchmem`:
 
 | Version | Part one | Part two | Memory | Allocations |
 |---|---|---|---|---|
 | naive: `big.Rat` rows keyed by name | 10.9 ms | 10.9 ms | 3.4 MB | 128,000 |
-| first optimised: indices, int64 fractions, occurrence lists | 650 µs | 690 µs | 728 kB | 8,525 |
-| + the parse error built only on failure | 423 µs | 425 µs | 574 kB | 4,574 |
-| + terms in a `[3]term` array | 417 µs | 421 µs | 636 kB | 2,769 |
-| **simplified (final):** `aoc.Mul`/`Sub`, columns up front, no coordinate cap | **405–425 µs** | **405–425 µs** | 472 kB | 3,897 |
-| rejected: the optimised structure with `*big.Rat` entries | 2.17 ms | 2.17 ms | 2.99 MB | 120,990 |
+| incremental Gauss–Jordan, occurrence lists, `math/big` fallback (until 2026-12-19) | 405–425 µs | 405–425 µs | 472 kB | 3,897 |
+| **reference: lazy back-substitution, ±1 pivots** | **235–238 µs** | **237–256 µs** | 403 kB | 4,164 |
+
+The last two rows were measured together, old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: the incremental version took 366–396 µs in the same runs, so the lazy scheme is about a third faster on our input as well, besides being linear on the adversarial chain. A row is updated at most once, and no earlier row is touched when a pivot is added.
 
 Both parts solve the same full system (the consistency check is global), so they cost the same.
-For comparison (their docs): Rust 53 µs / 104 µs (part one resolves step by step, part two
-eliminates), Ruby + YJIT 1.47 ms / 1.48 ms.
-
-The simplification pass (load average ≈ 6–8, old and new run alternately: 365–395 µs before,
-390–440 µs after, so ≈ 5 % slower) replaced the hand-written `mulCheck`/`addCheck` (on
-`math/bits.Mul64`), the shared `*ok` flag and the 10¹² coordinate cap with `aoc.Mul`/`aoc.Sub` and
-per-operation results; the overflow fallback alone keeps every answer exact. Columns are now
-assigned in one pass and `pivotRow`/`occurs` are sized up front, which saves memory (636 →
-472 kB); the extra allocations are the small `added` slices that `sparseRow.sub` returns so that
-the caller records the new occurrences. The naive version now finds
-its pivot with `slices.Min(slices.Collect(maps.Keys(...)))`: 10.8–10.9 ms, 3.36 MB, 129,600
-allocations (it was 10.9 ms, 3.4 MB, 128,000).
-
-**Rejected: `*big.Rat` in the optimised version.** Keeping the interned columns, sparse rows and
-occurrence lists but storing `*big.Rat` coefficients would remove the int fractions and the
-fallback altogether. It ran at 2.16–2.20 ms (alternating with the int version at 365–395 µs, load
-≈ 9–11): 5.7× slower and over a millisecond, because `math/big` allocates on almost every
-operation (120,990 allocations, close to the naive 128,000). We would have taken the simpler code
-within about 2× of the int version; at 5.7× the int fractions stay.
-
-The third row is a lesson from the profile: `parseLine` built its "not an instruction" error
-(`fmt.Errorf` + `%q`) for **every** line, just in case, which was a third of all allocations.
+Earlier steps of the incremental version, measured under load: the parse error built only on
+failure (a third of all allocations had been a `fmt.Errorf` per line, just in case), terms in a
+`[3]term` array, then `aoc.Mul`/`Sub` instead of hand-written checks. Rejected then: the same
+structure with `*big.Rat` entries, 5.7× slower because `math/big` allocates on almost every
+operation.
 
 ## Profiling
 
-`make profile DAY=07`:
+`make profile DAY=07` (before the shared reference):
 
 - **CPU:** half of the samples are the runtime (`kevent`, `madvise`: garbage collection, mostly
   of the naive version's `big.Rat`s). Of the code: string-keyed map access
   (`mapaccess2_faststr`, `memHashAES`: the naive rows and the name interning), map iteration
   (the naive scans of all pivots), `gcd`.
-- **Heap** (`alloc_space`): before the fix above, `aoc.Inputf`/`fmt.Errorf` were 16 % of all
-  bytes; now the largest allocators are `math/big` (`nat.make`, naive), the optimised rows
-  (`eliminate`) and `strings.Fields` in the parser.
+- **Heap** (`alloc_space`): the largest allocators are `math/big` (`nat.make`, naive), the
+  optimised rows and `strings.Fields` in the parser.
 
 ## Tests
 
@@ -119,13 +109,13 @@ thirds: no integer answer), consistent duplicates, self-references (`SHOVEL betw
 A`, `between A and A`, a zero offset from itself), sign forms; contradictions (also one far from
 the target) are `ErrInput`; missing, free and half-integer targets and empty input are
 `ErrNoAnswer`; `\r\n` and blank lines; twelve malformed lines (one a coordinate beyond int64);
-values beyond int64 (a doubling chain to 2⁷⁰ and a halving chain to 2⁻⁷⁰, where the test also
-checks that the int elimination really overflows and the fallback answers) and coordinates at
-both ends of the int64 range; 300 random instruction sets (mostly true, sometimes
-a lie, so all three outcomes occur) where the optimised versions must agree with the naive ones
-(`rand.NewPCG(2026, 7)`), and the accepted answers on the real input (skipped without it).
+values beyond int64 (a doubling chain to 2⁷⁰ and a halving chain to 2⁻⁷⁰: the naive version
+answers, the reference reports the overflow) and coordinates at both ends of the int64 range; a
+15,000-name chain resolved only at the end (linear, no recursion); 300 random instruction sets
+(mostly true, sometimes a lie, so all three outcomes occur) where the reference must agree with
+the naive version (`rand.NewPCG(2026, 7)`), and the accepted answers on the real input (skipped
+without it).
 
 Integer range: any coordinate that fits in an `int` (64-bit) is accepted; larger ones are
-malformed input. Intermediate fractions are exact in any case: `int` with overflow checks
-(`aoc.Mul`/`aoc.Sub`), `math/big` after an overflow; the answer is printed from whichever
-succeeded.
+malformed input. Intermediate fractions are checked `int64` pairs; an overflow, or a coordinate of
+`math.MinInt` that has to be negated, is `aoc.ErrUnsupported`.

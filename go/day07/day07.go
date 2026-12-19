@@ -4,7 +4,6 @@
 package day07
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -136,7 +135,8 @@ func pair(s string) (x, y int, ok bool) {
 	return x, y, err1 == nil && err2 == nil
 }
 
-// naive is Gauss–Jordan elimination with math/big rationals over rows keyed by name. Each
+// naive is Gauss–Jordan elimination with math/big rationals over rows keyed by name: exact, so it
+// stays as the test oracle for the int64 reference (which reports an overflow instead). Each
 // equation is first reduced by the pivot rows found so far; if nothing is left it must read 0 = 0
 // (otherwise the instructions contradict each other), else one of its names becomes a new pivot
 // and is eliminated from every other pivot row. At the end each pivot row reads
@@ -214,116 +214,142 @@ func point(x, y *big.Rat) (string, error) {
 	return fmt.Sprintf("%s,%s", x.Num(), y.Num()), nil
 }
 
-// locate is the optimised version: the same Gauss–Jordan elimination, but names are interned to
-// column indices, rows are short slices of (column, fraction) with int fractions, a new equation is
-// reduced only by the pivots of its own names, and every column keeps the list of pivot rows it
-// occurs in, so a new pivot is eliminated only from the rows that hold it (the naive version scans
-// every pivot row twice per equation). Should a fraction overflow, it falls back to the math/big
-// version.
+// locate is the reference: elimination with lazy back-substitution (the scheme of the Ruby port,
+// shared by every port). Names are interned to columns; each pivot row is a short list of
+// (column, fraction) terms in insertion order, so the work never depends on map order.
+//
+//   - Forward: every new equation has all existing pivots substituted (substitutePivots), then
+//     a name with coefficient ±1 becomes its pivot if there is one (dividing by ±1 keeps integers
+//     integers), and the row is scaled so that coefficient is 1. Earlier rows are not touched.
+//   - An equation that reduces to 0 = 0 adds nothing; 0 = something else is a contradiction.
+//   - At the end only the target's row is brought up to date. A row mentions only names that
+//     were free when it was added; those that became pivots later are substituted from their own
+//     rows, which are first brought up to date in place, so every row is updated at most once.
+//
+// The fractions are checked int64 pairs: an overflow is aoc.ErrOverflow (unsupported).
 func locate(input, target string) (string, error) {
 	eqs, err := parse(input)
 	if err != nil {
 		return "", err
 	}
-	answer, err := eliminate(eqs, target)
-	if errors.Is(err, errFracOverflow) {
-		return naive(input, target)
+	index := map[string]int{}
+	rows := []*row{} // column -> its pivot row, nil while the name is free
+	for _, eq := range eqs {
+		r := &row{x: frac{eq.rx, 1}, y: frac{eq.ry, 1}}
+		for _, t := range eq.terms() {
+			col, ok := index[t.name]
+			if !ok {
+				col = len(rows)
+				index[t.name] = col
+				rows = append(rows, nil)
+			}
+			r.terms = append(r.terms, entry{col, frac{t.coef, 1}})
+		}
+		if err := substitutePivots(r, rows, -1); err != nil {
+			return "", err
+		}
+		if len(r.terms) == 0 {
+			if r.x.n != 0 || r.y.n != 0 {
+				return "", aoc.Inputf("the instructions contradict each other")
+			}
+			continue
+		}
+		pivot, err := r.makePivot()
+		if err != nil {
+			return "", err
+		}
+		rows[pivot] = r
 	}
-	return answer, err
+	col, ok := index[target]
+	if !ok || rows[col] == nil {
+		return "", aoc.ErrNoAnswer // never mentioned, or free to move
+	}
+	r := rows[col]
+	if err := substitutePivots(r, rows, col); err != nil {
+		return "", err
+	}
+	if len(r.terms) != 1 || r.x.d != 1 || r.y.d != 1 {
+		return "", aoc.ErrNoAnswer // free to move, or between integer points
+	}
+	return fmt.Sprintf("%d,%d", r.x.n, r.y.n), nil
 }
 
-// errFracOverflow tells locate to fall back to the math/big version; it never leaves the package.
-var errFracOverflow = errors.New("fraction overflow")
+// row is one equation Σ c·column = (x, y); a pivot row has coefficient 1 at its pivot.
+type row struct {
+	terms []entry
+	x, y  frac
+}
 
 type entry struct {
 	col int
 	c   frac
 }
 
-type sparseRow struct {
-	entries []entry
-	x, y    frac
-}
-
-func eliminate(eqs []equation, target string) (string, error) {
-	// Columns first, in one pass: cols[k] are the columns of eqs[k]'s terms.
-	index := make(map[string]int, len(eqs))
-	cols := make([][3]int, len(eqs))
-	for k, eq := range eqs {
-		for j, t := range eq.terms() {
-			c, ok := index[t.name]
-			if !ok {
-				c = len(index)
-				index[t.name] = c
-			}
-			cols[k][j] = c
-		}
+// substitutePivots replaces every pivot in r except own (r's own pivot, or -1) with that pivot's
+// row. A pivot row that still mentions newer pivots is brought up to date first, in place, so
+// the next reader finds it done. An explicit stack instead of recursion: a chain of stale rows
+// can be as long as the input.
+func substitutePivots(r *row, rows []*row, own int) error {
+	type frame struct {
+		r     *row
+		pivot int
 	}
-	rows := make([]sparseRow, 0, len(eqs))
-	pivotRow := make([]int, len(index)) // column -> its pivot row, -1 if not a pivot
-	for c := range pivotRow {
-		pivotRow[c] = -1
-	}
-	occurs := make([][]int32, len(index)) // column -> pivot rows that may hold it (stale entries allowed)
-	for k, eq := range eqs {
-		r := sparseRow{entries: make([]entry, 0, 4), x: frac{eq.rx, 1}, y: frac{eq.ry, 1}}
-		for j, t := range eq.terms() {
-			r.entries = append(r.entries, entry{cols[k][j], frac{t.coef, 1}})
-		}
-		// Reduce by the existing pivots. Pivot rows hold no other pivot column, so the pivot
-		// columns among the equation's own terms are all there is to remove.
-		for _, c := range cols[k][:eq.n] {
-			if pi := pivotRow[c]; pi >= 0 {
-				if f := r.coef(c); f.n != 0 {
-					if _, ok := r.sub(&rows[pi], f); !ok {
-						return "", errFracOverflow
-					}
-				}
+	stack := []frame{{r, own}}
+	for len(stack) > 0 {
+		top := stack[len(stack)-1]
+		stale := -1
+		for _, e := range top.r.terms {
+			if e.col != top.pivot && rows[e.col] != nil {
+				stale = e.col
+				break
 			}
 		}
-		if len(r.entries) == 0 {
-			if r.x.n != 0 || r.y.n != 0 {
-				return "", aoc.Inputf("the instructions contradict each other")
-			}
+		if stale >= 0 {
+			stack = append(stack, frame{rows[stale], stale}) // update that row first
 			continue
 		}
-		if !r.normalise() {
-			return "", errFracOverflow
-		}
-		pivot, ri := r.entries[0].col, len(rows)
-		rows = append(rows, r)
-		for _, e := range r.entries[1:] {
-			occurs[e.col] = append(occurs[e.col], int32(ri))
-		}
-		for _, pi := range occurs[pivot] {
-			p := &rows[pi]
-			if f := p.coef(pivot); f.n != 0 {
-				added, ok := p.sub(&rows[ri], f)
-				if !ok {
-					return "", errFracOverflow
-				}
-				for _, c := range added {
-					occurs[c] = append(occurs[c], pi)
-				}
+		// top mentions free names only: substitute it where it was found.
+		stack = stack[:len(stack)-1]
+		if len(stack) > 0 {
+			if !stack[len(stack)-1].r.cancel(top.pivot, top.r) {
+				return aoc.ErrOverflow
 			}
 		}
-		occurs[pivot] = nil
-		pivotRow[pivot] = ri
 	}
-	c, found := index[target]
-	if !found || pivotRow[c] < 0 || len(rows[pivotRow[c]].entries) != 1 {
-		return "", aoc.ErrNoAnswer // never mentioned, or free to move
+	return nil
+}
+
+// cancel subtracts the multiple of p (coefficient 1 at pivot) that removes pivot from r; false
+// on overflow.
+func (r *row) cancel(pivot int, p *row) bool {
+	f := r.coef(pivot)
+	if f.n == 0 {
+		return true
 	}
-	r := rows[pivotRow[c]]
-	if r.x.d != 1 || r.y.d != 1 {
-		return "", aoc.ErrNoAnswer
+	ok := true
+	for _, pe := range p.terms {
+		i := slices.IndexFunc(r.terms, func(e entry) bool { return e.col == pe.col })
+		if i < 0 {
+			i = len(r.terms)
+			r.terms = append(r.terms, entry{pe.col, frac{0, 1}})
+		}
+		if r.terms[i].c, ok = subMul(r.terms[i].c, f, pe.c); !ok {
+			return false
+		}
+		if r.terms[i].c.n == 0 {
+			r.terms = slices.Delete(r.terms, i, i+1)
+		}
 	}
-	return fmt.Sprintf("%d,%d", r.x.n, r.y.n), nil
+	if r.x, ok = subMul(r.x, f, p.x); !ok {
+		return false
+	}
+	r.y, ok = subMul(r.y, f, p.y)
+	return ok
 }
 
 // coef is the coefficient of col in the row (0 when absent).
-func (r *sparseRow) coef(col int) frac {
-	for _, e := range r.entries {
+func (r *row) coef(col int) frac {
+	for _, e := range r.terms {
 		if e.col == col {
 			return e.c
 		}
@@ -331,35 +357,20 @@ func (r *sparseRow) coef(col int) frac {
 	return frac{0, 1}
 }
 
-// sub sets r -= f·p and returns the columns that are new in r; false on overflow.
-func (r *sparseRow) sub(p *sparseRow, f frac) (added []int, ok bool) {
-	for _, pe := range p.entries {
-		i := slices.IndexFunc(r.entries, func(e entry) bool { return e.col == pe.col })
-		if i < 0 {
-			i = len(r.entries)
-			r.entries = append(r.entries, entry{pe.col, frac{0, 1}})
-			added = append(added, pe.col)
-		}
-		if r.entries[i].c, ok = subMul(r.entries[i].c, f, pe.c); !ok {
-			return nil, false
-		}
-		if r.entries[i].c.n == 0 {
-			r.entries = slices.Delete(r.entries, i, i+1)
-		}
+// makePivot picks the row's pivot, the first name with coefficient ±1 or else the first name,
+// and scales the row so that its coefficient is 1.
+func (r *row) makePivot() (int, error) {
+	i := slices.IndexFunc(r.terms, func(e entry) bool { return e.c.d == 1 && (e.c.n == 1 || e.c.n == -1) })
+	if i < 0 {
+		i = 0
 	}
-	if r.x, ok = subMul(r.x, f, p.x); !ok {
-		return nil, false
+	c := r.terms[i].c
+	if c == (frac{1, 1}) {
+		return r.terms[i].col, nil
 	}
-	r.y, ok = subMul(r.y, f, p.y)
-	return added, ok
-}
-
-// normalise divides the row by its first coefficient, which makes it the pivot; false on
-// overflow.
-func (r *sparseRow) normalise() bool {
-	inv, ok := newFrac(r.entries[0].c.d, r.entries[0].c.n)
-	for i := 0; ok && i < len(r.entries); i++ {
-		r.entries[i].c, ok = mul(r.entries[i].c, inv)
+	inv, ok := newFrac(c.d, c.n)
+	for j := 0; ok && j < len(r.terms); j++ {
+		r.terms[j].c, ok = mul(r.terms[j].c, inv)
 	}
 	if ok {
 		r.x, ok = mul(r.x, inv)
@@ -367,7 +378,10 @@ func (r *sparseRow) normalise() bool {
 	if ok {
 		r.y, ok = mul(r.y, inv)
 	}
-	return ok
+	if !ok {
+		return 0, aoc.ErrOverflow
+	}
+	return r.terms[i].col, nil
 }
 
 // frac is an exact fraction n/d with d > 0 and gcd(n, d) = 1. The operations report whether the

@@ -1,7 +1,6 @@
 package day07
 
 import (
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"strings"
@@ -105,8 +104,10 @@ func name(prefix string, k int) string {
 }
 
 func TestHugeIntermediateValues(t *testing.T) {
+	naive, reference := aoctest.One("naive", PartOneNaive), aoctest.One("reference", PartOne)
 	// A_k = 2·A_{k−1} − B: A_70 = 1 − 2^70, C_70 = 2^70 − 1 symmetrically, both far beyond int64,
-	// and SHOVEL halfway between them at 0.
+	// and SHOVEL halfway between them at 0. The exact naive version finds it; the int64
+	// reference reports the overflow (unsupported) instead of a wrong value.
 	var b strings.Builder
 	b.WriteString("A is at 0,0\nB is at 1,0\nD is at -1,0\nCAAA is at 0,0\nAAAA is at 0,0\n")
 	for k := 1; k <= 70; k++ {
@@ -114,8 +115,8 @@ func TestHugeIntermediateValues(t *testing.T) {
 		fmt.Fprintf(&b, "%s is between %s and D\n", name("C", k-1), name("C", k))
 	}
 	fmt.Fprintf(&b, "SHOVEL is between %s and %s\n", name("A", 70), name("C", 70))
-	partOne.Expect(t, b.String(), "0,0")
-	expectOverflow(t, b.String())
+	naive.Expect(t, b.String(), "0,0")
+	reference.ExpectErr(t, b.String(), aoc.ErrUnsupported)
 	// Halving 70 times instead: the denominator 2^70 overflows too; no integer answer.
 	b.Reset()
 	b.WriteString("AAAA is at 0,0\nB is at 1,0\n")
@@ -123,24 +124,26 @@ func TestHugeIntermediateValues(t *testing.T) {
 		fmt.Fprintf(&b, "%s is between %s and B\n", name("A", k), name("A", k-1))
 	}
 	fmt.Fprintf(&b, "SHOVEL is +0,+0 from %s\n", name("A", 70))
-	partOne.ExpectErr(t, b.String(), aoc.ErrNoAnswer)
-	expectOverflow(t, b.String())
-	// Any int64 coordinate is accepted.
-	partOne.Expect(t, "A is at 9223372036854775807,-9223372036854775808\nSHOVEL is +0,+0 from A",
-		"9223372036854775807,-9223372036854775808")
+	naive.ExpectErr(t, b.String(), aoc.ErrNoAnswer)
+	reference.ExpectErr(t, b.String(), aoc.ErrUnsupported)
+	// Any int64 coordinate is accepted; the reference cannot negate the most negative one.
+	partOne.Expect(t, "A is at 9223372036854775807,-9223372036854775807\nSHOVEL is +0,+0 from A",
+		"9223372036854775807,-9223372036854775807")
+	naive.Expect(t, "A is at 0,-9223372036854775808\nSHOVEL is +0,+0 from A", "0,-9223372036854775808")
+	reference.ExpectErr(t, "A is at 0,-9223372036854775808\nSHOVEL is +0,+0 from A", aoc.ErrUnsupported)
 }
 
-// expectOverflow checks that the int elimination gives up on input (so the test above really runs
-// the fallback).
-func expectOverflow(t *testing.T, input string) {
-	t.Helper()
-	eqs, err := parse(input)
-	if err != nil {
-		t.Fatal(err)
+func TestLongChainStaysLinear(t *testing.T) {
+	// Each name is an offset from the next one and the last is fixed at the end: the lazy scheme
+	// substitutes every row once when SHOVEL (the first) is read, without recursion.
+	const n = 15000 // name() has three letters: at most 26³ names
+	var b strings.Builder
+	fmt.Fprintf(&b, "SHOVEL is +1,+0 from %s\n", name("A", 0))
+	for k := 1; k < n; k++ {
+		fmt.Fprintf(&b, "%s is +1,+0 from %s\n", name("A", k-1), name("A", k))
 	}
-	if _, err := eliminate(eqs, "SHOVEL"); !errors.Is(err, errFracOverflow) {
-		t.Errorf("eliminate: %v, want errFracOverflow", err)
-	}
+	fmt.Fprintf(&b, "%s is at 0,0\n", name("A", n-1))
+	aoctest.One("reference", PartOne).Expect(t, b.String(), fmt.Sprintf("%d,0", n))
 }
 
 func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
