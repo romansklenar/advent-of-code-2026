@@ -13,8 +13,15 @@ and a robot starts on a red one. The input is a program, one line of colour lett
 letter the robot moves forward to the next waypoint of that colour (1–5 steps, or a full lap of 6
 for its own colour). Part one: the total distance. Part two: the program may be reordered, and the
 robot always takes the remaining instruction that moves it farthest; the total distance again.
-An empty program has no answer (`aoc.ErrNoAnswer`); any other character is malformed input
-(`aoc.ErrInput`).
+ASCII whitespace (space, tab, `\n`, `\r`, form feed) is skipped anywhere in the program; an empty
+program travels 0 in both parts (an empty sum); any other character is malformed input
+(`aoc.ErrInput`), a vertical tab or a Unicode space included.
+
+**Shared contract (2026-12-19).** For the same-algorithm benchmark (`../../docs/algorithms.md`)
+every port reads the program the same way. Go used to trim the program and reject whitespace
+inside it, and an empty program had no answer (`aoc.ErrNoAnswer`); now whitespace is skipped
+anywhere (as in Rust, Ruby and Rattle) and the empty program travels 0. The algorithms did not
+change: every port already used the per-letter distance and the closed form.
 
 ## The Go solution
 
@@ -22,8 +29,8 @@ A table `step[a][b] = (b − a + 5) mod 6 + 1` gives the distance from colour `a
 
 - **Part one, naive** (`PartOneNaive`): parse the program into a `[]byte` of colour indices, then
   walk the ribbon one waypoint at a time until the colour matches. O(6n).
-- **Part one, optimised** (`PartOne`): one pass over the trimmed string, byte → colour through a
-  `[256]int8` table and `step` for the distance. O(n), no allocation.
+- **Part one, optimised** (`PartOne`): one pass over the input, byte → colour (or whitespace, to
+  skip) through a `[256]int8` table and `step` for the distance. O(n), no allocation.
 - **Part two, naive** (`PartTwoNaive`): count the colours (`tally`), then simulate: at every
   step try the six colours and take the farthest one still available. O(6n).
 - **Part two, optimised** (`PartTwo`): count the colours with the same `tally` (one pass through
@@ -52,8 +59,8 @@ A table `step[a][b] = (b − a + 5) mod 6 + 1` gives the distance from colour `a
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem
--count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem -count 3`, load average ≈ 20 (other
+agents running in parallel), so **provisional**:
 
 | Version | Part one | Part two | Memory | Allocations |
 |---|---|---|---|---|
@@ -67,7 +74,7 @@ none; the optimised one stayed at 0.88–0.90 µs (alternating runs, load ≈ 7.
 The closed form against the block walk, test binaries built before and after the change and run
 alternately (`-bench PartTwo/optimised -count 3`, three rounds each, load 6.1 → 5.9): block walk
 836–850 ns, closed form 830–871 ns with one outlier at 926 ns, 0 B and 0 allocations both. No
-measurable difference: counting the ~1,000 bytes dominates both, the formula is kept because it is
+measurable difference: counting the bytes dominates both, the formula is kept because it is
 shorter and says why the answer is what it is.
 
 The first optimised version reused the naive parser (`[]byte` copy of the program, 1 allocation):
@@ -75,6 +82,10 @@ The first optimised version reused the naive parser (`[]byte` copy of the progra
 ≈ 6). Reading the string through the byte table instead removed the allocation and most of the
 time. For comparison: Rust 0.85 µs / 0.84 µs, Ruby + YJIT 9.9 µs / 1.45 µs (final versions, their
 docs).
+
+After the shared contract (whitespace skipped anywhere, the empty program 0), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one 0.66 µs (0.55–0.62 µs before), part two 0.91–0.92 µs (0.88–0.96 µs before), still
+0 B and 0 allocations: the table lookup now also marks whitespace, so the loop has one more
+compare per byte.
 
 ## Profiling
 
@@ -88,9 +99,9 @@ buffers: the solution allocates nothing.
 ## Tests
 
 `go test ./day02 -v`: the example from `data/examples` for each part (both versions), the further
-examples from the statement (three for part one, four for part two), an empty program
-(`ErrNoAnswer`), single instructions (r, o, v), surrounding whitespace and `\r\n`, other characters
-rejected (`x`, capitals, inner spaces and newlines, non-ASCII), 300 random programs over random
+examples from the statement (three for part one, four for part two), an empty program (0),
+single instructions (r, o, v), ASCII whitespace around and inside the program, other characters
+rejected (`x`, capitals, a vertical tab, a no-break space, non-ASCII), 300 random programs over random
 subsets of the colours where the optimised versions must agree with the naive ones, and the
 accepted answers on the real input (skipped without it).
 

@@ -38,10 +38,10 @@ func TestMoreExamplesPartTwo(t *testing.T) {
 	}
 }
 
-func TestEmptyProgramHasNoAnswer(t *testing.T) {
+func TestEmptyProgramTravelsZero(t *testing.T) {
 	for _, input := range []string{"", "\n", " \r\n"} {
-		partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
-		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partOne.Expect(t, input, 0)
+		partTwo.Expect(t, input, 0)
 	}
 }
 
@@ -53,13 +53,16 @@ func TestSingleInstruction(t *testing.T) {
 	}
 }
 
-func TestToleratesSurroundingWhitespaceAndCRLF(t *testing.T) {
+func TestSkipsASCIIWhitespaceAnywhere(t *testing.T) {
 	partOne.Expect(t, "  obbvb\r\n", 16)
+	partOne.Expect(t, "ob b\tv\fb", 16)
 	partTwo.Expect(t, "\nrybryb\r\n", 32)
+	partTwo.Expect(t, "ryb\r\nryb", 32)
 }
 
 func TestRejectsOtherCharacters(t *testing.T) {
-	for _, input := range []string{"roxgb", "ROY", "ro yg", "ro\ngb", "rö"} {
+	// A vertical tab and a no-break space are not skipped (ASCII whitespace only, as elsewhere).
+	for _, input := range []string{"roxgb", "ROY", "ro\vyg", "ro\u00a0gb", "rö"} {
 		partOne.ExpectErr(t, input, aoc.ErrInput)
 		partTwo.ExpectErr(t, input, aoc.ErrInput)
 	}

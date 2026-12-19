@@ -12,18 +12,18 @@ import (
 
 const colours = "roygbv"
 
-// PartOne is the distance the program takes the robot, starting at a red waypoint.
-// Allocation-free: it reads the trimmed string byte by byte through the colourOf table.
+// PartOne is the distance the program takes the robot, starting at a red waypoint (0 for an
+// empty program). Allocation-free: it reads the input byte by byte through the colourOf table,
+// skipping ASCII whitespace anywhere.
 func PartOne(input string) (int, error) {
-	program := strings.TrimSpace(input)
-	if program == "" {
-		return 0, aoc.ErrNoAnswer
-	}
 	total, at := 0, 0
-	for i := range len(program) {
-		c := colourOf[program[i]]
+	for i := range len(input) {
+		c := colourOf[input[i]]
+		if c == space {
+			continue
+		}
 		if c < 0 {
-			return 0, notAColour(program, i)
+			return 0, notAColour(input, i)
 		}
 		total += step[at][c]
 		at = int(c)
@@ -32,7 +32,8 @@ func PartOne(input string) (int, error) {
 }
 
 // PartTwo is the distance after the greedy reordering, in closed form: 6n minus (6 − c) for the
-// first colour c after red (o = 1 … v = 5) that the program contains, or 6n when it is all red.
+// first colour c after red (o = 1 … v = 5) that the program contains, or 6n when it is all red
+// (0 when it is empty).
 // Why: the robot first uses up its own colour (6 each), then always jumps to the colour just
 // behind it that is still left (5 is the farthest a different colour can be) and uses that one up,
 // so it visits the colours present in the order r, v, b, g, y, o. Every instruction costs 6 except
@@ -108,13 +109,23 @@ var step = func() (t [6][6]int) {
 	return t
 }()
 
-// colourOf maps a byte to its colour index 0–5, or -1 for anything else.
+// whitespace is skipped anywhere in the program: ASCII space, tab, newline, carriage return and
+// form feed (Rust's is_ascii_whitespace); a vertical tab or a Unicode space is malformed.
+const whitespace = " \t\n\r\f"
+
+// space marks whitespace in colourOf.
+const space = -2
+
+// colourOf maps a byte to its colour index 0–5, space for whitespace, or -1 for anything else.
 var colourOf = func() (t [256]int8) {
 	for i := range t {
 		t[i] = -1
 	}
 	for c := range len(colours) {
 		t[colours[c]] = int8(c)
+	}
+	for i := range len(whitespace) {
+		t[whitespace[i]] = space
 	}
 	return t
 }()
@@ -123,35 +134,35 @@ func notAColour(program string, i int) error {
 	return aoc.Inputf("not a colour at %d: %q", i, program[i])
 }
 
-// parse (for PartOneNaive) turns the trimmed program into colour indices 0–5; any byte other
-// than roygbv is malformed, an empty program has no answer.
+// parse (for PartOneNaive) turns the program into colour indices 0–5, without the whitespace;
+// any byte other than roygbv is malformed.
 func parse(input string) ([]byte, error) {
-	program := []byte(strings.TrimSpace(input))
-	if len(program) == 0 {
-		return nil, aoc.ErrNoAnswer
-	}
-	for i, ch := range program {
+	program := make([]byte, 0, len(input))
+	for i := range len(input) {
+		ch := input[i]
+		if strings.IndexByte(whitespace, ch) >= 0 {
+			continue
+		}
 		c := strings.IndexByte(colours, ch)
 		if c < 0 {
-			return nil, notAColour(string(program), i)
+			return nil, notAColour(input, i)
 		}
-		program[i] = byte(c)
+		program = append(program, byte(c))
 	}
 	return program, nil
 }
 
-// tally counts the instructions of each colour (both part-two versions). It reads the trimmed
-// string through the colourOf table, so it allocates nothing; an empty program has no answer.
+// tally counts the instructions of each colour (both part-two versions). It reads the input
+// through the colourOf table, so it allocates nothing.
 func tally(input string) ([6]int, error) {
 	var counts [6]int
-	program := strings.TrimSpace(input)
-	if program == "" {
-		return counts, aoc.ErrNoAnswer
-	}
-	for i := range len(program) {
-		c := colourOf[program[i]]
+	for i := range len(input) {
+		c := colourOf[input[i]]
+		if c == space {
+			continue
+		}
 		if c < 0 {
-			return counts, notAColour(program, i)
+			return counts, notAColour(input, i)
 		}
 		counts[c]++
 	}
