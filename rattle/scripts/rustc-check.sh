@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# A quick local check, before the Rattle compiler sees the code: each day is written in Rattle's
+# Rust dialect, which is close enough to Rust that plain `rustc` compiles it once the first line,
+# `#![dialect(Rust)]`, is dropped. This runs the day's tests and compares its answers on the real
+# input with data/answers.txt (it prints only ok/WRONG, never an answer).
+# It proves nothing about Rattle: scripts/check.sh is the real build.
+#
+#   scripts/rustc-check.sh 01 02     some days (default: every day)
+set -euo pipefail
+
+port=$(cd "$(dirname "$0")/.." && pwd)
+data=${AOC_DATA:-$port/../data}
+# In a git worktree the gitignored inputs live in the main checkout.
+[ -f "$data/answers.txt" ] || data="$(cd "$port" && cd "$(git rev-parse --git-common-dir)/.." && pwd)/data"
+work=${TMPDIR:-/tmp}/rattle-rustc
+mkdir -p "$work"
+
+if [ $# -gt 0 ]; then days=("$@"); else
+  days=()
+  for dir in "$port"/day??; do days+=("${dir##*/day}"); done
+fi
+
+status=0
+for d in "${days[@]}"; do
+  src="$port/day$d/src/main.rt"
+  head -1 "$src" | grep -q '^#!\[dialect(Rust)\]$' || { echo "day $d: first line is not #![dialect(Rust)]"; status=1; continue; }
+  tail -n +2 "$src" > "$work/day$d.rs"
+  rustc --edition 2024 -O --test -o "$work/day$d-test" "$work/day$d.rs"
+  "$work/day$d-test" -q > "$work/day$d-test.log" 2>&1 || { cat "$work/day$d-test.log"; echo "day $d: tests FAILED"; status=1; continue; }
+  echo "day $d: $(grep -E '^test result' "$work/day$d-test.log")"
+  rustc --edition 2024 -O -o "$work/day$d" "$work/day$d.rs"
+  if [ ! -f "$data/inputs/$d.txt" ]; then echo "day $d: no input"; continue; fi
+  start=$(date +%s%N 2>/dev/null || echo 0)
+  "$work/day$d" < "$data/inputs/$d.txt" > "$work/day$d.out" || true
+  end=$(date +%s%N 2>/dev/null || echo 0)
+  while read -r day part answer; do
+    got=$(awk -v d="$day" -v p="$part" '$1 == d && $2 == p { $1 = $2 = ""; sub(/^  /, ""); print }' "$work/day$d.out")
+    if [ "$got" = "$answer" ]; then echo "day $day part $part: ok"
+    elif [ -z "$got" ]; then echo "day $day part $part: MISSING"; status=1
+    else echo "day $day part $part: WRONG"; status=1
+    fi
+  done < <(grep -E "^$d " "$data/answers.txt")
+  [ "$start" != 0 ] && echo "day $d: $(( (end - start) / 1000000 )) ms (rustc -O, whole process)"
+done
+exit $status
