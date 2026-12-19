@@ -14,9 +14,11 @@ not an integer: malformed input (`Error::Input`); a product beyond `i64`: `Error
 
 ## The Rattle solution
 
-Both parts count the IDs in a `HashMap<i64, usize>`, turn it into `(count, id)` pairs and sort them:
+Both parts parse each word and tally it straight into a `HashMap<i64, usize>` (a word that is not
+an integer stops with `Error::Input` through `map_err` and `?`), turn the map into `(count, id)`
+pairs and sort them:
 part one by count descending and then ID ascending, part two by the tuple's natural order. The
-product of the first three uses `checked_mul`. O(n + k log k) for n lines and k distinct IDs.
+product of the first three uses `checked_mul` with `ok_or_else`. O(n + k log k) for n lines and k distinct IDs.
 
 The file is in the Rust dialect, so it is plain Rust apart from the first line: the same code
 compiles with `rustc` (`scripts/rustc-check.sh 01`), which checks the logic against the examples and
@@ -31,5 +33,5 @@ the accepted answer before the Rattle compiler sees it.
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
   proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
   runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
-  (n2-standard-32); provisional, not a benchmark.
+- Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
+  provisional, not a benchmark.

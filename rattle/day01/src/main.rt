@@ -16,24 +16,16 @@ enum Error {
     Unsupported(String),
 }
 
-fn parse(input: &str) -> Result<Vec<i64>, Error> {
-    let mut ids = Vec::new();
-    for word in input.split_whitespace() {
-        match word.parse::<i64>() {
-            Ok(id) => ids.push(id),
-            Err(_) => return Err(Error::Input(format!("not an integer: {word:?}"))),
-        }
-    }
-    Ok(ids)
-}
-
 /// Each distinct ID with its count, as `(count, id)` pairs in no particular order.
-fn counts(ids: &[i64]) -> Vec<(usize, i64)> {
+fn counts(input: &str) -> Result<Vec<(usize, i64)>, Error> {
     let mut by_id: HashMap<i64, usize> = HashMap::new();
-    for &id in ids {
+    for word in input.split_whitespace() {
+        let id: i64 = word
+            .parse()
+            .map_err(|_| Error::Input(format!("not an integer: {word:?}")))?;
         *by_id.entry(id).or_insert(0) += 1;
     }
-    by_id.into_iter().map(|(id, count)| (count, id)).collect()
+    Ok(by_id.into_iter().map(|(id, count)| (count, id)).collect())
 }
 
 /// The product of the first three IDs once `pairs` is sorted.
@@ -43,23 +35,22 @@ fn product_of_first_three(pairs: &[(usize, i64)]) -> Result<i64, Error> {
     }
     let mut product: i64 = 1;
     for &(_, id) in &pairs[..3] {
-        product = match product.checked_mul(id) {
-            Some(p) => p,
-            None => return Err(Error::Unsupported("the product overflows i64".to_string())),
-        };
+        product = product
+            .checked_mul(id)
+            .ok_or_else(|| Error::Unsupported("the product overflows i64".to_string()))?;
     }
     Ok(product)
 }
 
 fn part_one(input: &str) -> Result<i64, Error> {
-    let mut pairs = counts(&parse(input)?);
+    let mut pairs = counts(input)?;
     // Most frequent first; equal counts by the smaller ID.
     pairs.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     product_of_first_three(&pairs)
 }
 
 fn part_two(input: &str) -> Result<i64, Error> {
-    let mut pairs = counts(&parse(input)?);
+    let mut pairs = counts(input)?;
     // Least frequent first; equal counts by the smaller ID.
     pairs.sort();
     product_of_first_three(&pairs)
