@@ -38,6 +38,12 @@ on an x86-64 Linux VM:
   checks out Rattle at a pinned commit and bootstraps the compiler. It writes `~/DONE` or
   `~/FAILED` when it ends.
 - `rattle/vm.env` (gitignored, from `scripts/vm.env.example`) names the VM for the scripts.
+- The built VM is kept as an image in the family `aoc-rattle` (Rattle `3237c14` bootstrapped, its
+  Bazel cache, and the Go, Ruby, Rust and Spinel toolchains), so a new VM needs no bootstrap:
+  `gcloud compute instances create "$RATTLE_VM" --project "$RATTLE_PROJECT" --zone "$RATTLE_ZONE"
+  --image-family aoc-rattle --machine-type n2-standard-32 --subnet default --shielded-secure-boot
+  --metadata enable-oslogin=TRUE --no-service-account --no-scopes --max-run-duration 6h
+  --instance-termination-action STOP`. Its home folder holds the inputs (`~/aoc`, `~/bench`).
 - The inputs go to the VM; `data/answers.txt` and the puzzle texts never do. Answers are compared
   on this machine.
 
