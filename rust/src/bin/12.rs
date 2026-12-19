@@ -1,13 +1,8 @@
 //! Day 12: Unfathomable Workshop. Algorithm and measurements: `docs/day12.md`.
 //!
-//! The shared reference algorithm (`../docs/algorithms.md`, the Go/Rattle model): a block of
-//! level 0 is a single cell of a mundane tile, and a block of level L is an n × n grid of level
-//! L − 1 blocks (level 1: a tile). Each block has a door in the middle of each side. A cell's
-//! four doors are 0 apart (floor) or unreachable (wall). If no border door off a side's middle
-//! connects to another border door, a block of any level is described by a 4 × 4 matrix of
-//! distances between its four middle doors, computed from the matrices one level down by
-//! Dijkstra. Every block that is built is checked for that property; otherwise the input is
-//! refused (unsupported, `None`).
+//! Reference: every block, from a single tile cell up to the workshop, is a 4 × 4 matrix of
+//! distances between its middle doors, built bottom up by Dijkstra; a block passable through a
+//! door off a side's middle is refused (`None`).
 advent_of_code::solution!(12, 1);
 
 use std::cmp::Reverse;
@@ -333,8 +328,7 @@ fn build(s: &Schematic, room: usize, level: usize) -> Vec<Vec<bool>> {
     map
 }
 
-/// The first straightforward version, kept as the test oracle: build the whole map after
-/// `expansions` expansions and walk it by BFS from every floor cell of the left column to any of
+/// Naive twin (test oracle): build the whole map after `expansions` expansions and walk it by BFS from every floor cell of the left column to any of
 /// the right column. Only for small sizes: the full puzzle map has a side of n^10. It solves
 /// every layout, including the ones the reference refuses.
 pub fn solve_naive(input: &str, expansions: usize) -> Option<u64> {
@@ -373,14 +367,13 @@ pub fn solve_naive(input: &str, expansions: usize) -> Option<u64> {
     None
 }
 
-/// The fastest Rust version ("best per language" benchmark), restored from commit `90e72ff`;
-/// see `docs/day12.md`.
+/// Fastest Rust version: port summaries (any open border cell), mundane rooms by BFS, templates
+/// by Dijkstra over a CSR graph using symmetric distances; dead-end ports are pruned.
 pub mod best {
     use std::cmp::Reverse;
     use std::collections::{BinaryHeap, VecDeque};
 
-    /// Recursive expansions asked for by the puzzle (the final map is the start room's template
-    /// expanded this many times and then deployed in mundane mode).
+    /// Recursive expansions asked for by the puzzle.
     pub const EXPANSIONS: usize = 8;
 
     /// The schematic: every room's template (names, as room indices) and its mundane map
@@ -452,8 +445,6 @@ pub mod best {
             (r, c + 1),
         ]
     }
-
-    // --- Hierarchical solution -------------------------------------------------------------
 
     // Sides, numbered so that the opposite side is `side ^ 2`.
     const N: u8 = 0;
@@ -647,9 +638,8 @@ pub mod best {
         use advent_of_code::template::read_file;
 
         /// A random schematic: 2–5 rooms (one of them `T`) with 5 × 5 templates and 5 × 5
-        /// mundane maps with random walls inside (one size for both, so today's naive walk
-        /// accepts it too). With `general` the border is random too, so
-        /// openings can be anywhere; otherwise it is wall except a door (open or not) in the
+        /// mundane maps with random walls inside (one size for both, so the naive walk accepts
+        /// it too). With `general` the border is random too, so openings can be anywhere; otherwise it is wall except a door (open or not) in the
         /// middle of each side, as in the puzzle.
         fn random_schematic(rng: &mut XorShift, general: bool) -> String {
             let names: Vec<char> = "Tabcd".chars().take(2 + rng.below(4)).collect();
@@ -685,7 +675,7 @@ pub mod best {
             text
         }
 
-        /// The best variant must match today's naive walk, also on layouts the reference
+        /// The best variant must match the naive walk, also on layouts the reference
         /// refuses (openings anywhere on the border).
         #[test]
         fn test_best_matches_naive_on_random_schematics() {

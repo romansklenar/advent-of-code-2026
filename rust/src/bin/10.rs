@@ -1,9 +1,7 @@
 //! Day 10: Icy Expanse. Algorithm and measurements: `docs/day10.md`.
 //!
-//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): a flood fill gives
-//! every robot its compartment; part one is the sum of each robot's nearest shelter, part two an
-//! A* search over the joint positions with exact single-robot and small pair tables as the
-//! heuristic. Two robots in one compartment are unsupported in both parts (`None`).
+//! Reference: per-robot compartments; part one sums nearest-shelter distances, part two is A*
+//! over the joint positions with single-robot and pair tables as the heuristic.
 advent_of_code::solution!(10);
 
 use std::collections::hash_map::Entry;
@@ -220,9 +218,8 @@ struct Term {
     dist: Vec<Option<u32>>,
 }
 
-/// The heuristic is the largest exact distance of a sub-problem: every robot alone, and every
-/// pair of robots with a small table. Each is a lower bound that one broadcast changes by at most
-/// one, so their maximum is consistent. It is 0 only when every robot stands on a shelter.
+/// The largest exact distance of a sub-problem (every robot alone, every pair with a small
+/// table): consistent, and 0 only when every robot stands on a shelter.
 struct Heuristic {
     terms: Vec<Term>,
 }
@@ -298,8 +295,8 @@ impl Layout {
 }
 
 /// Fewest broadcast moves for one region: A* over the joint positions. `f = g + h` is a small
-/// integer, so the queue is one stack per `f` (deeper states first among equal `f`). The
-/// heuristic is consistent, so the first goal popped is optimal.
+/// integer, so the queue is one stack per `f`. The heuristic is consistent, so the first goal
+/// popped is optimal.
 fn broadcast_moves(region: &Region) -> Option<u64> {
     let comps = compartments(region)?;
     if comps.is_empty() {
@@ -390,8 +387,7 @@ fn naive_distances(region: &Region, start: usize) -> HashMap<usize, u32> {
     dist
 }
 
-/// The first straightforward version of part one, kept as the test oracle: a grid BFS from every
-/// robot, its nearest shelter, summed.
+/// Naive twin (test oracle): a grid BFS from every robot, its nearest shelter, summed.
 pub fn part_one_naive(input: &str) -> Option<u64> {
     product(input, |region| {
         let mut total = 0u64;
@@ -408,8 +404,7 @@ pub fn part_one_naive(input: &str) -> Option<u64> {
     })
 }
 
-/// The first straightforward version of part two, kept as the test oracle: a breadth-first
-/// search over the joint grid positions, one broadcast moving every robot that can, each state a
+/// Naive twin (test oracle): a breadth-first search over the joint grid positions, each state a
 /// `Vec` in a `HashSet`. Exponential: run it on small inputs only.
 pub fn part_two_naive(input: &str) -> Option<u64> {
     product(input, |region| {
@@ -438,12 +433,12 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     })
 }
 
-/// The fastest Rust version ("best per language" benchmark), restored from commit `90e72ff`;
-/// see `docs/day10.md`.
+/// Fastest Rust version: a bitmask assignment DP for part one; for part two A* with the
+/// farthest-robot bound over `u128` states, a dense table for small states, FxHash otherwise.
 pub mod best {
     use advent_of_code::fx::FxHashMap;
 
-    /// One region: the grid rows, robot and shelter positions as flat indices.
+    /// One region: the grid as one vector, robot and shelter positions as flat indices.
     pub struct Region {
         pub width: usize,
         pub cells: Vec<u8>,
@@ -452,8 +447,8 @@ pub mod best {
     }
 
     /// Regions are separated by blank lines (also with `\r\n` line endings). Every region
-    /// must be a rectangle walled in by `#` (the BFS steps by index arithmetic); malformed
-    /// input panics with a message.
+    /// must be a rectangle walled in by `#` (the BFS steps by index arithmetic), else it
+    /// panics; any character other than `#`, `@` and `S` is floor.
     pub fn parse(input: &str) -> Vec<Region> {
         let mut regions = Vec::new();
         let mut rows: Vec<&[u8]> = Vec::new();
@@ -915,7 +910,7 @@ pub mod best {
         }
 
         /// At most one robot per maze, the input shape both variants accept: they must agree
-        /// with today's naive twins.
+        /// with the naive twins.
         #[test]
         fn test_best_matches_naive_on_random_mazes() {
             use super::super::{part_one_naive, part_two_naive};

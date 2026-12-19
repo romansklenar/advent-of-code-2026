@@ -14,14 +14,11 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 /// `days!(day01 = "../src/bin/01.rs", …; best = reference: day02 = …; part one only: day12 = …)`:
-/// includes every listed solution as a module and generates `solve`, which finds the day by
-/// the module name (`dayNN` for day `NN`) and runs one variant of one part. The first list holds
-/// days with both parts and a separate best variant (`best::part_one_best`,
-/// `best::part_two_best`); days whose best variant is the reference go after `best = reference:`;
-/// the last day of the event has only part one (`part_one` and `best::part_one_best`), so it
-/// goes after `part one only:`.
-/// Adding a day means adding one entry. (The path has to be spelled out: `#[path]` takes only
-/// a plain literal, see `include_solution!` in `src/lib.rs`.)
+/// includes every listed solution as a module (`dayNN` for day `NN`) and generates `parts` and
+/// `solve`. The first list holds days with a `best` module; days without one go after
+/// `best = reference:`; the last day has only part one, so it goes after `part one only:`.
+/// The path has to be spelled out: `#[path]` takes only a plain literal (see
+/// `include_solution!` in `src/lib.rs`).
 macro_rules! days {
     (
         $($module:ident = $path:literal),* $(,)?;
@@ -52,9 +49,8 @@ macro_rules! days {
             None
         }
 
-        /// Runs one part of one day on its real input (the day and part are known, see
-        /// [`parts`]): the reference `part_one` / `part_two`, or with `best` the best variant;
-        /// `None` when the day's best variant is the reference itself.
+        /// Runs the reference or (`best`) the best variant of one part of a listed day; `None`
+        /// when the day has no `best` module.
         fn solve(day: &str, part: &str, best: bool, input: &str) -> Option<String> {
             $(
                 if stringify!($module).strip_prefix("day") == Some(day) {
@@ -173,10 +169,9 @@ fn main() {
             skipped += 1;
             continue;
         };
-        // Both variants of the part: the reference and the best one (if it is separate).
         for (variant, best) in [("reference", false), ("best", true)] {
             let Some(actual) = solve(day, part, best, input) else {
-                continue; // best = reference: already checked
+                continue; // no `best` module: the reference is already checked
             };
             if actual == expected {
                 checked[usize::from(best)] += 1;

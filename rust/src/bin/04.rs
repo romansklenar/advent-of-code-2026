@@ -84,9 +84,8 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     (!joined.is_empty()).then(|| period_naive(&joined) as u64)
 }
 
-/// The fastest Rust version, for the "best per language" benchmark (`docs/day04.md`, "Best
-/// variant"): part one as bit planes with tables of shift multiples, part two a strided prefix
-/// filter plus a chunked full check. Lines end at `\n` only (`\r` is ignored).
+/// Fastest Rust version: part one compares all shifts at once on bit planes, part two filters
+/// periods on a few residue classes before a chunked, branch-free full check.
 pub mod best {
     /// Barcodes up to this length fit the bit planes (one `u64` each); longer ones use the
     /// reference's class-by-class check.
@@ -257,7 +256,7 @@ pub mod best {
     }
 
     /// Colour codes of the whole document as one barcode (`?` = 0), line breaks dropped; `None` for
-    /// an unknown byte. One `CODE` lookup per byte, as in `part_one_best`.
+    /// an unknown byte.
     pub fn flatten(input: &str) -> Option<Vec<u8>> {
         let mut codes = Vec::with_capacity(input.len());
         for &c in input.as_bytes() {
@@ -497,7 +496,7 @@ pub mod best {
             check_part_two(&"rgbyov?".repeat(30), Some(7));
         }
 
-        /// Straightforward reference: does period `p` fit? (No early exit, no filter.)
+        /// Plain check of period `p`: one pass with a scratch array, no filter.
         fn fits_reference(codes: &[u8], p: usize) -> bool {
             let mut slots = vec![0; p];
             codes.iter().enumerate().all(|(i, &c)| {

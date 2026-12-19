@@ -42,9 +42,8 @@ fn product(ranked: &[(i64, u64)]) -> Option<i64> {
         .try_fold(1i64, |product, &(id, _)| product.checked_mul(id))
 }
 
-/// One pass over the counts that keeps only the three best pairs: most pairs are rejected by one
-/// comparison with the third best; a better one is added, and the four are sorted and cut back
-/// to three. O(k) for k distinct IDs, and the result does not depend on the map's order.
+/// One pass over the counts that keeps only the three best pairs. O(k) for k distinct IDs; the
+/// result does not depend on the map's order.
 fn product_of_best(input: &str, before: Order) -> Option<i64> {
     let mut best: Vec<(i64, u64)> = Vec::with_capacity(4);
     for pair in tally(input)? {
@@ -81,10 +80,8 @@ pub fn part_two_naive(input: &str) -> Option<i64> {
     naive(input, least_common)
 }
 
-/// The fastest version, for the "best per language" benchmark (`docs/day01.md`, "Best
-/// variant"): a byte parser for one unsigned ID per line, counts in a flat array for small IDs
-/// (FxHash map above [`best::DENSE_LIMIT`]), and a fixed three-slot selection. Restored from the
-/// optimised solution before the reference rewrite (commit `90e72ff`).
+/// The fastest version ("best per language" benchmark): a byte parser, counts in a flat array for
+/// small IDs (FxHash map above [`best::DENSE_LIMIT`]) and a fixed three-slot selection.
 pub mod best {
     use advent_of_code::fx::FxHashMap;
 
@@ -167,8 +164,7 @@ pub mod best {
             .filter(|&(_, count)| count > 0)
     }
 
-    /// Multiplies the three selected IDs; `None` when the product overflows (the reference
-    /// returns `None` too, so both variants agree on such input).
+    /// Multiplies the three selected IDs; `None` when the product overflows, like the reference.
     fn product(ids: [u64; 3]) -> Option<u64> {
         ids.iter().try_fold(1u64, |acc, &id| acc.checked_mul(id))
     }

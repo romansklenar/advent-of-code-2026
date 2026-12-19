@@ -8,7 +8,7 @@ use day03::best;
 
 fn bench_day03(c: &mut Criterion) {
     let input = advent_of_code::bench_input(3, None);
-    // Both versions must agree before comparing their speed (`assert!`, so a failure does not
+    // All versions must agree before comparing their speed (`assert!`, so a failure does not
     // print an answer).
     assert!(
         day03::part_one(&input) == day03::part_one_naive(&input),

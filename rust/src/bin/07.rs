@@ -1,8 +1,7 @@
 //! Day 7: Lava Flows. Algorithm and measurements: `docs/day07.md`.
 //!
-//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): every line is a
-//! linear equation over the locations, solved by forward elimination with ±1 pivots and lazy
-//! back substitution (the Ruby port's scheme), in checked `i64` fractions.
+//! Both parts solve the lines as linear equations by forward elimination with ±1 pivots and lazy
+//! back substitution, in checked `i64` fractions (the shared reference, `../docs/algorithms.md`).
 
 use std::collections::HashMap;
 
@@ -180,7 +179,7 @@ fn pair(word: &str) -> Option<(i64, i64)> {
     Some((x.parse().ok()?, y.parse().ok()?))
 }
 
-/// Parses the lines (shared by both versions; the same contract as the Go and Rattle ports).
+/// Parses the lines for the reference and the naive twin (the Go and Rattle ports' contract).
 /// Words are separated by whitespace, blank lines are skipped:
 /// - `Z is at x,y` → `Z = (x, y)`;
 /// - `Z is dx,dy from A` → `Z - A = (dx, dy)`;
@@ -294,7 +293,7 @@ pub fn locate(input: &str, name: &str) -> Option<String> {
     coordinates(row.rhs)
 }
 
-/// The first straightforward version, the test oracle: textbook Gauss–Jordan elimination, where
+/// Naive twin, the test oracle: textbook Gauss–Jordan elimination, where
 /// every new pivot (the first name of its row) is eliminated from all earlier rows at once.
 pub fn locate_naive(input: &str, name: &str) -> Option<String> {
     let system = parse(input)?;
@@ -338,10 +337,8 @@ pub fn part_two_naive(input: &str) -> Option<String> {
     locate_naive(input, "X")
 }
 
-/// The best variant for the "best per language" benchmark: the earlier optimised version,
-/// restored from commit `90e72ff` (see `docs/day07.md`). Part one propagates forwards with a
-/// worklist over interned names; part two puts `at`/`from` lines into a weighted union-find and
-/// solves only the `between` lines by sparse elimination in `num_rational::Ratio<i64>`.
+/// The fastest version ("best per language" benchmark, `docs/day07.md`): interned names, forward
+/// propagation for part one, union-find plus sparse elimination of the `between` lines for part two.
 pub mod best {
     use advent_of_code::fx::FxHashMap;
     use num_traits::{CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, Zero};
@@ -427,9 +424,8 @@ pub mod best {
         word(text).filter(|text| !text.contains(' '))
     }
 
-    /// One line as `(name, rule)`, read by words instead of substring searches
-    /// (`split_once(" is ")` has to look for a 4-byte pattern); `None` if it is malformed. Names
-    /// have no spaces and numbers no spaces around them.
+    /// One line as `(name, rule)`, read word by word; `None` if it is malformed. Names have no
+    /// spaces and numbers no spaces around them.
     fn parse_line_fast(line: &str) -> Option<(&str, Rule<'_>)> {
         let (target, rest) = split_word(line);
         let (kind, rest) = split_word(rest.strip_prefix("is ")?);
@@ -485,9 +481,7 @@ pub mod best {
     }
 
     impl<'a> Rules<'a> {
-        /// All non-blank lines, read word by word with [`parse_line_fast`] (`None` on a malformed
-        /// line). Names of up to 8 bytes are interned by their [`short_key`], longer
-        /// ones by the string.
+        /// All non-blank lines, read with [`parse_line_fast`] (`None` on a malformed line).
         pub fn parse(input: &'a str) -> Option<Self> {
             // Reserve up front instead of regrowing: one rule per line, and (a guess) at most 1.5
             // distinct names per line.
@@ -554,7 +548,7 @@ pub mod best {
     /// unknown. When a name becomes known, only the rules that read it are touched; a rule whose
     /// counter hits zero is evaluated exactly once, with final values (a name never changes once
     /// known). That one evaluation also is the conflict check, so it also runs when the rule's
-    /// target is already known. O(rules + references) instead of O(passes × rules).
+    /// target is already known. O(rules + references).
     pub fn resolve(rules: &Rules) -> Option<Vec<Option<Point>>> {
         let n = rules.names.len();
         // Dependents in CSR form (compressed sparse rows): the rules reading name `i` are
@@ -868,11 +862,9 @@ pub mod best {
         }
     }
 
-    /// Final version. 1) `at` and `from` rules go into a weighted union-find ([`Groups`]): pure
-    /// integer arithmetic, almost O(1) per rule, no equation rows. 2) Only `between` rules become
-    /// equations, over group roots; roots with a known location are constants moved to the
-    /// right-hand side. 3) [`Eliminator`] solves that much smaller system. A name's location is
-    /// its root's location plus its offset. `None` on a contradiction anywhere or overflow.
+    /// Locations of all names: `at` and `from` rules go into a weighted union-find ([`Groups`],
+    /// integer arithmetic only); only `between` rules become equations, over group roots, solved
+    /// by [`Eliminator`]. `None` on a contradiction anywhere or overflow.
     pub fn solve_linear(rules: &Rules) -> Option<Vec<Option<Exact>>> {
         let n = rules.names.len();
         let mut groups = Groups::new(n);
@@ -1136,9 +1128,9 @@ pub mod best {
             lines.join("\n")
         }
 
-        /// Part one: forward propagation answers fewer inputs than the reference's linear system
-        /// (an odd midpoint is "unknown" there, a name found only backwards stays unknown), but where
-        /// both give an answer it must be the same.
+        /// Part one: forward propagation answers fewer inputs than the naive twin's linear system
+        /// (to propagation an odd midpoint is "unknown" and a name found only backwards stays
+        /// unknown), but where both give an answer it must be the same.
         #[test]
         fn test_part_one_best_matches_reference_where_both_answer() {
             let mut rng = XorShift(0x9E37_79B9_7F4A_7C15);
@@ -1362,7 +1354,7 @@ mod tests {
             "SHOVEL is at 1,2\nQ is +1,+1 from R\nR is +1,+1 from Q",
             "SHOVEL is at 1,1\nY is at 0,0\nY is at 0,1",
             // Exactly halfway between (0,0) and (1,0) is not a grid point, so it contradicts
-            // the direct location (the old forward propagation treated it as unknown).
+            // the direct location (`best::part_one_best` treats it as unknown).
             "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\nSHOVEL is at 7,7",
             // A contradiction found only by elimination.
             "W is between C and SHOVEL\nW is between C and T\nT is at 1,1\nSHOVEL is at 2,2",

@@ -40,7 +40,7 @@ are only the general conclusions and references to the days where they showed up
   version behave on nonsensical input (day 9: a contradictory board returned `Some` and `None`), or
   about overflow (days 5 and 7). The rule from day 9: a corrupted input crashes with a message
   (`panic!`), `None` means only "no solution exists", and the input check is in one function
-  shared by all versions.
+  shared by all versions. The other days' references return `None` for malformed input instead.
 
 ## 2. Optimisation: measure, don't guess
 
@@ -82,7 +82,7 @@ are only the general conclusions and references to the days where they showed up
 - **Compare only within the same build and on a quiet machine.** On day 4 one step looked like an
   improvement, but in the same build it turned out to be a regression. When agents run
   concurrently, measurements are noisy, so afterwards everything was re-measured sequentially
-  ("Sequential re-measurement" in days 1–8).
+  (2026-12-08; the sections themselves are in `git show 90e72ff:rust/docs/dayNN.md`).
 - **Criterion compares with the last saved run, not with the "original".** On day 9 it reported
   −37 %, because the last run was the rejected FIFO attempt. For an honest comparison:
   `cargo bench --bench dayNN -- --save-baseline before` and then `-- --baseline before`.
@@ -230,16 +230,13 @@ is in [`README.md`](../../README.md); Rust timings from the same run as Go are i
 ## 8. One reference algorithm per day (2026-12-19)
 
 For a benchmark that compares languages on the same algorithm, `part_one` / `part_two` of every
-day now follow [`docs/algorithms.md`](../../docs/algorithms.md): standard library only (std
-`HashMap`/`HashSet`), checked 64-bit integers with overflow as `None`, dense arrays only where the
-puzzle bounds the domain. The crates `rustc-hash`, `num-rational` and `num-traits` and the
-`advent_of_code::fx` module were removed from the reference (see below for their return in
-`best`), so the FxHash, `num-rational` and `i128` notes above no longer describe `part_one` /
-`part_two`; each `docs/dayNN.md` records what its day gave up and the timings before and after.
+day now follow [`docs/algorithms.md`](../../docs/algorithms.md) (standard library only, checked
+64-bit integers; rules in `AGENTS.md`), so the FxHash, `num-rational` and `i128` notes above no
+longer describe `part_one` / `part_two`; each `docs/dayNN.md` records what its day gave up. The
+earlier optimised versions came back the same day as `best::part_one_best` /
+`best::part_two_best` (from commit `90e72ff`) for a second benchmark, "best per language".
 
-The same day the earlier optimised versions came back as `best::part_one_best` /
-`best::part_two_best` (restored from commit `90e72ff`), for a second benchmark, "best per
-language". So the crates and `advent_of_code::fx` are back, used only inside `best`. Lesson: when
-a rewrite deletes code that another comparison may still want, keep it beside the new code (or at
-least note the commit) instead of relying on history; three roles per part (reference, best, naive
-oracle) are cheap to keep honest because one test and one bench assert all three agree.
+Lesson: when a rewrite deletes code that another comparison may still want, keep it beside the
+new code (or at least note the commit) instead of relying on history; three roles per part
+(reference, best, naive oracle) are cheap to keep honest because one test and one bench assert
+all three agree.

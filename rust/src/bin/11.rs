@@ -1,7 +1,7 @@
 //! Day 11: Sprawling Warehouse. Algorithm and measurements: `docs/day11.md`.
 //!
-//! Part two uses the shared reference algorithm (`../docs/algorithms.md`): forward boundary
-//! deltas, as in the Go port. All arithmetic is checked `i64`; an overflow gives `None`.
+//! Reference: part one simulates, part two counts preimages with forward boundary deltas; all
+//! arithmetic is checked `i64` (overflow gives `None`).
 advent_of_code::solution!(11);
 
 /// The number the program starts from (part one) and must produce (part two).
@@ -126,11 +126,9 @@ impl Delta {
     }
 }
 
-/// Counts the integers the program maps to `target`, following how many inputs reach each value
-/// as an unsorted list of [`Delta`]s. It starts with every input in `-bound..=bound` reached once.
-/// An instruction moves the deltas on the side of its guard where it runs and leaves the others;
-/// a guard also cuts the count at its boundary, which adds one delta on each side (so the list
-/// grows by at most two per guard and is never sorted or merged).
+/// Counts the integers the program maps to `target`: how many inputs reach each value, as an
+/// unsorted list of [`Delta`]s starting from every input in `-bound..=bound`. A guard adds at
+/// most two deltas at its boundary; the list is never sorted or merged.
 fn count_preimages(program: &[Instruction], target: i64) -> Option<i64> {
     let b = bound(program, target)?;
     let mut deltas = vec![
@@ -226,8 +224,8 @@ fn preimage(ins: &Instruction, after: &[Interval]) -> Option<Vec<Interval>> {
     Some(merged)
 }
 
-/// The first straightforward version, kept as the test oracle: walk the program backwards from
-/// `{2026}`, keeping the set of inputs that reach it as sorted, merged intervals.
+/// Naive twin (test oracle): walk the program backwards from `{2026}`, keeping the set of inputs
+/// that reach it as sorted, merged intervals.
 pub fn part_two_naive(input: &str) -> Option<i64> {
     let program = parse(input)?;
     let mut ranges = vec![(ITEM, ITEM)];
@@ -239,8 +237,8 @@ pub fn part_two_naive(input: &str) -> Option<i64> {
     })
 }
 
-/// The fastest Rust version ("best per language" benchmark), restored from commit `90e72ff`;
-/// see `docs/day11.md`.
+/// Fastest Rust version: part one parses by fixed-word splitting (no word `Vec`) and runs in
+/// unchecked `i128`; part two is the reference.
 pub mod best {
     /// The optional condition of an instruction.
     #[derive(Clone, Copy, Debug, PartialEq)]
@@ -337,7 +335,7 @@ pub mod best {
         Some(run(&parse(input), 2026))
     }
 
-    /// best = reference: the forward boundary deltas beat the earlier backward interval walk
+    /// best = reference: the forward boundary deltas beat a backward interval walk
     /// (`docs/day11.md`).
     pub fn part_two_best(input: &str) -> Option<i64> {
         super::part_two(input)

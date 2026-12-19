@@ -54,15 +54,11 @@ impl Forest {
     /// Counts the squares with a tree in each corner whose distinguished side drops by at most
     /// `max_down` rows.
     ///
-    /// Walking round a square, its sides as (right, down) steps are `(a, b)`, `(-b, a)`,
-    /// `(-a, -b)` and `(b, -a)`, each the previous turned by 90°. Exactly one of them has
-    /// `a >= 1` and `b >= 0`, so counting a square only from that side counts it once. From that
-    /// side's first corner (`row`, `col`) the other corners are (`row + b`, `col + a`),
-    /// (`row + a`, `col - b`) and (`row + a + b`, `col + a - b`). So every tree is paired with
-    /// the trees to its right in each row `b = 0, 1, …` below it, and the other two corners are
-    /// looked up in the grid. Axis-aligned squares are those with `b = 0`. `b <= col` keeps the
-    /// left corner on the map, and as the candidates come in column order, the first one whose
-    /// square leaves the map at the bottom ends the row. O(Σ pairs) instead of O(trees × size²).
+    /// Each square is counted once, from its only side `(a, b)` (right, down) with `a >= 1`,
+    /// `b >= 0` (`docs/day03.md`); from that side's first corner (`row`, `col`) the other corners
+    /// are (`row + b`, `col + a`), (`row + a`, `col - b`) and (`row + a + b`, `col + a - b`).
+    /// `b <= col` keeps the left corner on the map; candidates come in column order, so the first
+    /// one whose square leaves the map at the bottom ends the row. O(Σ pairs).
     fn count_squares(&self, max_down: usize) -> u64 {
         let mut squares = 0;
         for (row, trees) in self.trees_by_row.iter().enumerate() {
@@ -151,9 +147,8 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     Some(squares)
 }
 
-/// The fastest Rust version, for the "best per language" benchmark (`docs/day03.md`, "Best
-/// variant"): each row as 64-bit masks, parsed eight cells at a time; part one pairs trees within
-/// a row, part two checks 64 side lengths at once with row, column and diagonal masks.
+/// The fastest Rust version ("best per language" benchmark): rows as 64-bit masks; part two checks
+/// 64 side lengths at once with row, column and diagonal masks.
 pub mod best {
     /// Parsed map: one bitmask per row (bit `c` of the row = tree in column `c`).
     pub struct Forest {
@@ -186,9 +181,8 @@ pub mod best {
     }
 
     impl Forest {
-        /// Parses a rectangular map of `#` (tree) and `.` (ground); ragged rows or any other
-        /// character give `None`. Works on whole rows and 64-byte chunks with branch-free loops
-        /// (presumably vectorised by the compiler; the generated code was not inspected).
+        /// Parses a rectangular map of `#` (tree) and `.` (ground), rows ending at `\n`; ragged
+        /// rows or any other character give `None`, an empty input an empty map.
         pub fn parse(input: &str) -> Option<Self> {
             let mut rows = input
                 .split('\n')
@@ -240,10 +234,8 @@ pub mod best {
         }
     }
 
-    /// Tree-pair version: two trees in the same row at columns `c1 < c2` are the top edge of exactly
-    /// one candidate square, side `c2 - c1`; it exists when the row `side` below has trees at both
-    /// `c1` and `c2`. The work is proportional to the number of tree pairs per row, which is small
-    /// for a sparse map. O(Σ trees_in_row²).
+    /// Two trees in a row at columns `c1 < c2` are the top edge of one candidate square; it exists
+    /// when the row `c2 - c1` below has trees at both columns. O(Σ trees_in_row²).
     pub fn count_squares_pairs(forest: &Forest) -> u64 {
         let height = forest.height;
         let mut trees = Vec::with_capacity(forest.width); // one buffer, reused for every row
@@ -607,8 +599,8 @@ mod tests {
 
     #[test]
     fn test_part_two_full_grid_formula() {
-        // A full n × n map has n²(n² − 1) / 12 squares at any rotation (196 for n = 7, as in
-        // the puzzle statement; the formula is checked against that example above).
+        // A full n × n map has n²(n² − 1) / 12 squares at any rotation (196 for n = 7, one of
+        // the statement's examples).
         for n in 1..=12u64 {
             let map = generated_map(n as usize, n as usize, 100);
             let expected = n * n * (n * n - 1) / 12;

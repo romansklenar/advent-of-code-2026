@@ -1,8 +1,7 @@
 //! Day 6: Obscured Airfield. Algorithm and measurements: `docs/day06.md`.
 //!
-//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): the wiring is laid
-//! out row by row and checked against the full square grid (as in the Go port), then part two
-//! tries the 8 turns and flips of the grid against the three anchors.
+//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): lay the wiring out
+//! row by row and check it is the square grid; part two tries the 8 turns and flips.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -71,7 +70,7 @@ struct Wiring {
     wires: usize,
 }
 
-/// Parses the input (the input format is shared by both versions):
+/// Parses the input (the naive layout follows the same contract):
 /// - every whitespace-separated word is one line `ID-ID,ID,...` with a non-empty list;
 /// - IDs are unsigned decimal numbers; an empty item or a light wired to itself is malformed;
 /// - a wire listed from both ends (or twice) counts once;
@@ -157,9 +156,8 @@ pub fn layout(input: &str) -> Option<Grid> {
     })
 }
 
-/// First straightforward version of the layout, the test oracle: neighbour sets in a map, a
-/// corner `c0` (two wires, smallest ID) and a corner `c1` at distance `n - 1` from it (smallest
-/// ID again). A light at row `r`, column `c` is `r + c` wires from `c0` and `r + (n-1-c)` from
+/// Straightforward layout, the test oracle: neighbour sets in a map, a corner `c0` (two wires,
+/// smallest ID) and a corner `c1` at distance `n - 1` from it (smallest ID again). A light at row `r`, column `c` is `r + c` wires from `c0` and `r + (n-1-c)` from
 /// `c1`, which gives `r` and `c` from two breadth-first searches; then the same checks.
 pub fn layout_naive(input: &str) -> Option<Grid> {
     let mut neighbours: HashMap<u64, HashSet<u64>> = HashMap::new();
@@ -300,11 +298,8 @@ pub fn part_two_naive(input: &str) -> Option<String> {
     Some(format!("{x},{y}"))
 }
 
-/// The "best per language" variant: the earlier optimised version, restored from commit `90e72ff`
-/// (`docs/day06.md`). A byte-level parser into flat `[u32; 4]` adjacency (IDs up to 2^20 in a
-/// dense index, larger ones in an `FxHashMap`); part one walks one diagonal from a corner to the
-/// middle, part two unfolds the grid like a zipper and solves the orientation from the anchors
-/// with one 2 × 2 matrix equation (in `i128`) instead of trying all eight.
+/// Fastest Rust version: a byte parser into flat `[u32; 4]` adjacency with a dense ID index; part
+/// one walks a diagonal, part two solves the orientation as one 2 × 2 matrix equation.
 pub mod best {
     use super::{ANCHORS, Anchor, Point, TARGET};
     use advent_of_code::fx::FxHashMap;
@@ -860,7 +855,7 @@ pub mod best {
         #[test]
         fn test_part_one_matches_reference_on_generated_grids() {
             for (seed, side) in [3, 5, 7, 9, 15, 41].into_iter().enumerate() {
-                // Small IDs use the dense index, IDs above `DENSE_LIMIT` the `HashMap` fallback.
+                // Small IDs use the dense index, IDs above `DENSE_LIMIT` the `FxHashMap` fallback.
                 for min_id in [1, DENSE_LIMIT, 1 << 40] {
                     let (input, expected) = generate(side, side, min_id, seed as u64 + 1);
                     assert_eq!(

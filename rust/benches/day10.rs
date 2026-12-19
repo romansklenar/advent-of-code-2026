@@ -13,7 +13,7 @@ fn bench_day10(c: &mut Criterion) {
         "examples",
         advent_of_code::template::Day::new(10).unwrap(),
     );
-    // The reference and the naive version must agree before comparing their speed. The naive
+    // Naive, reference and best must agree before comparing their speed. The naive
     // part two is an exponential BFS (about a minute on the real input): compare on the example.
     // (`assert!` instead of `assert_eq!`, so a failure does not print an answer.)
     assert!(

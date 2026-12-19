@@ -1,4 +1,7 @@
-//! Day 9: Peaceful Parlor. Algorithm, optimisations and measurements: `docs/day09.md`.
+//! Day 9: Peaceful Parlor. Algorithm and measurements: `docs/day09.md`.
+//!
+//! Both parts deduce connections on the edges between neighbouring tiles; no `best` module, the
+//! reference is also the fastest version.
 advent_of_code::solution!(9);
 
 // Directions a trace can connect to, in the order `Board::edges_of` uses.
@@ -35,9 +38,9 @@ fn weight(r: usize, c: usize) -> u64 {
     1 + r as u64 + 1000 * c as u64
 }
 
-/// The board's rows. Malformed input (empty, rows of different lengths) panics,
-/// like an unknown tile does; `None` from the solvers means only "the traces contradict
-/// each other".
+/// The board's rows. Malformed input (empty, rows of different lengths) panics, like an
+/// unknown tile does, so `None` from the solvers means only "no solution" (contradictory
+/// traces, or in part two no unique loop).
 fn rows(input: &str) -> Vec<&[u8]> {
     let rows: Vec<&[u8]> = input
         .lines()
@@ -175,7 +178,7 @@ const UNKNOWN: u8 = 0;
 const ON: u8 = 1;
 const OFF: u8 = 2;
 
-/// Search state for part two: every edge between two neighbouring cells is
+/// Search state of the naive part two: every edge between two neighbouring cells is
 /// unknown, on (the loop uses it) or off. Edge ids: `r * cols + c` joins (r, c) and
 /// (r, c + 1); `rows * cols + r * cols + c` joins (r, c) and (r + 1, c).
 #[derive(Clone)]
@@ -208,8 +211,7 @@ impl Loop {
             queue: Vec::new(),
         };
         for (id, &domain) in grid.iter().flatten().enumerate() {
-            // Each edge is seen from both of its cells, so this covers every edge
-            // that touches an obstruction.
+            // Every edge that touches an obstruction is set OFF from the obstruction's side.
             if domain.is_none() {
                 let edges: Vec<usize> = state.cell_edges(id).collect();
                 for e in edges {
@@ -415,8 +417,8 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     }
 }
 
-/// Optimised solver for both parts, on edges like [`Loop`] but on a flat grid with a
-/// border of obstructions, so every cell has four edges and no bounds checks are needed.
+/// The solver of both parts, on edges like [`Loop`] but on a flat grid with a border of
+/// obstructions, so every cell has four edges and no bounds checks are needed.
 /// Cell `id = (r + 1) * width + c + 1`; edge `id` joins `id` and `id + 1`,
 /// edge `size + id` joins `id` and `id + width` (`size` = number of cells incl. border).
 #[derive(Clone)]
@@ -565,9 +567,8 @@ impl Board {
     }
 
     /// Finishes the loop by guessing when propagation alone is not enough (never on the real
-    /// input). Counts up to two solutions, as the shared reference does
-    /// (`../docs/algorithms.md`): the board only when the loop is unique, `None` when there is
-    /// none or more than one.
+    /// input). Counts up to two solutions: the board only when the loop is unique, `None` when
+    /// there is none or more than one.
     pub fn solve(self) -> Option<Board> {
         let mut found = Vec::new();
         self.search(&mut found);

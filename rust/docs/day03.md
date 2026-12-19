@@ -20,47 +20,35 @@ Axis-aligned squares are those with `b = 0`. A full n × n grid has n²(n² − 
 ## Reference algorithm (since 2026-12-19)
 
 The shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)), the portable form of
-the row-pair search (Go and Ruby):
-
-- **Parse** into a row-major `bool` grid plus the sorted tree columns of each row.
-- **Count** (`Forest::count_squares(max_down)`): every tree is paired with the trees to its right
-  in rows `row + b`, `b = 0 ..= min(max_down, col, height − 1 − row)` (`b <= col` keeps the left
-  corner on the map), and the other two corners are looked up in the grid. Candidates come in
-  column order, so the first one whose square leaves the map at the bottom ends that row. Part one
-  is `max_down = 0` (pairs within a row), part two `max_down = height`. The work is the number of
-  tree pairs visited, O(trees²) at worst.
+the row-pair search (Go and Ruby): parse into a row-major `bool` grid plus the sorted tree columns
+of each row (`Forest::parse`); then pair every tree with the trees to its right in the rows up to
+`max_down` below it as the distinguished side, and look up the other two corners in the grid
+(`Forest::count_squares`), pruned where the square would leave the map. Part one is
+`max_down = 0` (pairs within a row), part two `max_down = height`. The work is the number of tree
+pairs visited, O(trees²) at worst.
 
 **Contract** (as in the Go and Rattle ports): rows are words separated by any whitespace; all rows
 equally long, only `#` and `.`. A ragged row or an unknown cell is malformed and an empty input
-has no map: all give `None` (an empty input gave `Some(0)` before). A map without trees has 0
-squares.
+has no map: all give `None`. A map without trees has 0 squares.
 
-**Naive twins** (test oracles): part one tries every tree as the top-left corner with every side
-length; part two every tree with every side vector `(a, b)`, `a >= 1`, `b >= 0`, that keeps the
-square on the map. Both O(trees × size) / O(trees × size²) with grid lookups.
+**Naive twins** (test oracles): every tree with every side length (part one) or every side vector
+`(a, b)`, `a >= 1`, `b >= 0` (part two) that keeps the square on the map. O(trees × size) and
+O(trees × size²).
 
 ## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
-after the reference code in `src/bin/03.rs`, restored from commit `90e72ff` (`git show
-90e72ff:rust/src/bin/03.rs`, its notes and rejected attempts in `git show
-90e72ff:rust/docs/day03.md`). It keeps each row as 64-bit masks, parsed eight cells at a time
-(SWAR), and reads tree columns from the set bits. Where it differs from the reference:
+The earlier optimised version (`git show 90e72ff:rust/docs/day03.md` for its notes and rejected
+attempts): each row as 64-bit masks, parsed eight cells at a time (SWAR). Where it differs from the
+reference:
 
-- part one: the same row-pair idea, but on bit masks (two bit lookups per pair);
+- part one: the same row-pair idea, on bit masks;
 - part two: a different algorithm. The map is also stored by columns and by diagonals, so for a
   tree and a row offset `b` the three other corners lie on one row, one column and one diagonal,
   and 64 side lengths `a` are checked at once with `popcount(row & column & diagonal)`;
 - wide words, popcount and `u128` shifts are not portable (Ruby would need bignums), which is why
   the reference uses the pair search on a `bool` grid;
 - input contract: rows end at `\n` (a trailing `\r` is dropped), so a space inside a row is
-  malformed (the reference splits at any whitespace); an empty input is an empty map with
-  `Some(0)` squares (the reference: `None`).
-
-Only the parts that win are kept: the intermediate bitset of row pairs (`count_squares`) and the
-mask-free `count_rotated_pairs` are left in the history. Its tests (`best::tests`) cover the
-statement's maps, the SWAR row parser, malformed input, the full-grid formula and generated maps
-(across the 64- and 128-column word boundaries) on which it must agree with the naive twins.
+  malformed; an empty input is an empty map with `Some(0)` squares (the reference: `None`).
 
 ## Measurements
 
@@ -80,6 +68,6 @@ faster than the naive search.
 
 ## Tests
 
-`cargo test --bin 03`: the ten part-one and eight part-two maps from the statement, the full-grid
-formula for n = 1 … 12, malformed maps (ragged, unknown cell, empty), and generated maps of
-different shapes and densities on which the reference must match the naive twins.
+`cargo test --bin 03`: the statement's maps for both parts, the full-grid formula, malformed maps,
+and generated maps of different shapes and densities (across the 64- and 128-column mask word
+boundaries) on which the reference and the best variant must match the naive twins.

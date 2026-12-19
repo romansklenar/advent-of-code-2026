@@ -8,7 +8,7 @@ use day08::best;
 
 fn bench_day08(c: &mut Criterion) {
     let input = advent_of_code::bench_input(8, None);
-    // Both versions must agree before comparing their speed (`assert!`, so a failure does not
+    // naive == reference == best before comparing their speed (`assert!`, so a failure does not
     // print an answer).
     let expected = day08::part_one_naive(&input);
     assert!(
@@ -39,7 +39,7 @@ fn bench_day08(c: &mut Criterion) {
         day08::part_two,
         best::part_two_best,
     );
-    // The naive part two still builds about 28 MB, so it gets a smaller sample.
+    // The naive part two builds about 28 MB, so it gets a smaller sample.
     group.sample_size(10);
     advent_of_code::bench_fns!(group, &input, day08::part_two_naive);
     group.finish();

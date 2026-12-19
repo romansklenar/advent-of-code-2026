@@ -1,10 +1,7 @@
 //! Day 5: Rhythmic Factory. Algorithm and measurements: `docs/day05.md`.
 //!
-//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): three BFS levels with
-//! the default `HashSet` (part one) and a BFS over the four-digit screen with a `Vec<bool>` of
-//! 10 000 (part two), sharing one arithmetic `press`. The contract follows the Rattle port: a
-//! multi-digit `[A->B]` replaces left to right without overlaps, `[/0]` and unknown tokens are
-//! malformed, and a number or value beyond `u64` is unsupported (`None`).
+//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): a BFS over display
+//! values with one arithmetic `press`.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -40,8 +37,8 @@ fn value_of(digits: &[u8]) -> Option<u64> {
     })
 }
 
-/// The ASCII digits of `value` in `base` (2..=10), `"0"` for 0, at the end of a buffer large
-/// enough for any `u64` in base 8: `&buf[start..]`.
+/// The ASCII digits of `value` in `base` (8 or 10; the buffer is too short for base 2), `"0"`
+/// for 0.
 fn digits_of(mut value: u64, base: u64, buf: &mut [u8; 22]) -> &[u8] {
     let mut start = buf.len();
     loop {
@@ -249,12 +246,9 @@ pub fn part_two_naive(input: &str) -> Option<u64> {
     }
 }
 
-/// The "best per language" variant: the earlier optimised version, restored from commit `90e72ff`
-/// (`docs/day05.md`). Buttons are preparsed into arithmetic ops (a fast path for single-digit
-/// `[A->B]`), part one keeps seen values below 4096 in a bitmap and larger ones in an
-/// `FxHashSet`, part two searches depth-first with one bit per display value. Its contract
-/// differs from the reference: numbers beyond `u64` saturate, `[/0]` is dropped, and in part one
-/// a press beyond `u64` does nothing instead of giving `None`.
+/// Fastest Rust version: preparsed arithmetic ops, a bitmap for small seen values, and a
+/// depth-first search with one bit per display value in part two. Its contract differs from the
+/// reference (`docs/day05.md`).
 pub mod best {
     use advent_of_code::fx::FxHashSet;
     use std::num::IntErrorKind;
@@ -263,10 +257,6 @@ pub mod best {
     fn is_number(s: &str) -> bool {
         !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Optimised version: arithmetic on `u64`, no strings and no hashing for small values.
-    // ---------------------------------------------------------------------------------------------
 
     /// A button preparsed for arithmetic, so pressing it needs no strings.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -399,7 +389,7 @@ pub mod best {
     /// Replaces every non-overlapping occurrence of `from` in the decimal digits of `value` by `to`,
     /// left to right like `str::replace`; leading zeros of the result disappear (10 with 1->0 is 0).
     /// `None` if the result does not fit in `u64`. Patterns of any length; the parser gives
-    /// single-digit patterns the fast path [`replace_digit`] instead (this is its reference).
+    /// single-digit patterns the fast path [`replace_digit`] instead (tested against this one).
     pub fn replace_digits_general(value: u64, from: &[u8], to: &[u8]) -> Option<u64> {
         // Decimal digits into a stack buffer, filled from the end (u64 has at most 20 digits).
         let mut buf = [0u8; 20];
@@ -504,9 +494,9 @@ pub mod best {
     }
 
     /// Breadth-first search like the reference, with any "seen" set given as
-    /// `insert(value) -> newly inserted` (so the benchmark can compare sets). Each new value is
-    /// summed as soon as it is first seen, and the two level buffers are reused. A press whose
-    /// result does not fit in `u64` does nothing; `None` only if the sum itself does not fit.
+    /// `insert(value) -> newly inserted` (tests pass a `HashSet`). Each new value is summed when
+    /// first seen. A press whose result does not fit in `u64` does nothing; `None` only if the
+    /// sum itself does not fit.
     pub fn sum_reachable_with(
         ops: &[Op],
         presses: usize,
@@ -554,8 +544,8 @@ pub mod best {
     pub const DISPLAY_MAX: u64 = 9999;
 
     /// Depth-first search over all values `<= max` with any "seen" set given as
-    /// `insert(value) -> newly inserted` (so the benchmark can compare sets). The order of visits
-    /// does not matter, only which values are reachable, so a stack replaces the BFS levels.
+    /// `insert(value) -> newly inserted`. Only reachability matters, so a stack replaces the BFS
+    /// levels.
     /// `None` from `apply` (the result does not fit in `u64`) certainly exceeds `max`: no-op.
     pub fn sum_reachable_bounded_with(
         ops: &[Op],
@@ -779,7 +769,7 @@ pub mod best {
             ] {
                 assert_eq!(ops(token), [Op::Multiply(0)]);
             }
-            // Examples from the code review.
+            // Numbers beyond `u64` that never change the display.
             let input = "[00000000000000000001] [*99999999999999999999]";
             assert_eq!(part_two_best(input), Some(1));
             assert_eq!(part_one_best(input), Some(1));

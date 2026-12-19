@@ -1,8 +1,7 @@
 //! Day 8: Word Pass. Algorithm and measurements: `docs/day08.md`.
 //!
-//! Both parts use the shared reference algorithm (`../docs/algorithms.md`): each letter of the
-//! password is mapped back into the seed, finding its block by an integer binary search. The
-//! contract follows the Rattle port (field rules, length and position limits).
+//! Both parts map each letter of the password back into the seed, finding its block by an
+//! integer binary search (the shared reference, `../docs/algorithms.md`).
 
 advent_of_code::solution!(8);
 
@@ -141,7 +140,7 @@ fn extend_naive(seed: &[u8], min_len: usize) -> Option<Vec<u8>> {
     Some(text)
 }
 
-/// The first, straightforward solution of part one: build the string up to the window's end.
+/// Naive twin of part one: build the string up to the window's end.
 pub fn part_one_naive(input: &str) -> Option<String> {
     let params = parse(input)?;
     window(params.seed, params.start, params.length)?;
@@ -154,7 +153,7 @@ pub fn part_one_naive(input: &str) -> Option<String> {
     String::from_utf8(text[begin..end].to_vec()).ok()
 }
 
-/// The straightforward version of part two. Building the string up to position 10^14 would need
+/// Naive twin of part two. Building the string up to position 10^14 would need
 /// 100 TB, so it jumps back once: a letter in block `n` is a copy of the letter at `2n - k` (see
 /// [`letter_at`]), which is below `2 √(2p)`, about 2.8 · 10^7 here. The block is found by walking
 /// the steps one by one (no binary search), and the letters are then read from a string built
@@ -185,10 +184,8 @@ pub fn part_two_naive(input: &str) -> Option<String> {
     Some(letters.collect())
 }
 
-/// The best variant for the "best per language" benchmark: the earlier optimised version,
-/// restored from commit `90e72ff` (see `docs/day08.md`). Each letter is mapped back into the seed
-/// with an exact `u128` integer square root instead of a binary search, and part two maps whole
-/// runs of the window at once.
+/// The fastest version ("best per language" benchmark, `docs/day08.md`): the block is found by an
+/// exact `u128` integer square root instead of a binary search, and part two maps whole runs.
 pub mod best {
     use super::OFFSET;
 
@@ -283,7 +280,7 @@ pub mod best {
         let end = begin.checked_add(length as u64)?;
         if seed.len() == 1 && length > 0 && end > 2 {
             // A one-letter seed never grows past 2 letters; an empty window is still `""`, as in the
-            // reference (the old code returned `None` there).
+            // reference.
             return None;
         }
         // `collect::<Option<Vec<_>>>()` would not know the length up front (8 B, then 16 B).
@@ -302,8 +299,8 @@ pub mod best {
 
     // --- Part two: the same password, 10^14 letters further ----------------------------------
 
-    /// A function that reads `length` letters from 0-based position `begin` (for the benchmark and
-    /// the tests, which swap implementations).
+    /// A function that reads `length` letters from 0-based position `begin` (the tests swap
+    /// implementations).
     pub type Password = fn(&[u8], u64, usize) -> Option<Vec<u8>>;
 
     /// Parses the input, shifts the start by `offset` and reads the password with `read`.

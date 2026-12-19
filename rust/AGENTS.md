@@ -27,46 +27,46 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      (`cargo bench --bench dayNN`); the bench includes the solution with
      `advent_of_code::include_solution!(dayNN = "../src/bin/NN.rs")` (a `#[path]` module), so helpers it
      measures must be `pub`; `advent_of_code::bench_fns!` adds one benchmark per listed function;
-   - keep the first straightforward version as `*_naive` (pub): tests and the benchmark check
-     that `part_one` / `part_two` give the same result, and the benchmark compares their speed.
-     One naive and one final version per part; rejected attempts live in the docs, not the code.
-     Since 2026-12-19 `part_one` / `part_two` are the shared reference algorithm of
-     `../docs/algorithms.md` (one algorithm per day for the cross-language benchmark): standard
-     library only (std `HashMap`/`HashSet`, no FxHash), checked 64-bit integers (no `i128`/`u128`,
-     overflow is `None`, never a panic), dense arrays only where the puzzle bounds the domain.
-   - three roles per part since 2026-12-19: the reference (`part_one` / `part_two`, "same
-     algorithm" benchmark), the fastest Rust version (`best::part_one_best` /
-     `best::part_two_best` in a `pub mod best { … }` after the reference code, before its tests, "best per language"
-     benchmark) and the naive twin (`*_naive`, the test oracle for both). The restrictions above
-     apply only to the reference: `best` may use `advent_of_code::fx` (rustc-hash), `num-rational`,
-     `i128`, dense arrays tuned to our input. Where the best variant is the reference, it is a
-     one-line delegate (`super::part_two(input)`) and left out of the benchmark, or, for a whole
-     day (days 2 and 9), there is no `best` module at all; the day's doc says so. `best::tests`
-     checks the examples and agreement with the naive twin (day 11 part one, which has none: with
-     the reference); each bench asserts reference == best (and naive == reference, on a smaller
-     input where the naive version is too slow: days 10 and 12) before measuring. A best variant
-     may return a wider or unsigned type than the reference (day 1 `u64`, day 11 part one `i128`);
-     the bench converts before comparing;
-     When the straightforward version is already the final one, there is no separate naive
-     (day 11 part one, a plain simulation); when the naive version cannot run on the real input
-     (day 12: the full map is far too large), it takes a size parameter instead
-     (`solve_naive(input, expansions)`) and is compared on small sizes;
+   - three roles per part (since 2026-12-19), all `pub`:
+     - the reference `part_one` / `part_two`: the shared algorithm of `../docs/algorithms.md`
+       ("same algorithm" benchmark across languages); standard library only (std
+       `HashMap`/`HashSet`, no FxHash), checked 64-bit integers (no `i128`/`u128`; overflow is
+       `None`, never a panic), dense arrays only where the puzzle bounds the domain;
+     - the fastest Rust version `best::part_one_best` / `best::part_two_best` in a
+       `pub mod best { … }` after the reference code, before its tests ("best per language"
+       benchmark); it may use `advent_of_code::fx` (rustc-hash), `num-rational`, `i128` and dense
+       arrays tuned to our input, and may return a wider or unsigned type (day 1 `u64`, day 11
+       part one `i128`; the bench converts before comparing). Days 2 and 9 have no `best`
+       module: their reference is also the fastest version;
+     - the naive twin `*_naive`, a plain, obviously correct version and the test oracle for
+       both. None where the straightforward version is the final one (day 11 part one, a plain
+       simulation: `best::tests` compare with the reference); where it cannot run on the real
+       input it takes a size parameter (day 12: `solve_naive(input, expansions)`, compared on
+       small sizes).
+
+     Tests and `best::tests` check the examples and agreement with the naive twin; each bench
+     asserts reference == best (and naive == reference, on a smaller input where the naive
+     version is too slow: days 10 and 12) before measuring. Rejected attempts live in the docs,
+     not the code.
    - quick timing: `cargo time NN`; heap profiling: `cargo solve NN --dhat` (writes `dhat-heap-NN-part1.json` and
      `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`, except on
      the last day, which has only part one).
    - comparing before/after: criterion compares with the *last saved run* (possibly a rejected
      experiment); save a named baseline first (`-- --save-baseline before`, then `-- --baseline before`).
 6. Document every day in `docs/dayNN.md` (in English, like all docs in this repo): the task in our own words
-   (never copy the puzzle text or input, never quote the accepted answers: point to `data/answers.txt`), the algorithm and its complexity, every optimisation
-   with before/after measurements and why it helped (including rejected attempts), tests,
-   benchmark and profiling results, open questions. Update it when part two or an optimisation lands.
+   (never copy the puzzle text or input, never quote the accepted answers: point to `data/answers.txt`), the algorithm idea and its complexity, contracts and
+   decisions (how `best` differs from the reference), every optimisation with before/after
+   measurements and why it helped (including rejected attempts), open questions. Keep it short and
+   do not restate the code (no pseudo-code, walkthroughs or field lists). Update it when part two
+   or an optimisation lands.
 
 ## Conventions (from the existing code)
 
 - `part_one` / `part_two` take `&str` and return `Option<T>` for any `T: Display`: `u64` by default
   (the scaffold template), `String` when the answer is not a number (day 6 part two, days 7 and 8),
   `i64` when it can be negative (days 1 and 11). `None` covers no answer, malformed input and
-  unsupported input (e.g. an overflow) alike.
+  unsupported input (e.g. an overflow) alike; the exception is day 9, whose parser panics on a
+  malformed board, so that `None` means only "no solution".
 - Multiple examples: either files `data/examples/NN-2.txt` read with `read_file_part("examples", DAY, 2)`
   (days 2, 4, 7, 9), and/or small examples inside the test module: a `const` array when several
   tests share them (day 3), otherwise an inline array in the test (e.g. days 2, 4, 7).
