@@ -11,7 +11,8 @@ enum Error {
     NoAnswer,
     /// A malformed input: an unknown character or rows of different widths.
     Input(String),
-    /// A well-formed input whose answer does not fit a `u64`.
+    /// Kept for the shared shape: the count is below t² for t trees, so it always fits.
+    #[allow(dead_code)]
     Unsupported(String),
 }
 
@@ -56,7 +57,8 @@ fn parse(input: &str) -> Result<Map, Error> {
         }
         height += 1;
     }
-    if height == 0 || width == 0 {
+    // A first row is never blank, as the input is trimmed, so `width > 0` whenever `height > 0`.
+    if height == 0 {
         return Err(Error::NoAnswer);
     }
     Ok(Map { width, height, tree, trees })
@@ -66,7 +68,7 @@ fn parse(input: &str) -> Result<Map, Error> {
 /// the other two corners at `p + (-dy, dx)` and `p + (dx - dy, dx + dy)`. Of the four edges of a
 /// square walked in this turning direction, exactly one has `dx > 0, dy >= 0`, so each square is
 /// counted once. `aligned` keeps only `dy == 0`, the grid-aligned squares.
-fn count_squares(map: &Map, aligned: bool) -> Result<u64, Error> {
+fn count_squares(map: &Map, aligned: bool) -> u64 {
     let mut count: u64 = 0;
     for &(x, y) in &map.trees {
         for &(x2, y2) in &map.trees {
@@ -76,22 +78,19 @@ fn count_squares(map: &Map, aligned: bool) -> Result<u64, Error> {
                 continue;
             }
             if map.is_tree(x - dy, y + dx) && map.is_tree(x + dx - dy, y + dx + dy) {
-                count = match count.checked_add(1) {
-                    Some(c) => c,
-                    None => return Err(Error::Unsupported("the count overflows u64".to_string())),
-                };
+                count += 1;
             }
         }
     }
-    Ok(count)
+    count
 }
 
 fn part_one(input: &str) -> Result<u64, Error> {
-    count_squares(&parse(input)?, true)
+    Ok(count_squares(&parse(input)?, true))
 }
 
 fn part_two(input: &str) -> Result<u64, Error> {
-    count_squares(&parse(input)?, false)
+    Ok(count_squares(&parse(input)?, false))
 }
 
 fn report(part: u8, answer: Result<u64, Error>) -> bool {

@@ -11,7 +11,7 @@ The input is a rectangular map of trees (`#`) and ground (`.`). Count the square
 are all trees: in part one only squares with sides along the grid, in part two squares at any
 rotation (corners still on grid points). Each square counts once, whatever corner you start from.
 An unknown character or rows of different widths are malformed input (`Error::Input`); a map with
-no rows has no answer (`Error::NoAnswer`).
+no rows has no map to measure and no answer (`Error::NoAnswer`).
 
 ## The Rattle solution
 
@@ -21,6 +21,8 @@ direction gives the four rotations of `v`, and exactly one of them has `dx > 0, 
 solution tries every ordered pair of trees `(p, p + v)` with `v` in that quadrant, checks the other
 two corners in a `Vec<bool>` grid (bounds-checked, since corners can fall off the map), and counts
 each square exactly once without dividing. Part one is the same loop restricted to `dy == 0`.
+The count is below t² for t trees, so it needs no overflow check, and `Error::Unsupported` is never
+built.
 O(t²) for t trees; the whole process (both parts) takes under 10 ms on the real map with
 `rustc -O`.
 
@@ -32,5 +34,5 @@ O(t²) for t trees; the whole process (both parts) takes under 10 ms on the real
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
   proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
   runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 10 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
-  (n2-standard-32); provisional, not a benchmark.
+- Run time on the real input: 10 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
+  provisional, not a benchmark.
