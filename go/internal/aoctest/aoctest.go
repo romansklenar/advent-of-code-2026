@@ -1,12 +1,15 @@
 // Package aoctest holds the assertions every day's tests and benchmarks share, so that a day's
 // _test.go only lists its versions and inputs.
 //
-// A part usually has two versions: the first straightforward one (naive, the reference) and the
-// optimised one. Every assertion runs every version, so tests check both at once.
+// A part usually has two versions: the first straightforward one (naive, the oracle) and the
+// optimised one (since 2026-12-19 the shared reference algorithm, still named "optimised" so the
+// cross-language benchmark scripts keep finding it). Where the port's fastest solution differs
+// from the reference, With adds it as a third version, "best". Every assertion runs every
+// version, so tests check them all at once.
 //
-// A version other than the last (optimised) one may refuse an input with aoc.ErrUnsupported (a
+// The first version of several (the naive one) may refuse an input with aoc.ErrUnsupported (a
 // naive search that would not finish); it then abstains from Expect, Agree and Bench instead of
-// failing them. The optimised version never abstains.
+// failing them. The other versions never abstain.
 package aoctest
 
 import (
@@ -41,9 +44,16 @@ func NaiveAndOptimised[T comparable](naive, optimised func(string) (T, error)) V
 	return Versions[T]{V("naive", naive), V("optimised", optimised)}
 }
 
-// abstains reports whether version i refuses input and may stay out of a check.
+// With returns a copy of vs with one more version at the end, e.g. the port's fastest solution:
+// partOne.With("best", PartOneBest). vs itself is left as it was.
+func (vs Versions[T]) With(name string, solve func(string) (T, error)) Versions[T] {
+	return append(vs[:len(vs):len(vs)], V(name, solve))
+}
+
+// abstains reports whether version i refuses input and may stay out of a check: only the first
+// version of several (the naive one) may.
 func (vs Versions[T]) abstains(i int, err error) bool {
-	return i < len(vs)-1 && errors.Is(err, aoc.ErrUnsupported)
+	return i == 0 && len(vs) > 1 && errors.Is(err, aoc.ErrUnsupported)
 }
 
 // Expect checks that every version returns want for input.
@@ -120,6 +130,13 @@ func (vs Versions[T]) Bench(b *testing.B, input string) {
 func Answer[T any](t *testing.T, day, part int, solve func(string) (T, error)) {
 	t.Helper()
 	t.Run(fmt.Sprintf("part%d", part), func(t *testing.T) { answer(t, day, part, solve) })
+}
+
+// AnswerNamed is Answer for another version of the same part, as the subtest partP-name (e.g.
+// part1-best), so that its result is reported separately.
+func AnswerNamed[T any](t *testing.T, day, part int, name string, solve func(string) (T, error)) {
+	t.Helper()
+	t.Run(fmt.Sprintf("part%d-%s", part, name), func(t *testing.T) { answer(t, day, part, solve) })
 }
 
 func answer[T any](t *testing.T, day, part int, solve func(string) (T, error)) {

@@ -83,6 +83,10 @@ Both were measured on the real input with a throwaway test before the span versi
   (7.8 s so far). There are far too many preimages for a set of points. Intervals (the Rust
   and Ruby way) or counts (ours) are needed.
 
+## Best variant
+
+The code is unchanged since before the shared reference: the reference algorithm was already Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `simulation` (part one) and `optimised` (part two) sub-benchmarks.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

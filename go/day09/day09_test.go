@@ -1,7 +1,9 @@
 package day09
 
 import (
+	"math/bits"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,40 +16,45 @@ const day = 9
 var (
 	partOne = aoctest.NaiveAndOptimised(PartOneNaive, PartOne)
 	partTwo = aoctest.NaiveAndOptimised(PartTwoNaive, PartTwo)
+	// With the best variant (its contract differs only on an empty input in part one).
+	partOneAll = partOne.With("best", PartOneBest)
+	partTwoAll = partTwo.With("best", PartTwoBest)
 )
 
 func TestExample(t *testing.T) {
-	partOne.Expect(t, aoc.Example(day, 0), 290521)
-	partOne.Expect(t, aoc.Example(day, 2), 50104)
-	partOne.Expect(t, aoc.Example(day, 3), 1853455)
-	partTwo.Expect(t, aoc.Example(day, 0), 662985)
-	partTwo.Expect(t, aoc.Example(day, 2), 50104)
-	partTwo.Expect(t, aoc.Example(day, 3), 2663193)
+	partOneAll.Expect(t, aoc.Example(day, 0), 290521)
+	partOneAll.Expect(t, aoc.Example(day, 2), 50104)
+	partOneAll.Expect(t, aoc.Example(day, 3), 1853455)
+	partTwoAll.Expect(t, aoc.Example(day, 0), 662985)
+	partTwoAll.Expect(t, aoc.Example(day, 2), 50104)
+	partTwoAll.Expect(t, aoc.Example(day, 3), 2663193)
 }
 
 func TestEmptyBoards(t *testing.T) {
 	// 4 × 4 without hints: only the corners follow locally; F 5·1, 7 7·3001, L 11·4, J 13·3004.
-	partOne.Expect(t, "....\n....\n....\n....\n", 5+7*3001+11*4+13*3004)
+	partOneAll.Expect(t, "....\n....\n....\n....\n", 5+7*3001+11*4+13*3004)
 	// 2 × 2: one loop, F 7 / L J.
-	partTwo.Expect(t, "..\n..\n", 5+7*1001+11*2+13*1002)
+	partTwoAll.Expect(t, "..\n..\n", 5+7*1001+11*2+13*1002)
 	// 4 × 4 has several loops through all cells: ambiguous, no answer.
-	partTwo.ExpectErr(t, "....\n....\n....\n....\n", aoc.ErrNoAnswer)
+	partTwoAll.ExpectErr(t, "....\n....\n....\n....\n", aoc.ErrNoAnswer)
 	// 3 × 3 has an odd number of cells: no loop at all.
-	partTwo.ExpectErr(t, "...\n...\n...\n", aoc.ErrNoAnswer)
+	partTwoAll.ExpectErr(t, "...\n...\n...\n", aoc.ErrNoAnswer)
 	// Only obstructions: nothing to print in part one, no loop in part two.
-	partOne.Expect(t, "##\n##\n", 0)
-	partTwo.ExpectErr(t, "##\n##\n", aoc.ErrNoAnswer)
+	partOneAll.Expect(t, "##\n##\n", 0)
+	partTwoAll.ExpectErr(t, "##\n##\n", aoc.ErrNoAnswer)
 	// No board at all: nothing to print (an empty sum) and no loop.
 	for _, input := range []string{"", "\n\n", " \r\n"} {
 		partOne.Expect(t, input, 0)
-		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partTwoAll.ExpectErr(t, input, aoc.ErrNoAnswer)
+		// The best variant keeps the contract from before 2026-12-19: no board, no answer.
+		aoctest.One("best", PartOneBest).ExpectErr(t, input, aoc.ErrNoAnswer)
 	}
 }
 
 func TestTwoSeparateLoopsAreNotOne(t *testing.T) {
 	input := "F7#F7\nLJ#LJ\n"
-	partOne.Expect(t, input, 5+7*1001+11*2+13*1002+5*3001+7*4001+11*3002+13*4002)
-	partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+	partOneAll.Expect(t, input, 5+7*1001+11*2+13*1002+5*3001+7*4001+11*3002+13*4002)
+	partTwoAll.ExpectErr(t, input, aoc.ErrNoAnswer)
 }
 
 func TestContradictionsHaveNoAnswer(t *testing.T) {
@@ -57,21 +64,21 @@ func TestContradictionsHaveNoAnswer(t *testing.T) {
 		"F|.\n...\n",      // neighbour does not point back
 		"...\n.#.\n.J.\n", // J's north is an obstruction
 	} {
-		partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
-		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partOneAll.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partTwoAll.ExpectErr(t, input, aoc.ErrNoAnswer)
 	}
 }
 
 func TestToleratesCRLFAndWhitespace(t *testing.T) {
 	input := "\r\n" + strings.ReplaceAll(aoc.Example(day, 0), "\n", "\r\n") + "\r\n\r\n"
-	partOne.Expect(t, input, 290521)
-	partTwo.Expect(t, input, 662985)
+	partOneAll.Expect(t, input, 290521)
+	partTwoAll.Expect(t, input, 662985)
 }
 
 func TestRejectsMalformed(t *testing.T) {
 	for _, input := range []string{"...\n..\n", "F7\n\nLJ\n", ".. .\n....\n", "..x\n...\n", "F-7\n|S|\nL-J\n"} {
-		partOne.ExpectErr(t, input, aoc.ErrInput)
-		partTwo.ExpectErr(t, input, aoc.ErrInput)
+		partOneAll.ExpectErr(t, input, aoc.ErrInput)
+		partTwoAll.ExpectErr(t, input, aoc.ErrInput)
 	}
 }
 
@@ -172,17 +179,17 @@ func TestRandomLoopBoardsAreLoops(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PartOneNaive(%q): %v", input, err)
 		}
-		partTwo.Expect(t, input, want)
+		partTwoAll.Expect(t, input, want)
 	}
 }
 
 func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 	rng := rand.New(rand.NewPCG(2026, 9))
-	searched, answered := 0, 0
+	searched, bestSearched, answered := 0, 0, 0
 	for range 400 {
 		input, full := randomLoopBoard(rng, []float64{0.3, 0.6, 0.8, 0.95}[rng.IntN(4)])
-		partOne.Agree(t, input)
-		partTwo.Agree(t, input)
+		partOneAll.Agree(t, input)
+		partTwoAll.Agree(t, input)
 		// An independent check: a unique loop must be the one the board was drawn from.
 		if got, err := PartTwo(input); err == nil {
 			answered++
@@ -195,11 +202,20 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 		if b, ok, _ := parseEdges(input, true); ok && b.propagate() && b.choose() >= 0 {
 			searched++
 		}
+		// The same for the best variant's masks: propagation leaves a cell with several shapes.
+		if b, err := bestParse(input); err == nil {
+			if s := newBestSolver(b, true); s.run() && slices.ContainsFunc(s.masks, func(m uint8) bool {
+				return bits.OnesCount8(m) > 1
+			}) {
+				bestSearched++
+			}
+		}
 	}
-	if searched < 20 || answered < 20 {
-		t.Errorf("weak random set: %d boards needed a search, %d had an answer", searched, answered)
+	if searched < 20 || bestSearched < 20 || answered < 20 {
+		t.Errorf("weak random set: %d (best: %d) boards needed a search, %d had an answer",
+			searched, bestSearched, answered)
 	}
-	t.Logf("%d of 400 boards needed a search, %d had a unique loop", searched, answered)
+	t.Logf("%d of 400 boards needed a search (best: %d), %d had a unique loop", searched, bestSearched, answered)
 	// Random tiles, mostly contradictory: both versions must fail the same way.
 	for range 300 {
 		h, w := 1+rng.IntN(5), 1+rng.IntN(5)
@@ -212,15 +228,17 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 				sb.WriteByte('\n')
 			}
 		}
-		partOne.Agree(t, sb.String())
-		partTwo.Agree(t, sb.String())
+		partOneAll.Agree(t, sb.String())
+		partTwoAll.Agree(t, sb.String())
 	}
 }
 
 func TestAcceptedAnswers(t *testing.T) {
 	aoctest.Answer(t, day, 1, PartOne)
 	aoctest.Answer(t, day, 2, PartTwo)
+	aoctest.AnswerNamed(t, day, 1, "best", PartOneBest)
+	aoctest.AnswerNamed(t, day, 2, "best", PartTwoBest)
 }
 
-func BenchmarkPartOne(b *testing.B) { partOne.Bench(b, aoc.BenchInput(day, 0)) }
-func BenchmarkPartTwo(b *testing.B) { partTwo.Bench(b, aoc.BenchInput(day, 0)) }
+func BenchmarkPartOne(b *testing.B) { partOneAll.Bench(b, aoc.BenchInput(day, 0)) }
+func BenchmarkPartTwo(b *testing.B) { partTwoAll.Bench(b, aoc.BenchInput(day, 0)) }

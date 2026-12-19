@@ -66,6 +66,28 @@ Complexity: part one O(cells · revisits), where a cell is revisited only when o
 changed; part two the same plus O(1) per edge turned on, unless the search starts (exponential in
 the worst case: Hamiltonian cycles are NP-complete in general).
 
+## Best variant
+
+`PartOneBest` / `PartTwoBest` in [`day09/best.go`](../day09/best.go) are the port's fastest
+solution, for the "best per language" benchmark: the mask design described above as it was before
+the shared reference (padded grid, LIFO queue, the `allow` and `mustGo` tables as `bestAllow` and
+`bestMustGo`, chains joined incrementally, guessing on copies where propagation stalls). It shares
+the naive versions' `board`, `with`, `opposite` and `printTime`, and has its own parser
+(`bestParse`) with the contract of that time: an empty input has no answer in part one too
+(`aoc.ErrNoAnswer`, where the reference sums to 0); everything else is the same. Tests run it with
+the other versions on the examples, edge cases and the random boards (it needs its search fallback
+on as many of them as the reference), and check it against `data/answers.txt`; the benchmarks race
+naive, reference (`optimised`) and `best`.
+
+One trap when restoring it: `bestTables` builds the two tables with its own copy of `with`. Package
+variables are initialised before any `init` function, and `best.go`'s `init` would also run before
+`day09.go`'s (files go in name order), so tables built from the shared `with` came out empty and
+both parts went wrong; the agreement checks caught it at once.
+
+Measured on 2026-12-19 (`-count 3`, load average 3–8, so **provisional**): part one 0.50–0.51 ms
+against the reference's 1.5–1.9 ms, part two 0.72–0.74 ms against 1.6 ms, about 3× and 2× faster
+with 148 kB / 332 kB per call instead of 1.08 MB.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

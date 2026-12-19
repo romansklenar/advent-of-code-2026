@@ -19,7 +19,7 @@ lint:
 test:
 	go test ./...
 
-## bench-check: every benchmark once (no timing): each first checks naive == optimised
+## bench-check: every benchmark once (no timing): each first checks that naive, reference and best agree
 bench-check:
 	go test ./... -run '^$$' -bench . -benchtime 1x
 

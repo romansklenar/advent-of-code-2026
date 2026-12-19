@@ -89,6 +89,26 @@ were settled (the latter had gained 0.6 %, as Rust found too). Rattle's version 
 
 Complexity: levels × rooms × (k² union-find + up to 3 Dijkstras on 4k² nodes, O(k² log k)).
 
+## Best variant
+
+For the "best per language" benchmark (`../../docs/algorithms.md` covers only the reference),
+`PartOneBest` in [`day12/best.go`](../day12/best.go) restores the optimised version from before
+2026-12-19 beside the reference: the floors measured by BFS (`roomDoors`), only the blocks `T`
+uses, and Dijkstra only between middle doorways the side-door union-find found connected, stopping
+once its targets are settled (`bestCombineConnected`, `bestDijkstra`). A failing block is marked
+`bad` and fails the answer only if `T` uses it, as in the naive version.
+
+It keeps the narrower contract of that time: every floor plan must be open exactly in the middle
+of each outer wall (`bestCheckFloors`), so a walled middle doorway or any opening off the middle,
+even a dead end, is malformed (`aoc.ErrInput`) where the reference accepts it or refuses it with
+`errSideDoor`. The tests run it on the inputs inside that contract (the examples, hand-made
+schematics, a random set without walled doorways, `bestAtDepth` against the brute force) and
+check that it rejects the others; `TestAcceptedAnswers/part1-best` checks the real input.
+
+Go 1.27.5, Apple M4 Pro, real input, `-count 3`, load average 3.3–3.9 (other agents running), so
+**provisional**: reference 13.9–14.1 ms, 365 kB, 670 allocs; **best 10.1–10.5 ms**, 475 kB,
+851 allocs (1.35× faster).
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

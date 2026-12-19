@@ -12,7 +12,12 @@ import (
 
 const day = 12
 
-var partOne = aoctest.NaiveAndOptimised(PartOneNaive, PartOne)
+var (
+	partOne = aoctest.NaiveAndOptimised(PartOneNaive, PartOne)
+	// With the best variant, for inputs inside its narrower contract (every floor plan open in
+	// the middle of each outer wall and nowhere else on it).
+	partOneAll = partOne.With("best", PartOneBest)
+)
 
 // atDepth lists every version with n expansions instead of the puzzle's eight, the brute force
 // (walking the expanded floor plan) first as the reference. Only small n fit the brute force.
@@ -24,8 +29,13 @@ func atDepth(n int) aoctest.Versions[int] {
 	}
 }
 
+// bestAtDepth is atDepth with the best variant last, for inputs inside its contract.
+func bestAtDepth(n int) aoctest.Versions[int] {
+	return atDepth(n).With("best", func(in string) (int, error) { return bestSolve(in, n) })
+}
+
 func TestExample(t *testing.T) {
-	partOne.Expect(t, aoc.Example(day, 0), 19472200)
+	partOneAll.Expect(t, aoc.Example(day, 0), 19472200)
 }
 
 func TestExampleWithFewerExpansionsMatchesBruteForce(t *testing.T) {
@@ -57,15 +67,15 @@ func schematicText(rooms ...room) string {
 func TestOneCellWorkshopIsCrossedInNoSteps(t *testing.T) {
 	// The left column is the right column.
 	input := schematicText(room{name: 'T', plan: []string{"T"}, floor: []string{"."}})
-	partOne.Expect(t, input, 0)
-	atDepth(expansions).Expect(t, input, 0) // a 1×1 map even after eight expansions
+	partOneAll.Expect(t, input, 0)
+	bestAtDepth(expansions).Expect(t, input, 0) // a 1×1 map even after eight expansions
 }
 
 func TestWalledOffCentreHasNoAnswer(t *testing.T) {
 	input := schematicText(room{name: 'T', plan: []string{"TTT", "TTT", "TTT"},
 		floor: []string{"#.#", ".#.", "#.#"}})
-	partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
-	atDepth(1).ExpectErr(t, input, aoc.ErrNoAnswer)
+	partOneAll.ExpectErr(t, input, aoc.ErrNoAnswer)
+	bestAtDepth(1).ExpectErr(t, input, aoc.ErrNoAnswer)
 }
 
 func TestStraightCorridor(t *testing.T) {
@@ -76,19 +86,19 @@ func TestStraightCorridor(t *testing.T) {
 			floor: []string{"##.##", "#####", ".....", "#####", "##.##"}},
 		room{name: 'x', plan: grid(5, func(int, int) byte { return 'x' }),
 			floor: grid(5, func(r, c int) byte { return doorway(r, c, 5) })})
-	partOne.Expect(t, input, 9765625-1) // 5^10 - 1
-	atDepth(0).Expect(t, input, 25-1)
-	atDepth(2).Expect(t, input, 625-1)
+	partOneAll.Expect(t, input, 9765625-1) // 5^10 - 1
+	bestAtDepth(0).Expect(t, input, 25-1)
+	bestAtDepth(2).Expect(t, input, 625-1)
 }
 
 func TestToleratesBlankLinesWhitespaceAndCRLF(t *testing.T) {
 	example := aoc.Example(day, 0)
 	crlf := strings.ReplaceAll(strings.TrimSpace(example), "\n", "\r\n")
-	partOne.Expect(t, "\n  \r\n"+crlf+"\r\n\r\n", 19472200)
-	partOne.Expect(t, strings.ReplaceAll(example, "\n\n", "\n\n\n"), 19472200)
-	partOne.Expect(t, "  "+strings.ReplaceAll(example, "\n", "  \n  "), 19472200)
+	partOneAll.Expect(t, "\n  \r\n"+crlf+"\r\n\r\n", 19472200)
+	partOneAll.Expect(t, strings.ReplaceAll(example, "\n\n", "\n\n\n"), 19472200)
+	partOneAll.Expect(t, "  "+strings.ReplaceAll(example, "\n", "  \n  "), 19472200)
 	// The recursive grid may follow its header without a blank line.
-	partOne.Expect(t, strings.ReplaceAll(example, ":\n\n", ":\n"), 19472200)
+	partOneAll.Expect(t, strings.ReplaceAll(example, ":\n\n", ":\n"), 19472200)
 }
 
 func TestRejectsMalformedInput(t *testing.T) {
@@ -108,8 +118,8 @@ func TestRejectsMalformedInput(t *testing.T) {
 		"missing floor": "Room \"T\":\n\nT\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			partOne.ExpectErr(t, input, aoc.ErrInput)
-			atDepth(0).ExpectErr(t, input, aoc.ErrInput)
+			partOneAll.ExpectErr(t, input, aoc.ErrInput)
+			bestAtDepth(0).ExpectErr(t, input, aoc.ErrInput)
 		})
 	}
 }
@@ -168,14 +178,33 @@ func TestRefusesOpeningsOffTheMiddleThatConnect(t *testing.T) {
 	partOne.Agree(t, deadEnd)
 }
 
+// The best variant keeps the contract from before 2026-12-19: a floor plan must be open in the
+// middle of each outer wall and nowhere else on it, whether or not the openings lead anywhere.
+func TestBestRejectsFloorsOutsideItsContract(t *testing.T) {
+	for name, floor := range map[string][]string{
+		"walled middle":  {"#####", "#...#", "#....", "#...#", "##.##"},
+		"two openings":   {"#.#.#", "#...#", ".....", "#...#", "##.##"},
+		"off the middle": {"#.###", "#...#", ".....", "#...#", "##.##"},
+		"floor corner":   {"..###", "#...#", ".....", "#...#", "##.##"},
+		"dead end":       {"#.#.#", "#####", ".....", "#...#", "##.##"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			input := schematicText(room{name: 'T', plan: framed(5), floor: floor}, closed(5))
+			aoctest.One("best", PartOneBest).ExpectErr(t, input, aoc.ErrInput)
+		})
+	}
+}
+
 func TestRejectsPassableSideDoorways(t *testing.T) {
 	// Every doorway of T connects to every other, so the level-1 block of nine Ts can be crossed
 	// through the off-middle doorways of its corner rooms too: four doorways per block no longer
 	// describe it. The brute force still walks it.
 	input := schematicText(room{name: 'T', plan: []string{"TTT", "TTT", "TTT"},
 		floor: []string{"#.#", "...", "#.#"}})
-	partOne.ExpectErr(t, input, errSideDoor)
+	partOneAll.ExpectErr(t, input, errSideDoor)
 	aoctest.One("solve(·, 0)", func(in string) (int, error) { return solve(in, 0) }).
+		ExpectErr(t, input, errSideDoor)
+	aoctest.One("bestSolve(·, 0)", func(in string) (int, error) { return bestSolve(in, 0) }).
 		ExpectErr(t, input, errSideDoor)
 	aoctest.One("bruteForce(·, 0)", func(in string) (int, error) { return bruteForce(in, 0) }).
 		Expect(t, input, 8)
@@ -186,11 +215,11 @@ func TestBruteForceRefusesLargeFloorPlans(t *testing.T) {
 		ExpectErr(t, aoc.Example(day, 0), errTooLarge)
 }
 
-// randomSchematic is puzzle-like: odd side k, doorways in the middle (a few walled), room T among
-// 2–5 rooms.
+// randomSchematic is puzzle-like: odd side k, doorways in the middle (a few walled unless
+// allOpen, which keeps the best variant's contract), room T among 2–5 rooms.
 // Every off-middle border position of every recursive grid holds the closed room x (its
 // doorways lead nowhere), so the four middle doorways describe every block, as in the puzzle.
-func randomSchematic(rng *rand.Rand, k int) string {
+func randomSchematic(rng *rand.Rand, k int, allOpen bool) string {
 	names := []byte("Tabcd")[:1+rng.IntN(4)]
 	rooms := []room{{name: 'x', plan: grid(k, func(int, int) byte { return 'x' }),
 		floor: grid(k, func(r, c int) byte { return doorway(r, c, k) })}}
@@ -207,7 +236,7 @@ func randomSchematic(rng *rand.Rand, k int) string {
 		})
 		floor := grid(k, func(r, c int) byte {
 			if r == 0 || r == k-1 || c == 0 || c == k-1 {
-				if rng.IntN(10) == 0 {
+				if !allOpen && rng.IntN(10) == 0 {
 					return '#' // now and then a walled middle doorway
 				}
 				return doorway(r, c, k)
@@ -247,7 +276,7 @@ func TestOptimisedMatchesNaiveAndBruteForceOnRandomInputs(t *testing.T) {
 	outcomes := map[string]int{}
 	for range 200 {
 		k := []int{3, 5}[rng.IntN(2)]
-		input := randomSchematic(rng, k)
+		input := randomSchematic(rng, k, false)
 		for n := range 3 {
 			atDepth(n).Agree(t, input)
 		}
@@ -263,11 +292,24 @@ func TestOptimisedMatchesNaiveAndBruteForceOnRandomInputs(t *testing.T) {
 	}
 }
 
-func TestAcceptedAnswers(t *testing.T) {
-	aoctest.Answer(t, day, 1, PartOne)
+func TestBestMatchesNaiveAndBruteForceOnRandomInputs(t *testing.T) {
+	rng := rand.New(rand.NewPCG(2026, 1212))
+	for range 200 {
+		k := []int{3, 5}[rng.IntN(2)]
+		input := randomSchematic(rng, k, true)
+		for n := range 3 {
+			bestAtDepth(n).Agree(t, input)
+		}
+		partOneAll.Agree(t, input)
+	}
 }
 
-func BenchmarkPartOne(b *testing.B) { partOne.Bench(b, aoc.BenchInput(day, 0)) }
+func TestAcceptedAnswers(t *testing.T) {
+	aoctest.Answer(t, day, 1, PartOne)
+	aoctest.AnswerNamed(t, day, 1, "best", PartOneBest)
+}
+
+func BenchmarkPartOne(b *testing.B) { partOneAll.Bench(b, aoc.BenchInput(day, 0)) }
 
 // BenchmarkNoExpansion races the brute force too, at the one size it manages on the real input.
 func BenchmarkNoExpansion(b *testing.B) { atDepth(0).Bench(b, aoc.BenchInput(day, 0)) }

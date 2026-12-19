@@ -107,6 +107,24 @@ part-two cost:
   four times faster than the map (the map's hashing dominated there). It was dropped for the shared
   reference (see above).
 
+## Best variant
+
+For the "best per language" benchmark (`../../docs/algorithms.md` covers only the reference):
+
+- **Part one:** best = reference (`PartOne`); its code did not change for the shared reference.
+- **Part two** (`PartTwoBest` in [`day10/best.go`](../day10/best.go)): the optimised part two from
+  before 2026-12-19, restored as it was beside the reference: the same compartments, heuristic and
+  A\*, plus the two extras the reference dropped: identical compartments searched as one
+  (`bestDistinct`) and the costs of states of at most 22 bits in a dense `[]int32` indexed by the
+  state (`bestCosts`, sized by our input rather than by the puzzle), wider states in the map. Same
+  input contract as the reference (a shared compartment is `aoc.ErrUnsupported` in both, as the
+  helpers are shared). The tests run it in every part-two check, with `TestAcceptedAnswers/part2-best`.
+
+Go 1.27.5, Apple M4 Pro, real input, `-count 3`, load average 2.8–3.9 (other agents running), so
+**provisional**: reference 22.2 ms, 19 MB, 14,799 allocs; **best 7.8–7.9 ms**, 38 MB, 13,672 allocs
+(2.8× faster, twice the memory: the dense array). On the example a single run is slower than the
+reference: allocating the dense array outweighs a search that small.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

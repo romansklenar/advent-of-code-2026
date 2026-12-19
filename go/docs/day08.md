@@ -59,6 +59,20 @@ with exact integer comparisons (a `float64` has 53 bits of mantissa, positions u
 exactly). For the shared benchmark it gave way to the binary search: slower by its log factor, but
 still a few microseconds.
 
+## Best variant
+
+`PartOneBest` / `PartTwoBest` in [`day08/best.go`](../day08/best.go) are the port's fastest
+solution, for the "best per language" benchmark: the code from before the shared reference, with
+the closed form above (`bestLetterAt`) instead of the binary search. Parsing and the limits are the
+reference's; the one contract difference is the rule of that time that an empty password has no
+answer (`aoc.ErrNoAnswer`, where the reference returns `""`). Tests run it with the other versions
+on the examples, edge cases and random inputs, compare `bestLetterAt` with the binary search near
+the 2⁶⁰ limit (where the float square root is least precise), and check it against
+`data/answers.txt`; the benchmarks race naive, reference (`optimised`) and `best`.
+
+Measured on 2026-12-19 (`-count 3`, load average about 3, so **provisional**): part one
+0.28 µs against the reference's 2.1 µs, part two 0.49 µs against 3.5 µs, about 7× faster.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

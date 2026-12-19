@@ -64,6 +64,15 @@ which fit `int64` without care and are simpler; Ruby and Rattle already did. A s
 placement is now no answer. The embedding (the row-by-row layout with the full grid check) was
 already the reference and did not change.
 
+## Best variant
+
+Best = reference: there is no `best.go` for this day, and the "best per language" benchmark
+uses `PartOne`/`PartTwo`. Part one did not change in the shared-reference rewrite, and in part two
+only the placement changed, which is constant time after the embedding. On 2026-12-19 we timed part
+two with the old similarity placement against the reference (`-count 3`, real input, load average
+≈ 3–3.5, so **provisional**): 181–187 µs against 181–184 µs, with the same memory (one allocation
+fewer). That is no difference, so the old code was not brought back.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

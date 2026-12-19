@@ -66,6 +66,23 @@ replacement handled one digit only), leading-zero operands with their own shift,
 checks in every press. The search itself (levels with a set, BFS over 10,000 with a `bool` array)
 was already the reference.
 
+## Best variant
+
+[`day05/best.go`](../day05/best.go): `PartOneBest` / `PartTwoBest`, the optimised code from before
+the shared reference, restored for the "best per language" benchmark. The same searches as the
+reference (levels with a set; BFS over 10,000 values with a `bool` array), but with the narrower
+contract of that time: canonical operands of one to four digits, single-digit `[A->B]`, at least
+one button (none is `aoc.ErrNoAnswer`); anything else is `aoc.ErrInput`. Within those bounds part
+one stays below 10¹³, so every press is unchecked arithmetic, and `[A->B]` rewrites the digits
+arithmetically instead of through two stack buffers. The tests run it on the examples, the
+whitespace and malformed-input cases, its own contract's edge cases, random buttons inside that
+contract (against naive and reference) and `TestAcceptedAnswers` (`part1-best`, `part2-best`).
+
+Measured 2026-12-19 (Apple M4 Pro, real input, `-count 3`, load average ≈ 3 with other agents
+running, so **provisional**): part one 4.2 µs vs 5.0 µs for the reference (1.2×, 27 vs 28
+allocations), part two 0.25 ms vs 0.61 ms (2.4×): the overflow checks and the digit buffers of
+the general `press` cost more than the search.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

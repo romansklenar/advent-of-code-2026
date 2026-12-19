@@ -15,11 +15,15 @@ const day = 5
 var (
 	partOne = aoctest.NaiveAndOptimised(PartOneNaive, PartOne)
 	partTwo = aoctest.NaiveAndOptimised(PartTwoNaive, PartTwo)
+	// With the best variant, for inputs inside its narrower contract (canonical operands of one
+	// to four digits, single-digit replacements, at least one button).
+	partOneAll = partOne.With("best", PartOneBest)
+	partTwoAll = partTwo.With("best", PartTwoBest)
 )
 
 func TestExample(t *testing.T) {
-	partOne.Expect(t, aoc.Example(day, 0), 4268)
-	partTwo.Expect(t, aoc.Example(day, 0), 35332647)
+	partOneAll.Expect(t, aoc.Example(day, 0), 4268)
+	partTwoAll.Expect(t, aoc.Example(day, 0), 35332647)
 }
 
 func TestSingleButtons(t *testing.T) {
@@ -37,8 +41,8 @@ func TestSingleButtons(t *testing.T) {
 		// 9999, every longer result is a no-op.
 		{"[9999] [*2]", 1000500059988, 9999},
 	} {
-		partOne.Expect(t, c.input, c.one)
-		partTwo.Expect(t, c.input, c.two)
+		partOneAll.Expect(t, c.input, c.one)
+		partTwoAll.Expect(t, c.input, c.two)
 	}
 }
 
@@ -70,16 +74,39 @@ func TestStatementButtons(t *testing.T) {
 	}
 }
 
+// The best variant's arithmetic presses, on the statement's values (single-digit replacements).
+func TestBestStatementButtons(t *testing.T) {
+	for _, c := range []struct {
+		btn       string
+		from, out int
+	}{
+		{"[oct]", 123, 173}, {"[oct]", 173, 255}, {"[1->8]", 101, 808}, {"[/7]", 118, 16},
+		{"[/7]", 16, 2}, {"[*11]", 123, 1353}, {"[bksp]", 26, 2}, {"[bksp]", 2, 0},
+		{"[1->0]", 101, 0}, {"[3]", 0, 3}, {"[3]", 3, 33}, {"[0->8]", 0, 8}, {"[1->0]", 112, 2},
+	} {
+		btn, err := bestParseButton(c.btn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := bestPress(btn, c.from); got != c.out {
+			t.Errorf("bestPress(%s, %d) = %d, want %d", c.btn, c.from, got, c.out)
+		}
+	}
+}
+
 func TestToleratesWhitespaceAndCRLF(t *testing.T) {
 	input := "  [9] [*9]\r\n[/2] [1->9]\r\n[oct] [bksp]\r\n\r\n"
-	partOne.Expect(t, input, 4268)
-	partTwo.Expect(t, input, 35332647)
+	partOneAll.Expect(t, input, 4268)
+	partTwoAll.Expect(t, input, 35332647)
 }
 
 func TestNoButtonsReachOnlyZero(t *testing.T) {
 	for _, input := range []string{"", "\n", " \r\n "} {
 		partOne.Expect(t, input, 0)
 		partTwo.Expect(t, input, 0)
+		// The best variant keeps the contract from before 2026-12-19: no buttons, no answer.
+		aoctest.One("best", PartOneBest).ExpectErr(t, input, aoc.ErrNoAnswer)
+		aoctest.One("best", PartTwoBest).ExpectErr(t, input, aoc.ErrNoAnswer)
 	}
 }
 
@@ -88,8 +115,14 @@ func TestRejectsMalformedButtons(t *testing.T) {
 		"[/0]", "[/000]", "[9", "9]", "[]", "[x]", "[*]", "[-3]", "[1->]", "[->1]", "[1-9]",
 		"[1->x]", "[1->2->3]", "[*3x]", "[octal]", "[9] [*9] oops",
 	} {
-		partOne.ExpectErr(t, input, aoc.ErrInput)
-		partTwo.ExpectErr(t, input, aoc.ErrInput)
+		partOneAll.ExpectErr(t, input, aoc.ErrInput)
+		partTwoAll.ExpectErr(t, input, aoc.ErrInput)
+	}
+	// Outside the best variant's contract: a leading zero, more than four digits, a multi-digit
+	// replacement.
+	for _, input := range []string{"[07]", "[12345]", "[*12345]", "[12->3]", "[1->23]"} {
+		aoctest.One("best", PartOneBest).ExpectErr(t, input, aoc.ErrInput)
+		aoctest.One("best", PartTwoBest).ExpectErr(t, input, aoc.ErrInput)
 	}
 }
 
@@ -120,6 +153,40 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 	}
 }
 
+// The best variant agrees with the others on random buttons inside its contract.
+func TestBestMatchesNaiveOnRandomInputs(t *testing.T) {
+	rng := rand.New(rand.NewPCG(2026, 55))
+	for range 200 {
+		buttons := make([]string, 1+rng.IntN(7))
+		for i := range buttons {
+			buttons[i] = randomCanonicalButton(rng)
+		}
+		input := strings.Join(buttons, " ")
+		partOneAll.Agree(t, input)
+		partTwoAll.Agree(t, input)
+	}
+}
+
+// randomCanonicalButton draws a button inside the best variant's contract (randomButton before
+// the shared contract).
+func randomCanonicalButton(rng *rand.Rand) string {
+	operand := func() string { return strconv.Itoa(rng.IntN([]int{10, 100, 10000}[rng.IntN(3)])) }
+	switch rng.IntN(6) {
+	case 0:
+		return "[" + operand() + "]"
+	case 1:
+		return "[*" + operand() + "]"
+	case 2:
+		return "[/" + strconv.Itoa(1+rng.IntN(20)) + "]"
+	case 3:
+		return "[" + strconv.Itoa(rng.IntN(10)) + "->" + strconv.Itoa(rng.IntN(10)) + "]"
+	case 4:
+		return "[oct]"
+	default:
+		return "[bksp]"
+	}
+}
+
 func randomButton(rng *rand.Rand) string {
 	operand := func() string { return strconv.Itoa(rng.IntN([]int{10, 100, 10000}[rng.IntN(3)])) }
 	switch rng.IntN(6) {
@@ -145,7 +212,9 @@ func randomButton(rng *rand.Rand) string {
 func TestAcceptedAnswers(t *testing.T) {
 	aoctest.Answer(t, day, 1, PartOne)
 	aoctest.Answer(t, day, 2, PartTwo)
+	aoctest.AnswerNamed(t, day, 1, "best", PartOneBest)
+	aoctest.AnswerNamed(t, day, 2, "best", PartTwoBest)
 }
 
-func BenchmarkPartOne(b *testing.B) { partOne.Bench(b, aoc.BenchInput(day, 0)) }
-func BenchmarkPartTwo(b *testing.B) { partTwo.Bench(b, aoc.BenchInput(day, 0)) }
+func BenchmarkPartOne(b *testing.B) { partOneAll.Bench(b, aoc.BenchInput(day, 0)) }
+func BenchmarkPartTwo(b *testing.B) { partTwoAll.Bench(b, aoc.BenchInput(day, 0)) }

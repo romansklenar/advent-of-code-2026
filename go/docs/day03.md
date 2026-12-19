@@ -40,6 +40,10 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
   through the prefix count. Inside these bounds the grid lookups need no bounds checks. Still
   O(T²) in the worst case, far fewer pairs in practice.
 
+## Best variant
+
+The code is unchanged since before the shared reference: the reference algorithm was already Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

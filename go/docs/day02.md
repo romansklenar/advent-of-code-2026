@@ -54,6 +54,10 @@ A table `step[a][b] = (b − a + 5) mod 6 + 1` gives the distance from colour `a
   helper (`day02.go` 171 → 159 lines) at the same speed, see below. The Rust solution uses the
   same formula.
 
+## Best variant
+
+The shared reference changed only the input contract (whitespace skipped anywhere, the empty program 0), not the algorithm or its cost, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

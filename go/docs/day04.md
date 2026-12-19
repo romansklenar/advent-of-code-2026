@@ -48,6 +48,10 @@ period back accepts `r?g` with period 1. In both, `r` and `g` conflict.
 For part one the barcodes are short, so both versions cost the same; the optimised one only drops
 the allocations. Part two (one long barcode) is where the class-by-class check matters.
 
+## Best variant
+
+The shared reference changed only the input contract (lines instead of whitespace-separated fields, no barcode is an empty sum in part one), not the algorithm, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

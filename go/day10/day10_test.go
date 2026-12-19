@@ -15,7 +15,8 @@ const day = 10
 var (
 	partOne = aoctest.NaiveAndOptimised(PartOneNaive, PartOne)
 	// The naive part two refuses the real input (more than naiveStates states) and abstains there.
-	partTwo = aoctest.NaiveAndOptimised(PartTwoNaive, PartTwo)
+	// The best variant has the same input contract as the reference, so every check runs it too.
+	partTwo = aoctest.NaiveAndOptimised(PartTwoNaive, PartTwo).With("best", PartTwoBest)
 )
 
 func TestExample(t *testing.T) {
@@ -202,7 +203,9 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 	}
 }
 
-// Nine robots in compartments of 7+ cells: wide states and searches that must exhaust the map.
+// Nine robots in compartments of 7+ cells: wide states and searches that must exhaust the map
+// (in the best variant, states wider than bestDenseBits keep their costs in the map, not the
+// array).
 func TestOptimisedMatchesNaiveOnManyRobots(t *testing.T) {
 	rng := rand.New(rand.NewPCG(2026, 11))
 	for range 60 { // most never line up: the search must exhaust the map
@@ -215,6 +218,7 @@ func TestOptimisedMatchesNaiveOnManyRobots(t *testing.T) {
 func TestAcceptedAnswers(t *testing.T) {
 	aoctest.Answer(t, day, 1, PartOne)
 	aoctest.Answer(t, day, 2, PartTwo)
+	aoctest.AnswerNamed(t, day, 2, "best", PartTwoBest)
 }
 
 func BenchmarkPartOne(b *testing.B) { partOne.Bench(b, aoc.BenchInput(day, 0)) }

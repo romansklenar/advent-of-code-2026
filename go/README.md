@@ -25,7 +25,7 @@ Run from `go/`.
 | `go test ./...` | every test, including each day's `TestAcceptedAnswers` (the accepted answers on the real input) |
 | `go test ./day01 -v` | one day's tests |
 | `go run ./cmd/solve 1` / `make solve` | answers on the real input with timings, checked against `data/answers.txt` (`make solve` = every day) |
-| `make bench DAY=01` | `go test -bench` for one day: naive vs optimised, ns/op, B/op and allocs/op |
+| `make bench DAY=01` | `go test -bench` for one day: naive vs reference (`optimised`) vs `best`, ns/op, B/op and allocs/op |
 | `make bench-check` | every benchmark once (`-benchtime 1x`): each first checks that its versions agree |
 | `make profile DAY=01` | CPU and heap profiles of the benchmarks (`-cpuprofile`, `-memprofile`, kept in `.cache/prof/dayNN/`), summarised by `go tool pprof -top` |
 | `make bench-all` | every day's benchmarks one after another, with `uptime` before and after (`COUNT=5` repeats) |
@@ -59,19 +59,35 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
     `aoc.ErrInput` where the input must name required parts (day 8's seed, day 12's room `T`);
     day 11 runs the empty program as the identity. Whitespace around the input, a final newline
     and `\r\n` are tolerated everywhere.
-  - Since 2026-12-19 `PartOne`/`PartTwo` implement one reference algorithm per day, shared with the
-    other ports, so that the cross-language benchmark compares languages on the same algorithm
-    (`../docs/algorithms.md`); each day's doc says what changed. The naive twins stay as oracles.
-  - The first straightforward version stays as `PartOneNaive` / `PartTwoNaive`: the reference that
-    tests and benchmarks compare the optimised version with. One reference per part, no third
-    variant; parts that already run well under a millisecond are not micro-optimised.
-    Exception: day 11 part one is a plain simulation with no naive twin.
+  - Three kinds of version, one each per part at most:
+    - **Reference** (`PartOne`/`PartTwo` in `dayNN.go`): since 2026-12-19 one reference algorithm
+      per day, shared with the other ports, so that the "same algorithm" benchmark compares
+      languages on the same algorithm (`../docs/algorithms.md`); each day's doc says what changed.
+      Its sub-benchmark keeps the name `optimised` (the cross-language scripts look for it).
+    - **Best** (`PartOneBest`/`PartTwoBest` in `dayNN/best.go`): the port's fastest solution, for
+      the "best per language" benchmark: the optimised code from before the reference rewrite
+      (commit `90e72ff`), restored with its helpers prefixed `best`; it shares only what is
+      unchanged or harmless (day 8's and day 10's parsing and helpers, so day 10's shared
+      compartment is now `aoc.ErrUnsupported` there too; day 9 builds its tables without `init()`). The cross-cutting
+      restrictions of `docs/algorithms.md` (no dense arrays sized by our input, no `math/big`, …)
+      do not apply to it, and it may keep the narrower input contract it had then (each day's doc
+      says which). Where best would equal the reference (days 1–4, 6, 7 and 11, day 10 part one) there
+      is no best code for that part and the day's doc says best = reference; the old code of days 6
+      and 7 was measured and was not faster.
+    - **Naive** (`PartOneNaive`/`PartTwoNaive`): the first straightforward version, the oracle that
+      tests and benchmarks compare the others with. Parts that already run well under a
+      millisecond are not micro-optimised. Exception: day 11 part one is a plain simulation with no
+      naive twin.
   - Helpers stay unexported; a day needs nothing outside its package except `internal/aoc`.
 - `dayNN/dayNN_test.go`: the examples, edge cases, a seeded random naive == optimised check,
   `TestAcceptedAnswers` and one `Benchmark` per part (day 12 adds `BenchmarkNoExpansion` for its brute-force oracle). The versions of a part are listed once,
-  `partOne := aoctest.NaiveAndOptimised(PartOneNaive, PartOne)`, then
+  `partOne := aoctest.NaiveAndOptimised(PartOneNaive, PartOne)` (plus
+  `partOneAll := partOne.With("best", PartOneBest)` where a day has a best variant), then
   `partOne.Expect(t, input, want)`, `partOne.ExpectErr(t, input, aoc.ErrNoAnswer)`,
   `partOne.Agree(t, input)` and `partOne.Bench(b, aoc.BenchInput(day, 0))` check every version.
+  The examples, the edge cases inside best's contract and the benchmarks use the list with best;
+  cases where best's older contract differs check it alone (`aoctest.One("best", PartOneBest)`),
+  and `TestAcceptedAnswers` checks it as `partP-best` (`aoctest.AnswerNamed`).
   Tests hard-code only example values, never real answers or input fragments.
   Where a naive version cannot finish on the real input (days 10 and 11 part two), it refuses
   with `aoc.ErrUnsupported` beyond a documented size; the real-input benchmark then skips it
@@ -81,9 +97,11 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
 - `internal/aoc`: data paths (`Input`, `Example`, `BenchInput`, `Answers`), the error kinds
   (`ErrNoAnswer`, `ErrInput`, `ErrUnsupported` with `ErrOverflow`) and overflow-checked
   `Mul`/`Add`/`Sub`. `AOC_DATA` overrides the data directory.
-- `internal/aoctest`: the shared assertions above (a non-last version that returns
-  `aoc.ErrUnsupported` abstains instead of failing, so a naive search that refuses the real
-  input does not need special cases), `aoctest.One` for a single version, `RealInput`, and
+- `internal/aoctest`: the shared assertions above (the first of several versions, the naive one,
+  abstains instead of failing when it returns `aoc.ErrUnsupported`, so a naive search that
+  refuses the real input does not need special cases), `With` to add a version (best),
+  `aoctest.One` for a single version, `RealInput`, `AnswerNamed` for best's accepted-answer
+  subtest, and
   `aoctest.Answer`, which checks one part as
   the subtest `TestAcceptedAnswers/partP` and skips it when its input or accepted answer is
   missing (CI has no inputs).

@@ -70,7 +70,8 @@ This page keeps what is specific to Go.
   on day 12 the hand-written heap is 1.8× faster with 851 instead of 483,252 allocations. A
   generic heap in the standard library would remove the need for the hand-written one.
 - **The standard library was enough for everything**, including exact fractions (`math/big`, now
-  only day 7's test oracle: the shared reference uses checked `int64` fractions)
+  only day 7's test oracle: the shared reference uses checked `int64` fractions, and the old
+  optimised version with its `math/big` fallback was slower, so day 7 has no best variant)
   and overflow checks (`math/bits`). Unlike the Rust port, nothing had to be written by hand
   for lack of a dependency, and unlike Ruby there was no gem to install.
 
@@ -93,6 +94,17 @@ This page keeps what is specific to Go.
 - **Separate what was measured from why.** The day 6 allocations are a measurement; the
   inlining explanation is a hypothesis until `-gcflags=-m` is compared properly. The final
   review caught two such claims stated as facts.
+- **Same algorithm and best per language are two benchmarks, so keep two versions.** The shared
+  reference rewrite (2026-12-19) replaced Go's optimised code; it came back from git as
+  `PartOneBest` / `PartTwoBest` in `dayNN/best.go` only where it is still faster (days 5, 8, 9,
+  10 part two, 12); on days 6 and 7 the tuned reference matches or beats it. Measure before
+  restoring: "the old optimised code" is not automatically the fastest. The general contract
+  costs real time:
+  day 5's overflow checks and digit buffers make the reference part two 2.4× slower than the old
+  unchecked arithmetic on the same search. A third version needed one harness change: only the
+  naive (first) version may abstain, not "every version but the last" (2026-12-19). Copying old
+  code into a second file has a trap: `best.go` sorts before `day09.go`, so its `init()` ran
+  before the tables it read were filled (day 9; fixed by building them in a variable initialiser).
 - **Re-measure after every change that touches a measured day.** Adopting community ideas on
   days 2, 3 and 11 made the benchmark table stale within an hour; it was re-measured and the
   docs updated in the same commit series.

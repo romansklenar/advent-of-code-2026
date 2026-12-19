@@ -68,6 +68,18 @@ between A (0,0) and B (1,0) and also at 7,7. Rust answers 7,7; Go rejects the in
 statement defines "between" as *exactly halfway*, so we read the input as contradictory. Real
 inputs never hit this (both answers agree), and `TestContradictionsAreMalformed` covers it.
 
+## Best variant
+
+Best = reference: there is no `best.go` for this day, and the "best per language" benchmark
+uses `PartOne`/`PartTwo`. On 2026-12-19 we timed the old optimised version (eager Gauss–Jordan with
+per-column occurrence lists and the `math/big` fallback) against the lazy reference (`-count 3`,
+real input, load average ≈ 4, so **provisional**). The old version was **slower** in both parts:
+383–397 µs, 472 kB and 3,897 allocations per call, against 222–236 µs, 373 kB and 3,221 for the
+reference. Lazy back-substitution touches fewer rows than eager elimination, so the rewrite was
+also the faster Go solution. The fallback only matters for inputs whose fractions leave `int64`,
+and the real input has none. In those cases the reference reports `aoc.ErrOverflow` and the naive
+`math/big` version gives the exact answer.
+
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).

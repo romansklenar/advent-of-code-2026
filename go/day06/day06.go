@@ -162,7 +162,9 @@ func (w *wires) list() []int { return w.to[:w.n] }
 // parse reads `ID-ID,ID,...` lines. A wire listed from both ends counts once; a light wired to
 // itself, an empty list or a non-numeric ID is malformed.
 func parse(input string) (*graph, error) {
-	lines := strings.Count(input, "\n") + 1 // about one line per light
+	// A starting capacity only: real inputs have more lights than lines (some lights appear only
+	// as neighbours), so the map and slices grow past it.
+	lines := strings.Count(input, "\n") + 1
 	g := &graph{index: make(map[int]int, lines), ids: make([]int, 0, lines), adj: make([]wires, 0, lines)}
 	node := func(field string) (int, error) {
 		id, err := lightID(field)
