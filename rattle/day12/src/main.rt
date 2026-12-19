@@ -3,12 +3,13 @@
 //! Day 12: Unfathomable Workshop. Rooms expand recursively into an astronomically large maze;
 //! part one asks for the fewest steps from its left column to its right column.
 //!
-//! Each mundane room is an n x n tile with one door in the middle of each side. A block of level
-//! k is an n x n grid of level k-1 blocks (level 0: a tile). If every block keeps the property of
-//! a tile, namely that only the middle port of each side leads anywhere else, a block of any level
-//! is described by a 4 x 4 matrix of distances between its four middle ports, computed from the
-//! matrices one level down. The solution checks that property at every level and refuses the
-//! input otherwise.
+//! A block of level 0 is a single cell of a mundane tile, and a block of level k is an n x n
+//! grid of level k-1 blocks (level 1: a tile). Each block has a port in the middle of each side.
+//! A cell's four ports are 0 apart (floor) or unreachable (wall). If every block behaves like a
+//! room, namely that no border port off a side's middle connects to another border port, a block
+//! of any level is described by a 4 x 4 matrix of distances between its four middle ports,
+//! computed from the matrices one level down. The solution checks that property for every block
+//! it builds and refuses the input otherwise.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -17,11 +18,14 @@ use std::io::Read;
 
 #[derive(Debug, PartialEq)]
 enum Error {
-    /// A well-formed input without an answer: no path from the left column to the right one.
+    /// A well-formed input without an answer: no rooms, or no path from the left column to the
+    /// right one.
     NoAnswer,
-    /// A malformed input: an unknown room name, a missing room or a bad diagram.
+    /// A malformed input: an unknown room name, a missing room `T`, a repeated room or a diagram
+    /// that is not n x n with n odd.
     Input(String),
-    /// A well-formed input beyond the documented limits (see the module comment).
+    /// A well-formed input beyond the documented limits (see the module comment), or a distance
+    /// beyond `u64`.
     Unsupported(String),
 }
 
@@ -32,24 +36,33 @@ const EXPANSIONS: usize = 8;
 /// An unreachable port.
 const INF: u64 = u64::MAX;
 
-/// Sides, in the order used for the 4 x 4 port matrices.
+/// Sides, in the order used for the 4 x 4 port matrices; the side facing `side` is `3 - side`.
 const UP: usize = 0;
 const LEFT: usize = 1;
 const RIGHT: usize = 2;
 const DOWN: usize = 3;
 
+/// Distances between the middle ports of a block's four sides, `INF` if unreachable.
+type Matrix = [[u64; 4]; 4];
+
+/// The blocks of level 0, indexed by the values of a tile: a wall cell and a floor cell.
+const WALL: usize = 0;
+const FLOOR: usize = 1;
+const CELLS: [Matrix; 2] = [[[INF; 4]; 4], [[0; 4]; 4]];
+
 struct Room {
     name: char,
-    /// The recursive diagram: room names, `n` rows of `n` characters.
-    grid: Vec<Vec<char>>,
-    /// The mundane diagram: `#` and `.`, `n` rows of `n` characters.
-    tile: Vec<Vec<u8>>,
+    /// The recursive diagram: the index of each room, `n` rows of `n`.
+    grid: Vec<Vec<usize>>,
+    /// The mundane diagram: `WALL` or `FLOOR`, `n` rows of `n`.
+    tile: Vec<Vec<usize>>,
 }
 
 struct Schematic {
     n: usize,
     rooms: Vec<Room>,
-    index: HashMap<char, usize>,
+    /// The index of room `START`.
+    start: usize,
 }
 
 /// The room name of a header line such as `Room "T":`.
@@ -80,21 +93,20 @@ fn parse(input: &str) -> Result<Schematic, Error> {
         }
     }
     if names.is_empty() {
-        return Err(Error::Input("no rooms".to_string()));
+        return Err(Error::NoAnswer);
     }
-    let n = bodies[0].len() / 2;
-    if n < 3 || n % 2 == 0 {
-        return Err(Error::Unsupported(format!(
-            "rooms must have an odd size of at least 3, not {n}"
-        )));
-    }
-    let mut rooms = Vec::new();
     let mut index = HashMap::new();
-    for i in 0..names.len() {
-        let name = names[i];
-        let body = &bodies[i];
-        if body.len() != 2 * n {
-            return Err(Error::Input(format!("room {name:?} is not two {n} x {n} diagrams")));
+    for (i, &name) in names.iter().enumerate() {
+        if index.insert(name, i).is_some() {
+            return Err(Error::Input(format!("room {name:?} appears twice")));
+        }
+    }
+    let start = *index.get(&START).ok_or_else(|| Error::Input(format!("no room {START:?}")))?;
+    let n = bodies[0].len() / 2;
+    let mut rooms = Vec::new();
+    for (name, body) in names.iter().zip(&bodies) {
+        if n % 2 == 0 || body.len() != 2 * n {
+            return Err(Error::Input(format!("room {name:?} is not two n x n diagrams, n odd")));
         }
         let mut grid = Vec::new();
         let mut tile = Vec::new();
@@ -103,99 +115,40 @@ fn parse(input: &str) -> Result<Schematic, Error> {
             if chars.len() != n {
                 return Err(Error::Input(format!("room {name:?}: row {line:?} is not {n} wide")));
             }
+            let mut cells = Vec::new();
+            for c in chars {
+                let cell = if row < n {
+                    index.get(&c).copied()
+                } else if c == '#' {
+                    Some(WALL)
+                } else if c == '.' {
+                    Some(FLOOR)
+                } else {
+                    None
+                };
+                cells.push(cell.ok_or_else(|| Error::Input(format!("room {name:?}: bad cell {c:?}")))?);
+            }
             if row < n {
-                grid.push(chars);
+                grid.push(cells);
             } else {
-                let mut cells = Vec::new();
-                for c in chars {
-                    match c {
-                        '#' => cells.push(b'#'),
-                        '.' => cells.push(b'.'),
-                        _ => return Err(Error::Input(format!("room {name:?}: bad cell {c:?}"))),
-                    }
-                }
                 tile.push(cells);
             }
         }
-        if index.insert(name, rooms.len()).is_some() {
-            return Err(Error::Input(format!("room {name:?} appears twice")));
-        }
-        rooms.push(Room { name, grid, tile });
+        rooms.push(Room { name: *name, grid, tile });
     }
-    for room in &rooms {
-        for row in &room.grid {
-            for c in row {
-                if !index.contains_key(c) {
-                    return Err(Error::Input(format!("room {:?} names unknown room {c:?}", room.name)));
-                }
-            }
-        }
-    }
-    Ok(Schematic { n, rooms, index })
+    Ok(Schematic { n, rooms, start })
 }
 
-/// The cell of the door on `side` of an n x n tile.
-fn door(n: usize, side: usize) -> (usize, usize) {
-    let mid = n / 2;
-    match side {
-        UP => (0, mid),
-        LEFT => (mid, 0),
-        RIGHT => (mid, n - 1),
-        _ => (n - 1, mid),
-    }
-}
-
-/// Port distances of a mundane tile, after checking that its only border openings are the four
-/// middle doors.
-fn tile_matrix(room: &Room, n: usize) -> Result<[[u64; 4]; 4], Error> {
-    let t = &room.tile;
-    for i in 0..n {
-        for &(r, c) in &[(0, i), (n - 1, i), (i, 0), (i, n - 1)] {
-            let is_door = i == n / 2;
-            let open = t[r][c] == b'.';
-            if open != is_door {
-                return Err(Error::Unsupported(format!(
-                    "room {:?}: the only border openings must be the middle of each side",
-                    room.name
-                )));
-            }
-        }
-    }
-    let mut m = [[INF; 4]; 4];
-    for from in 0..4 {
-        let mut dist = vec![vec![INF; n]; n];
-        let mut queue = std::collections::VecDeque::new();
-        let (r0, c0) = door(n, from);
-        dist[r0][c0] = 0;
-        queue.push_back((r0, c0));
-        while let Some((r, c)) = queue.pop_front() {
-            let d = dist[r][c];
-            let mut next = Vec::new();
-            if r > 0 {
-                next.push((r - 1, c));
-            }
-            if r + 1 < n {
-                next.push((r + 1, c));
-            }
-            if c > 0 {
-                next.push((r, c - 1));
-            }
-            if c + 1 < n {
-                next.push((r, c + 1));
-            }
-            for (nr, nc) in next {
-                if t[nr][nc] == b'.' && dist[nr][nc] == INF {
-                    dist[nr][nc] = d + 1;
-                    queue.push_back((nr, nc));
-                }
-            }
-        }
-        for to in 0..4 {
-            let (r, c) = door(n, to);
-            m[from][to] = dist[r][c];
-        }
-    }
-    Ok(m)
+/// The `i`-th port along `side` on the border of an n x n block: node `cell * 4 + side`, where
+/// `cell = r * n + c` is the child block at row `r`, column `c`.
+fn port(n: usize, side: usize, i: usize) -> usize {
+    let cell = match side {
+        UP => i,
+        LEFT => i * n,
+        RIGHT => i * n + n - 1,
+        _ => (n - 1) * n + i,
+    };
+    cell * 4 + side
 }
 
 fn find(parent: &mut Vec<usize>, x: usize) -> usize {
@@ -212,92 +165,104 @@ fn find(parent: &mut Vec<usize>, x: usize) -> usize {
     root
 }
 
-/// Port distances of a block made of an n x n grid of child blocks with the given matrices.
-/// Node `(r * n + c) * 4 + side` is the port on `side` of the child at row `r`, column `c`.
-fn block_matrix(name: char, children: &[Vec<[[u64; 4]; 4]>], n: usize) -> Result<[[u64; 4]; 4], Error> {
-    let nodes = n * n * 4;
-    let mut adj: Vec<Vec<(usize, u64)>> = vec![Vec::new(); nodes];
-    let mut parent: Vec<usize> = (0..nodes).collect();
-    let mut edge = |adj: &mut Vec<Vec<(usize, u64)>>, a: usize, b: usize, w: u64| {
-        adj[a].push((b, w));
-        adj[b].push((a, w));
-        let ra = find(&mut parent, a);
-        let rb = find(&mut parent, b);
-        parent[ra] = rb;
+fn union(parent: &mut Vec<usize>, a: usize, b: usize) {
+    let ra = find(parent, a);
+    let rb = find(parent, b);
+    parent[ra] = rb;
+}
+
+/// The port across the boundary from `side` of child `cell`, if that side is not on the border.
+fn facing(n: usize, cell: usize, side: usize) -> Option<usize> {
+    let (r, c) = (cell / n, cell % n);
+    let neighbour = match side {
+        UP if r > 0 => cell - n,
+        LEFT if c > 0 => cell - 1,
+        RIGHT if c + 1 < n => cell + 1,
+        DOWN if r + 1 < n => cell + n,
+        _ => return None,
     };
-    for r in 0..n {
-        for c in 0..n {
-            let base = (r * n + c) * 4;
-            let m = &children[r][c];
-            for a in 0..4 {
-                for b in (a + 1)..4 {
-                    if m[a][b] != INF {
-                        edge(&mut adj, base + a, base + b, m[a][b]);
-                    }
+    Some(neighbour * 4 + 3 - side)
+}
+
+/// Port distances of a block made of an n x n grid of child blocks, `plan[r][c]` indexing their
+/// matrices in `below`. Node `cell * 4 + side` is the port on `side` of child `cell = r * n + c`;
+/// inside a child its matrix gives the weights, and facing ports of neighbours are 1 apart.
+fn block_matrix(name: char, plan: &[Vec<usize>], below: &[Matrix], n: usize) -> Result<Matrix, Error> {
+    let nodes = n * n * 4;
+    let inside = |cell: usize| -> &Matrix { &below[plan[cell / n][cell % n]] };
+    // Which border ports connect? Per union-find root: how many border ports, and whether one of
+    // them is off a side's middle.
+    let mut parent: Vec<usize> = (0..nodes).collect();
+    for cell in 0..n * n {
+        let m = inside(cell);
+        for a in 0..4 {
+            for b in (a + 1)..4 {
+                if m[a][b] != INF {
+                    union(&mut parent, cell * 4 + a, cell * 4 + b);
                 }
             }
-            if c + 1 < n {
-                edge(&mut adj, base + RIGHT, (r * n + c + 1) * 4 + LEFT, 1);
-            }
-            if r + 1 < n {
-                edge(&mut adj, base + DOWN, ((r + 1) * n + c) * 4 + UP, 1);
-            }
         }
-    }
-    // The ports on the border of this block, and the four middle ones.
-    let mid = n / 2;
-    let mut border = Vec::new();
-    for i in 0..n {
-        border.push((i * 4 + UP, i == mid));
-        border.push(((i * n) * 4 + LEFT, i == mid));
-        border.push(((i * n + n - 1) * 4 + RIGHT, i == mid));
-        border.push((((n - 1) * n + i) * 4 + DOWN, i == mid));
-    }
-    let mut roots = Vec::new();
-    for &(node, _) in &border {
-        roots.push(find(&mut parent, node));
-    }
-    for i in 0..border.len() {
-        if border[i].1 {
-            continue;
-        }
-        for j in 0..border.len() {
-            if i != j && roots[i] == roots[j] {
-                return Err(Error::Unsupported(format!(
-                    "a block of room {name:?} links a border port other than a side's middle"
-                )));
+        for side in [RIGHT, DOWN] {
+            if let Some(other) = facing(n, cell, side) {
+                union(&mut parent, cell * 4 + side, other);
             }
         }
     }
-    let ports = [
-        mid * 4 + UP,
-        (mid * n) * 4 + LEFT,
-        (mid * n + n - 1) * 4 + RIGHT,
-        ((n - 1) * n + mid) * 4 + DOWN,
-    ];
+    let mut border_ports = vec![0u32; nodes];
+    let mut off_middle = vec![false; nodes];
+    for side in 0..4 {
+        for i in 0..n {
+            let root = find(&mut parent, port(n, side, i));
+            border_ports[root] += 1;
+            off_middle[root] = off_middle[root] || i != n / 2;
+        }
+    }
+    for root in 0..nodes {
+        if border_ports[root] > 1 && off_middle[root] {
+            return Err(Error::Unsupported(format!(
+                "a block of room {name:?} links a border port other than a side's middle"
+            )));
+        }
+    }
+    // Dijkstra from three middle ports; distances are symmetric, and the diagonal is never read.
     let mut m = [[INF; 4]; 4];
-    for from in 0..4 {
+    for from in 0..3 {
         let mut dist = vec![INF; nodes];
         let mut heap = BinaryHeap::new();
-        dist[ports[from]] = 0;
-        heap.push(Reverse((0u64, ports[from])));
+        let source = port(n, from, n / 2);
+        dist[source] = 0;
+        heap.push(Reverse((0u64, source)));
         while let Some(Reverse((d, node))) = heap.pop() {
             if d > dist[node] {
                 continue;
             }
-            for &(next, w) in &adj[node] {
-                let nd = match d.checked_add(w) {
-                    Some(v) => v,
-                    None => return Err(Error::Unsupported("a distance overflows u64".to_string())),
-                };
+            let (cell, side) = (node / 4, node % 4);
+            let m = inside(cell);
+            // The other three ports of this child; the slot of its own side holds the facing
+            // port of the neighbour instead.
+            let base = cell * 4;
+            let mut edges =
+                [(base, m[side][0]), (base + 1, m[side][1]), (base + 2, m[side][2]), (base + 3, m[side][3])];
+            edges[side] = match facing(n, cell, side) {
+                Some(other) => (other, 1),
+                None => (node, INF),
+            };
+            for (next, w) in edges {
+                if w == INF {
+                    continue;
+                }
+                let nd = d
+                    .checked_add(w)
+                    .ok_or_else(|| Error::Unsupported("a distance overflows u64".to_string()))?;
                 if nd < dist[next] {
                     dist[next] = nd;
                     heap.push(Reverse((nd, next)));
                 }
             }
         }
-        for to in 0..4 {
-            m[from][to] = dist[ports[to]];
+        for to in (from + 1)..4 {
+            m[from][to] = dist[port(n, to, n / 2)];
+            m[to][from] = m[from][to];
         }
     }
     Ok(m)
@@ -306,54 +271,38 @@ fn block_matrix(name: char, children: &[Vec<[[u64; 4]; 4]>], n: usize) -> Result
 /// The fewest steps across the workshop after `expansions` recursive expansions.
 fn fewest_steps(input: &str, expansions: usize) -> Result<u64, Error> {
     let s = parse(input)?;
-    let n = s.n;
-    let start = match s.index.get(&START) {
-        Some(&i) => i,
-        None => return Err(Error::Input(format!("no room {START:?}"))),
-    };
-    // The final map is a block of level `expansions + 1`. Which rooms occur at each level?
-    let top = expansions + 1;
+    // The final map is a block of level `expansions + 2` (level 1 is a tile). Which rooms occur
+    // as a block of each level from 1 up?
+    let top = expansions + 2;
     let mut needed: Vec<Vec<bool>> = vec![vec![false; s.rooms.len()]; top + 1];
-    needed[top][start] = true;
-    let mut level = top;
-    while level > 0 {
+    needed[top][s.start] = true;
+    for level in (2..=top).rev() {
         for i in 0..s.rooms.len() {
             if needed[level][i] {
                 for row in &s.rooms[i].grid {
-                    for c in row {
-                        needed[level - 1][s.index[c]] = true;
+                    for &child in row {
+                        needed[level - 1][child] = true;
                     }
                 }
             }
         }
-        level -= 1;
     }
-    // Port matrices, bottom up.
-    let mut matrices: Vec<[[u64; 4]; 4]> = vec![[[INF; 4]; 4]; s.rooms.len()];
-    for i in 0..s.rooms.len() {
-        if needed[0][i] {
-            matrices[i] = tile_matrix(&s.rooms[i], n)?;
-        }
-    }
+    // Port matrices, bottom up: level 1 from the tiles' cells, then from the level below.
+    let mut matrices: Vec<Matrix> = Vec::new();
     for level in 1..=top {
         let mut next = vec![[[INF; 4]; 4]; s.rooms.len()];
-        for i in 0..s.rooms.len() {
-            if !needed[level][i] {
-                continue;
+        for (i, room) in s.rooms.iter().enumerate() {
+            if needed[level][i] {
+                next[i] = if level == 1 {
+                    block_matrix(room.name, &room.tile, &CELLS, s.n)?
+                } else {
+                    block_matrix(room.name, &room.grid, &matrices, s.n)?
+                };
             }
-            let mut children = Vec::new();
-            for row in &s.rooms[i].grid {
-                let mut line = Vec::new();
-                for c in row {
-                    line.push(matrices[s.index[c]]);
-                }
-                children.push(line);
-            }
-            next[i] = block_matrix(s.rooms[i].name, &children, n)?;
         }
         matrices = next;
     }
-    match matrices[start][LEFT][RIGHT] {
+    match matrices[s.start][LEFT][RIGHT] {
         INF => Err(Error::NoAnswer),
         steps => Ok(steps),
     }
@@ -363,18 +312,27 @@ fn part_one(input: &str) -> Result<u64, Error> {
     fewest_steps(input, EXPANSIONS)
 }
 
+fn report(part: u8, answer: Result<u64, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("12 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("12 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
 fn main() {
     let mut input = String::new();
     if let Err(error) = std::io::stdin().read_to_string(&mut input) {
         eprintln!("cannot read standard input: {error}");
         std::process::exit(2);
     }
-    match part_one(&input) {
-        Ok(value) => println!("12 1 {value}"),
-        Err(error) => {
-            eprintln!("12 1 error: {error:?}");
-            std::process::exit(1);
-        }
+    if !report(1, part_one(&input)) {
+        std::process::exit(1);
     }
 }
 
@@ -457,26 +415,56 @@ fn a_straight_corridor() {
     assert_eq!(fewest_steps(CORRIDOR, 2), Ok(80));
 }
 
+/// The port matrix of one mundane tile, given as rows of `#` and `.`.
+#[cfg(test)]
+fn tile(rows: &[&str]) -> Result<Matrix, Error> {
+    let mut plan = Vec::new();
+    for row in rows {
+        let mut cells = Vec::new();
+        for c in row.chars() {
+            cells.push(if c == '.' { FLOOR } else { WALL });
+        }
+        plan.push(cells);
+    }
+    block_matrix('T', &plan, &CELLS, rows.len())
+}
+
+#[test]
+fn a_tile_is_a_block_of_cells() {
+    let cross = ["#.#", "...", "#.#"];
+    assert_eq!(tile(&cross), Ok([[INF, 2, 2, 2], [2, INF, 2, 2], [2, 2, INF, 2], [2, 2, 2, INF]]));
+    // A walled middle door is unreachable; a dead-end opening off the middle leads nowhere.
+    let walled = ["#.#.###", "###.###", "###.###", "###....", "###.###", "###.###", "###.###"];
+    let m = tile(&walled).unwrap();
+    assert_eq!((m[UP][DOWN], m[RIGHT][DOWN], m[LEFT][UP], m[LEFT][RIGHT]), (6, 6, INF, INF));
+}
+
 #[test]
 fn a_block_open_beyond_its_middle_ports_is_refused() {
     // Every tile is a cross: the block's border ports all connect to each other.
     let open = "Room \"T\":\nTTT\nTTT\nTTT\n#.#\n...\n#.#\n";
     assert!(matches!(fewest_steps(open, 0), Err(Error::Unsupported(_))));
+    // An off-centre door: the corner cell links two border ports.
+    assert!(matches!(tile(&["#.#", "..#", "#.."]), Err(Error::Unsupported(_))));
 }
 
 #[test]
 fn no_way_across() {
     let closed = "Room \"T\":\nTTT\nTTT\nTTT\n#.#\n.#.\n#.#\n";
     assert_eq!(fewest_steps(closed, 1), Err(Error::NoAnswer));
+    assert_eq!(part_one(""), Err(Error::NoAnswer));
 }
 
 #[test]
-fn malformed_and_unsupported_input() {
-    assert!(matches!(part_one(""), Err(Error::Input(_))));
+fn malformed_input() {
     assert!(matches!(part_one("Room \"T\":\nTTx\nTTT\nTTT\n#.#\n...\n#.#\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("Room \"t\":\nttt\nttt\nttt\n#.#\n...\n#.#\n"), Err(Error::Input(_))));
-    // An off-centre door.
-    assert!(matches!(part_one("Room \"T\":\nTTT\nTTT\nTTT\n#.#\n..#\n#..\n"), Err(Error::Unsupported(_))));
+    assert!(matches!(part_one("Room \"T\":\nTTT\nTTT\nTTT\n#.#\n.x.\n#.#\n"), Err(Error::Input(_))));
+    // Wrong sizes: no diagram, an even n, rows of the wrong width, a second room of another n.
+    assert!(matches!(part_one("Room \"T\":\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("Room \"T\":\nTT\nTT\n..\n..\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("Room \"T\":\nTTT\nTTT\nTT\n#.#\n...\n#.#\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one(&format!("{CORRIDOR}Room \"Y\":\nY\n.\n")), Err(Error::Input(_))));
 }
 
 #[test]
