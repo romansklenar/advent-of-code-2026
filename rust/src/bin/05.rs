@@ -40,18 +40,19 @@ fn value_of(digits: &[u8]) -> Option<u64> {
     })
 }
 
-/// The ASCII digits of `value` in `base` (2..=10), `"0"` for 0.
-fn digits_of(mut value: u64, base: u64) -> Vec<u8> {
-    let mut digits = Vec::new();
+/// The ASCII digits of `value` in `base` (2..=10), `"0"` for 0, at the end of a buffer large
+/// enough for any `u64` in base 8: `&buf[start..]`.
+fn digits_of(mut value: u64, base: u64, buf: &mut [u8; 22]) -> &[u8] {
+    let mut start = buf.len();
     loop {
-        digits.push(b'0' + (value % base) as u8);
+        start -= 1;
+        buf[start] = b'0' + (value % base) as u8;
         value /= base;
         if value == 0 {
             break;
         }
     }
-    digits.reverse();
-    digits
+    &buf[start..]
 }
 
 /// One token such as `[12]`, `[*3]`, `[/2]`, `[1->9]`, `[oct]` or `[bksp]`; `None` for anything
@@ -108,21 +109,25 @@ fn press(button: &Button, value: u64) -> Option<u64> {
         Button::Multiply(a) => value.checked_mul(*a),
         Button::Divide(a) => Some(value / a),
         Button::Replace(from, to) => {
-            let digits = digits_of(value, 10);
-            let mut out = Vec::with_capacity(digits.len());
+            let mut buf = [0; 22];
+            let digits = digits_of(value, 10, &mut buf);
+            let mut out = 0u64;
             let mut i = 0;
             while i < digits.len() {
-                if digits[i..].starts_with(from) {
-                    out.extend_from_slice(to);
+                let written: &[u8] = if digits[i..].starts_with(from) {
                     i += from.len();
+                    to
                 } else {
-                    out.push(digits[i]);
                     i += 1;
+                    &digits[i - 1..i]
+                };
+                for &d in written {
+                    out = out.checked_mul(10)?.checked_add(u64::from(d - b'0'))?;
                 }
             }
-            value_of(&out)
+            Some(out)
         }
-        Button::Octal => value_of(&digits_of(value, 8)),
+        Button::Octal => value_of(digits_of(value, 8, &mut [0; 22])),
         Button::Backspace => Some(value / 10),
     }
 }

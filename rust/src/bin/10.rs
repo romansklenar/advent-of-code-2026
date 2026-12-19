@@ -6,6 +6,7 @@
 //! heuristic. Two robots in one compartment are unsupported in both parts (`None`).
 advent_of_code::solution!(10);
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 const WALL: u8 = b'#';
@@ -214,20 +215,20 @@ fn pair_distances(a: &Compartment, b: &Compartment) -> Vec<Option<u32>> {
 /// indexed by its position) or the pair `a`, `b` (indexed as in [`pair_distances`]).
 struct Term {
     a: usize,
-    b: Option<usize>,
+    /// The second robot and its compartment size.
+    b: Option<(usize, usize)>,
     dist: Vec<Option<u32>>,
 }
 
 /// The heuristic is the largest exact distance of a sub-problem: every robot alone, and every
 /// pair of robots with a small table. Each is a lower bound that one broadcast changes by at most
 /// one, so their maximum is consistent. It is 0 only when every robot stands on a shelter.
-struct Heuristic<'a> {
-    comps: &'a [Compartment],
+struct Heuristic {
     terms: Vec<Term>,
 }
 
-impl<'a> Heuristic<'a> {
-    fn new(comps: &'a [Compartment]) -> Self {
+impl Heuristic {
+    fn new(comps: &[Compartment]) -> Self {
         let home = always_sheltered();
         let mut terms = Vec::new();
         for (a, comp) in comps.iter().enumerate() {
@@ -240,13 +241,13 @@ impl<'a> Heuristic<'a> {
                     let dist = pair_distances(&comps[a], &comps[b]);
                     terms.push(Term {
                         a,
-                        b: Some(b),
+                        b: Some((b, comps[b].len())),
                         dist,
                     });
                 }
             }
         }
-        Heuristic { comps, terms }
+        Heuristic { terms }
     }
 
     /// The estimate at the joint positions `pos`; `None` when some robots can never finish.
@@ -255,7 +256,7 @@ impl<'a> Heuristic<'a> {
         for term in &self.terms {
             let index = match term.b {
                 None => pos[term.a] as usize,
-                Some(b) => pos[term.a] as usize * self.comps[b].len() + pos[b] as usize,
+                Some((b, nb)) => pos[term.a] as usize * nb + pos[b] as usize,
             };
             best = best.max(term.dist[index]?);
         }
@@ -337,10 +338,15 @@ fn broadcast_moves(region: &Region) -> Option<u64> {
                 next[i] = comp.next[pos[i] as usize][d];
             }
             let moved = layout.pack(&next);
-            if best.get(&moved).is_none_or(|&known| g + 1 < known)
-                && let Some(h) = heuristic.estimate(&next)
-            {
-                best.insert(moved, g + 1);
+            // A state that can never finish is recorded too, so it is estimated only once.
+            let improved = match best.entry(moved) {
+                Entry::Occupied(known) if *known.get() <= g + 1 => false,
+                entry => {
+                    entry.insert_entry(g + 1);
+                    true
+                }
+            };
+            if improved && let Some(h) = heuristic.estimate(&next) {
                 push(&mut buckets, moved, g + 1, g + 1 + h);
             }
         }

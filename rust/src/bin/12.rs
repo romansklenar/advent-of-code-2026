@@ -173,7 +173,7 @@ fn union(parent: &mut [usize], a: usize, b: usize) {
 
 /// Whether a border door off a side's middle connects to another border door of the block
 /// (then four middle doors cannot describe it). Union-find over the children's doors.
-fn has_side_door(n: usize, inside: impl Fn(usize) -> Matrix) -> bool {
+fn has_side_door<'a>(n: usize, inside: impl Fn(usize) -> &'a Matrix) -> bool {
     let nodes = n * n * 4;
     let mut parent: Vec<usize> = (0..nodes).collect();
     for cell in 0..n * n {
@@ -208,7 +208,8 @@ fn has_side_door(n: usize, inside: impl Fn(usize) -> Matrix) -> bool {
 /// their matrices in `below`. Node `cell * 4 + side` is the door on `side` of child `cell`;
 /// inside a child its matrix gives the weights, and facing doors of neighbours are 1 apart.
 fn block_matrix(plan: &[Vec<usize>], below: &[Matrix], n: usize) -> Result<Matrix, Error> {
-    let inside = |cell: usize| below[plan[cell / n][cell % n]];
+    let children: Vec<&Matrix> = plan.iter().flatten().map(|&room| &below[room]).collect();
+    let inside = |cell: usize| children[cell];
     if has_side_door(n, inside) {
         return Err(Error::Unsupported);
     }
@@ -226,7 +227,11 @@ fn block_matrix(plan: &[Vec<usize>], below: &[Matrix], n: usize) -> Result<Matri
 }
 
 /// Dijkstra over the doors of a block's children from `source` (see [`block_matrix`]).
-fn distances(n: usize, inside: impl Fn(usize) -> Matrix, source: usize) -> Result<Vec<u64>, Error> {
+fn distances<'a>(
+    n: usize,
+    inside: impl Fn(usize) -> &'a Matrix,
+    source: usize,
+) -> Result<Vec<u64>, Error> {
     let mut dist = vec![INF; n * n * 4];
     let mut heap = BinaryHeap::new();
     dist[source] = 0;
