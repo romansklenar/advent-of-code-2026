@@ -61,7 +61,7 @@ holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `co
 `lessons.md`).
 
 - Run from `go/` with Go 1.27.5 (`go.mod`, mise); before declaring work done: `make check`
-  (gofmt, vet, tests, every benchmark once as a naive == optimised check). The `Makefile` keeps
+  (gofmt, vet, tests, every benchmark once as a check that naive, reference and best agree). The `Makefile` keeps
   `GOCACHE` in `go/.cache/`, as the default cache is not writable in the sandbox.
 - Every part returns `(T, error)`: `aoc.ErrNoAnswer`, `aoc.ErrInput` or `aoc.ErrUnsupported`,
   never a silently wrong value; each part has a naive reference twin checked by

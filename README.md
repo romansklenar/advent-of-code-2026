@@ -46,8 +46,10 @@ The same rules applied to every port:
   answers with its own naive solution. Only then could it read the *docs* of the earlier ports,
   never their code. Each language therefore found its own algorithms, and the three solutions
   check one another.
-- **A naive reference twin for every part.** Tests and benchmarks check naive == optimised,
-  also on seeded random inputs. CI runs these checks on the examples.
+- **Three versions per part where it pays.** The shared reference algorithm (what the
+  same-algorithm benchmark times), the port's best variant where it is faster, and a naive twin as
+  the oracle. Tests and benchmarks check that they agree, also on seeded random inputs. CI runs
+  these checks on the examples.
 - **An accepted-answers check per language** (`rust/tests/answers.rs`,
   `ruby/test/answers_test.rb`, Go's `TestAcceptedAnswers`). It re-runs every part on the private
   input against the gitignored `data/answers.txt`, so no refactoring can silently change an

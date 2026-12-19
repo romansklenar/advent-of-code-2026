@@ -104,6 +104,8 @@ microsecond, and the shared reference maps letter by letter, so we did not port 
 
 ## Profiling
 
+*This profile was taken of the closed-form version, which is now the best variant (`bestLetterAt` in `best.go`), not the reference.*
+
 `make profile DAY=08` (profiled with the closed form, before the `/simplify` pass):
 
 - **CPU:** `letterAt` and `letterAtLinear` take ≈ 23 % each; the linear walk takes as much time as

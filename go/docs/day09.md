@@ -136,6 +136,8 @@ below about a millisecond).
 
 ## Profiling
 
+*This profile was taken of the mask version, which is now the best variant (`best.go`), not the reference.*
+
 `make profile DAY=09` (all four benchmarks together; profiled with the mask design before the
 `/simplify` pass, so the shares describe the earlier code):
 
