@@ -86,3 +86,24 @@ What Rattle (and getting it to run at all) taught us, in the order we met it.
   big speed-up: day 7's dense Gauss–Jordan became an incremental sparse one (309 → 6 ms on the VM).
 - Readability first: day 10's array store for joint states saved about 8 ms under Rosetta for some
   30 lines; natively the plain `HashMap` was even faster (23 against 27 ms), so the array went.
+
+## Days 4 and 8
+
+- **No `requires` on what the dialect calls.** Dialect code cannot prove a precondition, so a proved
+  function it calls returns `Option` instead and says `None` only outside what it handles (day 8's
+  `letter_at`), or needs no precondition at all (day 4's `shortest`).
+- **Mutations must change behaviour.** A first day-4 mutation put `first = colour` into a branch
+  that returns `false` anyway, so it "passed"; the real bug (comparing with the previous position,
+  even a `?`) was refused at once.
+- **Helpers for invariants and lemmas** go in a spec submodule (`specs/Classes.antt`, with
+  `pub mod Classes` as the *first* line of `specs/Lib.antt`), and longer lemmas in
+  `proofs/Grow.antt` (`pub mod Grow` in `proofs/Lib.antt`). A lemma stated over plain numbers and
+  lists, with the invariant written out, can be checked on its own and then applied to `known.…`.
+- **What the tactic did alone was a surprise**: day 8's binary search, both loop measures and every
+  overflow check, and day 4's `false` branch with its witnesses. Hand-written: one loop step each,
+  and day 8's final answer.
+- **Syntax that bit:** a clause of several lines starts below its `{`; a `.rt` clause names AnTT
+  functions only after `ghost { from native.List use get_or };`; `rw` as a `let` needs a type; a
+  proof by `rw e refl` fails where the goal is `≤` (use `rw e omega`); native `n + 0` and
+  `suc n - 1` do not compute, so recursion goes on `zero`/`suc` and `suc n - 1 ≡ n` comes from
+  `omega`.
