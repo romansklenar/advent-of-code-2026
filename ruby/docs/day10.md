@@ -74,7 +74,7 @@ and 3. The 127- and 1,151-tile rooms of regions 4 and 5 would need tables of 16,
 
 **Complexity:** part 2 is exponential in the number of robots in the worst case (the joint state
 space is the product of the room sizes); in practice A\* with these estimates expands
-1,597 positions in the 12-robot region and 132,375 in region 5 (2 robots, an answer of 469).
+1,597 positions in the 12-robot region and 132,375 in region 5 (2 robots).
 
 ### Model limits (deliberate)
 

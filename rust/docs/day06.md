@@ -293,7 +293,7 @@ computation.
 - **Independent script** in Python (run with `python3 -I`, kept only outside the repository): its
   own parser, row-by-row unfolding with an edge walk by wire count (works for grids taller than
   2), and a general linear map using fractions (`fractions.Fraction`) without the restriction to
-  8 orientations. Result: size 41 × 41, `M = [[−1, 0], [0, −1]]`, light `2026` → `<answer: see data/answers.txt>`; on
+  8 orientations. Result: `M = [[−1, 0], [0, −1]]`, and light `2026` lands where the solution puts it (see `data/answers.txt`); on
   the example `(12, 22)`. That the general map came out as exactly one of the 8 orientations is a
   good sign that the unfolding is correct (a wrong unfolding would give some "skewed" matrix).
 
