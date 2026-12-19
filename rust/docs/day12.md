@@ -4,174 +4,100 @@ Solution: [`src/bin/12.rs`](../src/bin/12.rs) · benchmark: [`benches/day12.rs`]
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
-The last day of the event has only one puzzle. The second star goes to whoever has all the others,
-and it is claimed with a button on the page, not with an answer (see "The second star" below;
-obtained on 2026-12-12, 24/24). The answer was accepted on 2026-12-12 at 12:52. The scheduled run
-started at 6:14 and was interrupted by a session outage (the scratchpad was deleted), so finishing
-it had to wait for a manual "retry".
+The last day has only one puzzle; the second star is a button that appears once all other stars are
+done (pressed on 2026-12-12). Answer: the accepted value is in the gitignored `data/answers.txt`.
 
 ## Task
 
-A schematic describes room types. Each has a one-character name and two shapes:
+A schematic describes rooms, each with a one-character name and two n × n diagrams (n odd):
 
-- **a recursive template:** a square grid of names of other rooms;
-- **an ordinary (mundane) shape:** a square grid of walls and free tiles with one door in the
-  middle of each side.
+- **recursive:** a grid of room names;
+- **mundane:** a grid of walls (`#`) and floor (`.`), with a door in the middle of each side.
 
-The map is made by expanding the template of room `T` recursively eight times (each name is
-replaced by the whole template of that room) and finally replacing each name with its ordinary
-shape. We look for the shortest path (steps up, down, left, right) from any free tile in the left
-column to any free tile in the right column.
+The workshop is room `T`'s recursive diagram, expanded eight times (every name replaced by that
+room's recursive diagram), then every name replaced by its mundane diagram. We want the fewest
+steps (up, down, left, right) from any floor cell of the left column to any floor cell of the
+right column. The example gives 40 steps without expansion and 19,472,200 after eight. The final
+map of the real input is astronomically large, so it cannot be built.
 
-Example: 5 × 5 templates and 5 × 5 shapes. Without expansion the map is 25 × 25 with a path of 40
-steps; after eight expansions the map is 9,765,625 × 9,765,625 with a path of 19,472,200 steps.
+## Reference algorithm (since 2026-12-19)
 
-Our input has 36 rooms, 19 × 19 templates and 19 × 19 shapes, all doors in the middle of the sides.
-The final map has a side of 19¹⁰ ≈ 6.1 · 10¹² tiles, so it cannot be built.
+Every port implements the same algorithm per day so the cross-language benchmark compares the
+languages, not the solutions ([`../../docs/algorithms.md`](../../docs/algorithms.md)). For day 12
+that is the Go/Rattle model, written after Rattle's version:
 
-## Algorithm 1: build the map and BFS (`solve_naive`, `build`, `crossing_bfs`)
+- A **block of level 0** is one cell of a mundane diagram; a **block of level L** is an n × n grid
+  of level L − 1 blocks (level 1 is a mundane diagram, level 2 a recursive diagram of mundane
+  diagrams, and so on; the workshop is room `T` at level 10).
+- Each block has four **doors**, in the middle of its sides. A block is described by a 4 × 4
+  `Matrix` of shortest distances between them (`INF`: unreachable). A cell's matrix is all 0
+  (floor) or all `INF` (wall).
+- `block_matrix` builds a block's matrix from its children's: the nodes are the children's doors,
+  edges are the distances inside a child and one step between facing doors of neighbours.
+  Dijkstra (`std::collections::BinaryHeap`) from three middle doors fills the symmetric matrix.
+- **Refusal of other shortcuts** (`has_side_door`): four middle doors describe a block only if no
+  door on its border off a side's middle connects to another border door. A union-find over the
+  children's doors checks this for every block that is built; otherwise the input is refused.
+- Only the rooms that occur at each level under `T` are computed (`needed`).
 
-We build the map recursively and run BFS from all free tiles of the left column. This works only
-for a small number of expansions: on our input the map after one expansion has 6,859 × 6,859 tiles
-(47 million), and building it with BFS takes 142 ms. After eight expansions it is unusable, so
-this day has no `part_one_naive`. The reference is `solve_naive(input, expansions)` for small
-cases. BFS goes layer by layer and remembers only "visited" (`bool`), not the distance: on the map
-after one expansion that is 47 MB instead of 376 MB.
+Complexity: for levels L, a set of R rooms needed per level and an n × n diagram, about
+L · R · 3 · n² log n² for the Dijkstra runs.
 
-## Algorithm 2 (final): summarising blocks level by level (`part_one`, `solve`, `compose`)
+**Contract** (as Rattle; the error kinds are an internal `Error`, `part_one` returns `None` for
+every one): no rooms or no path → no answer; text before the first room, an unknown or repeated
+room name, no room `T`, diagrams that are not n × n with one odd n for all → malformed; a block
+passable through a side door, or a distance beyond `u64` → unsupported. Blank lines, surrounding
+whitespace and `\r\n` are ignored. Go additionally requires every mundane diagram to have exactly
+one opening per side, in its middle; the Rattle model refuses a layout only when such an opening
+actually makes a block passable, which is what Rust does too.
 
-A **block** of level L is a room expanded to depth L: level 0 is the ordinary shape, level L is a
-grid of blocks of level L − 1 following the template. From the outside, all we care about in a
-block is:
+**Removed** with the switch, so all ports do the same work:
 
-- **ports:** tiles on the border through which the block can be crossed. A port from which no
-  other port can be reached is dropped (`prune`);
-- **distances between ports** inside the block.
+- the general **port summaries** (`Summary`, `mundane_summary`, `compose`, `prune`): any number of
+  ports per side, CSR adjacency, all-pairs Dijkstra between border ports. They solved layouts the
+  reference refuses, but only because pruning kept one port per side on puzzle-like inputs;
+- the mundane diagram as a BFS level, replaced by cells as level-0 blocks (Rattle);
+- support for mundane diagrams of a different size than the recursive ones (all ports require one
+  n).
 
-That is `Summary`. The summary of level L is computed from the summaries of level L − 1
-(`compose`):
+## Naive twin (test oracle)
 
-1. the graph nodes are the ports of all 19 × 19 sub-blocks;
-2. the edges are the distances inside the sub-blocks and a step of length 1 between opposite ports
-   of neighbouring sub-blocks (the same position on the shared edge);
-3. Dijkstra from each port on the outer border gives the distances between border ports, and that
-   is the summary of the block.
-
-The summary is computed for all 36 rooms at levels 0 to 9 (template `T` is level 1, and eight
-expansions add eight levels). The answer is the smallest distance from a port on the left side to
-a port on the right side of block `T` at level 9.
-
-The computation is exact even when the shortest path leaves a sub-block and comes back into it:
-the graph of level L contains all sub-blocks and all the connections between them.
-
-### Why it is fast
-
-On our input **every block has at most one live port on each side**, at all levels. The layout of
-the ports is even the same at all levels as for the ordinary shape (0–4 ports per room). The graph
-in `compose` therefore has only about 1,000 nodes. In total, roughly 1,400 runs of Dijkstra's
-algorithm are made.
-
-In general this need not be so. Tests with openings anywhere on the room border showed up to 494
-ports per block after only two levels, and then computing all pairs is expensive. The puzzle,
-however, gives each room only one door in the middle of each side, and pruning dead ports then keeps
-their number small.
-
-Complexity: O(levels · rooms · P · (n² · P) log) for P ports per block and an n × n template.
-
-### Optimisations and why
-
-| Step | `part_one` (benchmark) | Why |
-|---|---|---|
-| neighbours as `Vec<Vec<(node, weight)>>` | 12.5 ms | starting point |
-| neighbours in a single array (CSR: `start[u]..start[u + 1]`) | 9.7 ms (−22 %) | two large allocations in each `compose` instead of ~1,000 small ones |
-| symmetry: the last border port without its own Dijkstra, a flat `first` (after `/simplify`) | 7.7 ms (−39 %) | the graph is undirected, so `dist[a][b] = dist[b][a]`; with four border ports a quarter of the runs goes away |
-
-Measurement showed that half of the time was spent building the graph and half in Dijkstra. Nodes
-are created in the order in which they are processed, so the array of starts can be filled directly
-while inserting the edges.
-
-### Rejected attempts
-
-- **Not taken over from `/simplify`:**
-  - **building the graph topology once per room and only filling in the weights at each level:**
-    an estimated 35–45 % of the time, but it needs a check that the port layout has not changed;
-  - **computing only the rooms needed for `T`** (about 10 %);
-  - **packing the distance and the node into a single `u64` in the heap** (5–10 %).
-
-  At 7.7 ms this was not worth more complex code.
-- **Stopping Dijkstra early,** as soon as all border ports are settled: no measurable effect
-  (−0.6 %). The border ports are on opposite sides of the block, so Dijkstra goes through almost
-  the whole graph anyway.
-
-## Independent verification
-
-1. **Brute force on the real input:** BFS on the built map gave 1,216 steps for 0 expansions and
-   36,418 steps for 1 expansion, the same as the hierarchical computation.
-2. **A Python prototype** (the same idea, independent code, ports as dictionaries) gave 40 and
-   19,472,200 on the example and the same answer on the input.
-3. **Example:** brute force and the hierarchy for 0, 1 and 2 expansions, the hierarchy also for
-   eight.
+`solve_naive(input, expansions)` builds the whole map and walks it by BFS from every floor cell of
+the left column. It only runs for small sizes (one expansion of the real input already takes about
+170 ms), so it is compared with `solve(input, expansions)` on small numbers of expansions. It solves
+every layout, including those the reference refuses.
 
 ## Tests
 
-- `test_part_one`: the example from the puzzle (19,472,200);
-- `test_small_expansions_match_brute_force`: the example for 0–2 expansions, brute force against
-  the hierarchy (0 expansions = 40 from the puzzle);
-- `test_random_schematics_match_brute_force`: 300 random schematics (2–5 rooms, 3 × 3 templates,
-  5 × 5 shapes). Two thirds have doors only in the middle of the sides, as in the puzzle, and are
-  tested for 0–2 expansions. One third has openings anywhere on the border (corner tiles are ports
-  of both sides) and is tested for 0–1 expansions, because there the number of ports grows;
-- `test_example_keeps_one_port_per_side`: on the example, every block at every level has at most
-  one live port per side. It guards the assumption the speed of the method rests on;
-- `test_no_crossing_is_none`: a map without a free tile returns `None`.
+- `test_part_one`, `test_small_expansions_match_naive`: the example (40 steps without expansion,
+  the reference equals the naive walk for 0–2 expansions, and the full answer for eight);
+- `test_straight_corridor`, `test_a_tile_is_a_block_of_cells`: hand-checked matrices;
+- `test_side_doors_are_unsupported`, `test_no_way_across`, `test_malformed_input`,
+  `test_whitespace_is_tolerated`: the contract;
+- `test_random_schematics_match_naive`: 300 random schematics with 5 × 5 diagrams for 0–2
+  expansions. Three quarters keep the outer ring of every diagram walled except its middle doors,
+  so the reference must solve them and match the naive walk (no-answer cases must agree too); the
+  rest are unrestricted and exercise the refusal.
 
-## Benchmark and profiling
+## Benchmark
 
-`cargo bench --bench day12` (Apple Silicon, release, real input, the machine was busy):
+`cargo bench --bench day12 -- --quick`, release, real input, the machine busy with other builds
+(load average about 4.5–6.5), so only the rough ratio counts:
 
-| Function | Time |
-|---|---|
-| `day12_full/parse` | 0.16 ms |
-| `day12_full/part_one` (8 expansions) | 7.7 ms |
-| `day12/naive_one_expansion`, i.e. `solve_naive(_, 1)` (map 6,859²) | 142 ms |
-| `day12/solve_one_expansion`, i.e. `solve(_, 1)` | 2.2 ms |
+| Function | Before (port summaries) | After (reference) |
+|---|---|---|
+| `day12_full/part_one` (8 expansions) | 8.2 ms | 14.3 ms |
+| `day12/solve_one_expansion` | 2.3 ms | 3.4 ms |
+| `day12/naive_one_expansion` | 147 ms | 171 ms |
 
-DHAT (`cargo solve 12 --dhat`, only the file `dhat-heap-12-part1.json`, because the last day has
-no part two): 18.2 MB in total in 11,985 blocks (18,149 before `/simplify`), peak only 220 kB. The
-summaries are small; the total volume comes from the repeated graphs in `compose`
-(10 levels × 36 rooms).
+The reference is slower here: level 1 runs Dijkstra over the cells of a mundane diagram instead of
+a BFS, every Dijkstra allocates its distance vector and runs to the end, and the adjacency is read
+from the child matrices on every pop. That is the price of the same algorithm in every port.
 
-## Changes to `tests/answers.rs`
+## History (short)
 
-The last day has no `part_two` function. The `days!` macro therefore has a second list
-`part one only: day12 = "../src/bin/12.rs"`. Next to `solve` it also generates `parts(day)`, so the
-test tells an unknown day ("not listed") from a missing part ("has no part 2"). This is checked
-before the input is looked up, so that a typo does not count as "skipped".
-
-## Code review and simplification (2026-12-12)
-
-- **Code review:**
-  - `\r\n` line endings and a check for one-character room names;
-  - removed `part_one_naive`, which would have used up all memory on the real input;
-  - less memory in the brute-force BFS;
-  - more precise messages in `tests/answers.rs`.
-- **`/simplify`:**
-  - a shared function `neighbours`;
-  - the block size is derived instead of stored in `Summary`;
-  - the opposite side as `side ^ 2`;
-  - `Schematic::start` as an array;
-  - a check that all templates and grids are square and of the same size;
-  - a comment on why an open corner tile has two ports;
-  - distance symmetry in Dijkstra.
-
-## The second star
-
-When all the other stars are done, a button **[Deliver The Supplies]** appears under "Part Two".
-It is a form with a fixed answer, not a puzzle. When the page text is copied (and in the Markdown
-from aoc-cli), the button disappears and only "You have enough stars to ." is left. The scheduled
-run therefore did not press it and left it to the user. The user pressed it on 2026-12-12:
-**24 of 24 stars, the whole Advent of Code 2026 done.**
-
-## Result
-
-On our input: the accepted answer, kept in the gitignored `data/answers.txt` (accepted on adventofcode.com on 2026-12-12).
+The port summaries were the first solution (2026-12-12): 12.5 ms, then 9.7 ms with CSR adjacency,
+then 7.7 ms by using the symmetry of the distances. Rejected then: computing only the rooms `T`
+needs (about 10 %, now part of the reference), reusing the graph topology across levels, packing the
+heap entries, and stopping Dijkstra early (no measurable effect). The answer was checked
+independently with a Python prototype and by brute force on small expansions.
