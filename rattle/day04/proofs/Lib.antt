@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Option, Some, length, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, inl, inr
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use has_some
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use sym, ◌∙◌
+from Rattle.day04.specs use Prints
+from Rattle.day04.specs.Classes use Done, Seen
+from Rattle.day04.crate.needs use period-fits-loop-offset-preserved-goal
+
+-- A position that holds a value lies inside the list.
+pub in-bounds : (xs : List ℕ) (k a : ℕ) → get_elem? xs k ≡ Some a → k < length xs
+in-bounds xs k a h = grind (get_elem?-eq-none, has_some)
+
+-- A list at least as long as the barcode prints it: each instruction prints at most one position.
+pub prints-short : (code : List ℕ) (p : ℕ) → length code ≤ p → Prints code p
+prints-short code p short i j a b hi hj _ _ same =
+  let i-in = in-bounds code i a hi in
+  let j-in = in-bounds code j b hj in
+  grind (hi, hj, same)
+
+-- When the scan of class `offset` has passed the end, classes up to `offset` are consistent.
+pub done-next : (code : List ℕ) (p offset i first first_at : ℕ) →
+  Done code p offset → Seen code p offset i first first_at → length code ≤ i → offset < p →
+  Done code p (offset + 1)
+done-next code p offset i first first_at done seen end lt i1 j1 a b ha hb la lb same below =
+  let cases : (i1 % p < offset) ⊎ (i1 % p ≡ offset) = omega in
+  elim cases [
+    inl lo ↦ done i1 j1 a b ha hb la lb same lo
+  | inr eq ↦
+      let i-in = in-bounds code i1 a ha in
+      let j-in = in-bounds code j1 b hb in
+      let fresh : (first ≡ 63) ⊎ (first ≢ 63) = omega in
+      elim fresh [
+        inl none ↦ absurd (la (seen.0 none i1 a omega eq ha))
+      | inr some ↦
+          let all = (seen.1 some).3 in
+          all i1 a omega eq ha la ∙ sym (all j1 b omega (sym same ∙ eq) hb lb)
+      ]
+  ]
+
+pub ruleset default_tactic = (auto, prints-short, done-next)
+
+-- After a class is scanned to the end, the outer loop moves on to the next one.
+pub period-fits-loop-offset-preserved {𝓁} : period-fits-loop-offset-preserved-goal {𝓁}
+period-fits-loop-offset-preserved known =
+  let inv = known.loop-i.invariant in
+  let end : length known.args.code.now ≤ known.loop-i.i =
+    omega (known.loop-i-test.is, known.len.ensures.value) in
+  let next = done-next known.args.code.now known.args.period known.loop-offset.offset known.loop-i.i
+    known.loop-i.first known.loop-i.first_at inv.0 inv.6 end inv.1 in
+  ( rw known.offset.is next
+  , omega (known.offset.is, inv.1)
+  , inv.2
+  , inv.3 )

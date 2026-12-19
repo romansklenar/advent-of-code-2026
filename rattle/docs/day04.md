@@ -29,6 +29,35 @@ with `p = 1`). Each period is at most its barcode's length, so the sums need no 
 `Error::Unsupported` is never built. O(n · p) for a barcode of length n and answer p; the whole process (both parts) takes under
 10 ms with `rustc -O`.
 
+## Proved correct (both parts' core)
+
+The shortest list for one barcode is plain Rattle with contracts, in
+[`day04/src/period.rt`](../day04/src/period.rt) (`fits` and `shortest`); parsing and the sums stay in
+the Rust dialect, which calls `shortest` for each barcode (part one) and for the joined one (part two).
+
+- **The spec is the puzzle's meaning** ([`specs/Lib.antt`](../day04/specs/Lib.antt)): a list of
+  `p` instructions printed again and again puts instruction `i % p` at position `i`, so it can
+  print the barcode iff any two legible positions with the same `i % p` show the same colour
+  (`Prints code p`). It says nothing about how to check that.
+- **The code checks it differently**: one class at a time, each legible colour against the
+  *first* legible colour of its class, never against its neighbour (a `?` matches anything, so
+  matching does not chain). `fits` returns `true` exactly when `Prints` holds (both directions are
+  contracts), and `shortest` returns `p ≥ 1` with `Prints code p` and no shorter `q` that prints.
+  Both are `#[total]`.
+- **The proof**: loop invariants in [`proofs/Invariants.antt`](../day04/proofs/Invariants.antt),
+  with their two predicates in [`specs/Classes.antt`](../day04/specs/Classes.antt) (classes done;
+  what the scan of the current class has seen), and three lemmas in
+  [`proofs/Lib.antt`](../day04/proofs/Lib.antt): a position that holds a value is inside the list,
+  a list as long as the barcode always prints it, and a finished class extends the consistent
+  ones. One step (moving to the next class) is answered by hand; the default tactic does the rest,
+  including the `false` branch, whose two positions witness that no list prints the barcode.
+- **Checked against itself**: comparing with the previous position of the class (even a `?`)
+  instead of the first legible colour, or starting the search at 2, makes the build fail.
+
+Not covered: parsing (the dialect's `lines` and `bytes` have no contracts), and the spec is a
+proposition with quantifiers, so unlike day 2's it is not evaluated on the puzzle's examples (the
+tests still check those).
+
 ## Rattle notes
 
 - Only `Vec<u8>`, `lines`, `trim`, `bytes`, `extend`, byte-literal `match` patterns, and

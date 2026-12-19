@@ -6,6 +6,9 @@
 
 use std::io::Read;
 
+/// Proved: the shortest list for one barcode, against the puzzle's meaning (`specs/Lib.antt`).
+mod period;
+
 #[derive(Debug, PartialEq)]
 enum Error {
     /// A well-formed input without an answer: an empty barcode (part two).
@@ -16,8 +19,6 @@ enum Error {
     #[allow(dead_code)]
     Unsupported(String),
 }
-
-const UNKNOWN: u8 = b'?';
 
 fn check(byte: u8) -> Result<u8, Error> {
     match byte {
@@ -43,41 +44,11 @@ fn barcodes(input: &str) -> Result<Vec<Vec<u8>>, Error> {
     Ok(codes)
 }
 
-/// Can a list of `period` instructions print `code`? Every residue class mod `period` must hold
-/// at most one legible colour. `?` matches anything but is not transitive, so each legible colour
-/// is compared with the first legible colour of its class, never with its neighbour. One class at
-/// a time: a period that does not fit usually fails early in the first class.
-fn fits(code: &[u8], period: usize) -> bool {
-    for offset in 0..period {
-        let mut first = UNKNOWN;
-        for &colour in code.iter().skip(offset).step_by(period) {
-            if colour == UNKNOWN {
-                continue;
-            }
-            if first == UNKNOWN {
-                first = colour;
-            } else if colour != first {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-/// The fewest instructions that print `code`: the smallest fitting period, at least 1.
-fn shortest(code: &[u8]) -> u64 {
-    let mut period = 1;
-    while period < code.len() && !fits(code, period) {
-        period += 1;
-    }
-    period as u64
-}
-
 fn part_one(input: &str) -> Result<u64, Error> {
     // Each period is at most its barcode's length, so the sum cannot overflow.
     let mut total: u64 = 0;
     for code in barcodes(input)? {
-        total += shortest(&code);
+        total += period::shortest(&code) as u64;
     }
     Ok(total)
 }
@@ -91,7 +62,7 @@ fn part_two(input: &str) -> Result<u64, Error> {
     if code.is_empty() {
         return Err(Error::NoAnswer);
     }
-    Ok(shortest(&code))
+    Ok(period::shortest(&code) as u64)
 }
 
 fn report(part: u8, answer: Result<u64, Error>) -> bool {

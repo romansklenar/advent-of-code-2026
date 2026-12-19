@@ -1,0 +1,52 @@
+#![dialect(Rattle)]
+
+//! The proved core: the shortest instruction list for one barcode. `specs/Lib.antt` says what
+//! "a list of `p` instructions prints the barcode" means, straight from the puzzle.
+
+/// An illegible position.
+pub const UNKNOWN: u8 = 63; // b'?'
+
+/// Can a list of `period` instructions print `code`? Each legible colour is compared with the
+/// first legible colour of its class (positions `offset`, `offset + period`, …), never with its
+/// neighbour, because `?` matches anything and so does not chain.
+#[total]
+pub fn fits(code: &[u8], period: usize) -> bool
+    requires { 0 < period × period ≤ length code.now }
+    ensures { result ≡ true → specs.Prints code.now period }
+    ensures { result ≡ false → ¬ specs.Prints code.now period }
+{
+    let mut offset: usize = 0;
+    while offset < period {
+        let mut first: u8 = UNKNOWN;
+        let mut first_at: usize = offset;
+        let mut i: usize = offset;
+        while i < code.len() {
+            let colour = code[i];
+            if colour != UNKNOWN {
+                if first == UNKNOWN {
+                    first = colour;
+                    first_at = i;
+                } else if colour != first {
+                    return false;
+                }
+            }
+            i += period;
+        }
+        offset += 1;
+    }
+    true
+}
+
+/// The fewest instructions that print `code`: the smallest period that fits, at least 1. A period
+/// as long as the barcode always fits, since each instruction then prints one position.
+#[total]
+pub fn shortest(code: &[u8]) -> usize
+    ensures { 1 ≤ result × specs.Prints code.now result }
+    ensures least { (q : ℕ) → 1 ≤ q → q < result → ¬ specs.Prints code.now q }
+{
+    let mut period: usize = 1;
+    while period < code.len() && !fits(code, period) {
+        period += 1;
+    }
+    period
+}

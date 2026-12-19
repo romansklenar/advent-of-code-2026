@@ -1,0 +1,19 @@
+-- Helpers for the proof of `fits` (not part of the contracts): what the loops know so far.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Option, Some, length, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+from native.List use get_elem?
+
+-- Every class below `offset` is consistent: two legible positions in it show the same colour.
+abbrev pub Done : List ℕ → ℕ → ℕ → Type 0
+Done code p offset =
+  (i j a b : ℕ) → get_elem? code i ≡ Some a → get_elem? code j ≡ Some b → a ≢ 63 → b ≢ 63 →
+  i % p ≡ j % p → i % p < offset → a ≡ b
+
+-- Within class `offset`, below position `i`: no legible colour yet (`first` is 63), or `first`
+-- stands at `first_at` and every legible colour seen equals it.
+abbrev pub Seen : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Seen code p offset i first first_at =
+  ((first ≡ 63) → (j a : ℕ) → j < i → j % p ≡ offset → get_elem? code j ≡ Some a → a ≡ 63)
+  × ((first ≢ 63) →
+      (get_elem? code first_at ≡ Some first) × (first_at % p ≡ offset) × (first_at < i)
+      × ((j a : ℕ) → j < i → j % p ≡ offset → get_elem? code j ≡ Some a → a ≢ 63 → a ≡ first))

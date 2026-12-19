@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.day04.crate.given use period-fits-given, period-shortest-given
+from Rattle.day04.specs use Prints
+from Rattle.day04.specs.Classes use Done, Seen
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, None, Option, Some, [], length, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+from native.List use get_elem?
+
+abbrev pub period-fits {𝓁} : period-fits-given {𝓁, _} 
+period-fits = record {
+  loop-offset = λ now.
+    Done now.code.now now.period now.offset × (now.offset ≤ now.period)
+    × (0 < now.period) × (now.period ≤ length now.code.now);
+  loop-offset-measure = λ now. now.period - now.offset;
+  loop-i = λ now.
+    Done now.code.now now.period now.offset × (now.offset < now.period)
+    × (0 < now.period) × (now.period ≤ length now.code.now)
+    × (now.offset ≤ now.i) × (now.i % now.period ≡ now.offset)
+    × Seen now.code.now now.period now.offset now.i now.first now.first_at;
+  loop-i-measure = λ now. length now.code - now.i;
+}
+
+-- No shorter list prints the barcode.
+abbrev pub period-shortest {𝓁} : period-shortest-given {𝓁, _}
+period-shortest = record {
+  loop-period = λ now.
+    (1 ≤ now.period) × (now.period ≤ length now.code.now + 1)
+    × ((q : ℕ) → 1 ≤ q → q < now.period → Prints now.code.now q → ⊥);
+  loop-period-measure = λ now. length now.code + 1 - now.period;
+}

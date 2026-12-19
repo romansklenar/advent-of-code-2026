@@ -1,0 +1,16 @@
+pub mod Classes
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], false, length, refl, true, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌,
+    ◌≢◌, ◌≤◌
+from native.List use get_elem?
+
+-- The puzzle, literally. A list of `p` instructions is printed again and again, so position `i`
+-- of the barcode comes from instruction `i % p`. A `?` (63) is illegible and matches anything.
+-- So the list can print the barcode iff any two legible positions that the same instruction
+-- prints show the same colour.
+abbrev pub Prints : List ℕ → ℕ → Type 0
+Prints code p =
+  (i j a b : ℕ) → get_elem? code i ≡ Some a → get_elem? code j ≡ Some b → a ≢ 63 → b ≢ 63 →
+  i % p ≡ j % p → a ≡ b
