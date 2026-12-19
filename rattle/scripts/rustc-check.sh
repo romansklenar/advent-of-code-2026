@@ -21,6 +21,11 @@ if [ $# -gt 0 ]; then days=("$@"); else
   for dir in "$port"/day??; do days+=("${dir##*/day}"); done
 fi
 
+# The shared crate that every day uses (its timing loop), compiled once as a library.
+tail -n +2 "$port/aoc/src/lib.rt" > "$work/aoc.rs"
+rustc --edition 2024 -O --crate-type lib --crate-name aoc -o "$work/libaoc.rlib" "$work/aoc.rs"
+aoc=(--extern "aoc=$work/libaoc.rlib" -L "$work")
+
 status=0
 for d in "${days[@]}"; do
   src="$port/day$d/src/main.rt"
@@ -29,10 +34,10 @@ for d in "${days[@]}"; do
   fi
   head -1 "$src" | grep -q '^#!\[dialect(Rust)\]$' || { echo "day $d: first line is not #![dialect(Rust)]"; status=1; continue; }
   tail -n +2 "$src" > "$work/day$d.rs"
-  rustc --edition 2024 -O --test -o "$work/day$d-test" "$work/day$d.rs"
+  rustc --edition 2024 -O --test "${aoc[@]}" -o "$work/day$d-test" "$work/day$d.rs"
   "$work/day$d-test" -q > "$work/day$d-test.log" 2>&1 || { cat "$work/day$d-test.log"; echo "day $d: tests FAILED"; status=1; continue; }
   echo "day $d: $(grep -E '^test result' "$work/day$d-test.log")"
-  rustc --edition 2024 -O -o "$work/day$d" "$work/day$d.rs"
+  rustc --edition 2024 -O "${aoc[@]}" -o "$work/day$d" "$work/day$d.rs"
   if [ ! -f "$data/inputs/$d.txt" ]; then echo "day $d: no input"; continue; fi
   start=$(date +%s%N 2>/dev/null || echo 0)
   "$work/day$d" < "$data/inputs/$d.txt" > "$work/day$d.out" || true

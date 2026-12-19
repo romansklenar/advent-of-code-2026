@@ -331,6 +331,10 @@ fn main() {
         eprintln!("cannot read standard input: {error}");
         std::process::exit(2);
     }
+    if aoc::bench_requested() {
+        aoc::bench("12", 1, || part_one(&input));
+        return;
+    }
     if !report(1, part_one(&input)) {
         std::process::exit(1);
     }

@@ -164,6 +164,11 @@ fn main() {
         eprintln!("cannot read standard input: {error}");
         std::process::exit(2);
     }
+    if aoc::bench_requested() {
+        aoc::bench("11", 1, || part_one(&input));
+        aoc::bench("11", 2, || part_two(&input));
+        return;
+    }
     let mut ok = true;
     match part_one(&input) {
         Ok(value) => println!("11 1 {value}"),

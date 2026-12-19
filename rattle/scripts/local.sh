@@ -28,7 +28,7 @@ docker run --rm --platform linux/amd64 \
   for d in '"${days[*]}"'; do
     s=$(date +%s%N)
     build/rattle build --unproved --crate-name day$d --output /tmp/day$d \
-      --library-crates $crates $libs day$d=/port/day$d/src/main.rt,core,std 2>&1 | grep -v "^note: this build checks no proof" || true
+      --library-crates $crates $libs aoc=/port/aoc/src/lib.rt,core,std day$d=/port/day$d/src/main.rt,core,std,aoc 2>&1 | grep -v "^note: this build checks no proof" || true
     [ -x /tmp/day$d ] || { echo "day $d: build FAILED"; continue; }
     b=$(( ($(date +%s%N) - s) / 1000000 )); s=$(date +%s%N)
     [ -f /inputs/$d.txt ] && /tmp/day$d < /inputs/$d.txt >> /out/answers.txt || true

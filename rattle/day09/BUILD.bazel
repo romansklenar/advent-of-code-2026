@@ -4,7 +4,7 @@ rattle_binary(
     name = "day09",
     const_eval = True,
     o3 = True,
-    deps = ["@rattle//library/std"],
+    deps = ["//aoc", "@rattle//library/std"],
 )
 
 rattle_test(

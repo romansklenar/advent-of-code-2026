@@ -3,7 +3,7 @@ load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
 rattle_binary(
     name = "day04",
     o3 = True,
-    deps = ["@rattle//library/std"],
+    deps = ["//aoc", "@rattle//library/std"],
 )
 
 rattle_test(

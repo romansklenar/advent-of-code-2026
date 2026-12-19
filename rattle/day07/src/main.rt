@@ -296,6 +296,11 @@ fn main() {
         eprintln!("cannot read standard input: {error}");
         std::process::exit(2);
     }
+    if aoc::bench_requested() {
+        aoc::bench("07", 1, || part_one(&input));
+        aoc::bench("07", 2, || part_two(&input));
+        return;
+    }
     let one = report(1, part_one(&input));
     let two = report(2, part_two(&input));
     if !(one && two) {
