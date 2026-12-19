@@ -9,12 +9,13 @@ use std::io::Read;
 
 #[derive(Debug, PartialEq)]
 enum Error {
-    /// A well-formed input without an answer (kept for the shared shape; not produced here).
+    /// A well-formed input without an answer: a one-letter seed grows to two letters only, and
+    /// the password reaches beyond them.
     NoAnswer,
-    /// A malformed input: a missing or unreadable field.
+    /// A malformed input: a missing, repeated or unreadable field.
     Input(String),
-    /// A well-formed input this solution cannot handle: a one-letter seed (step 2 would read past
-    /// the end of the string) or a position too large for the arithmetic.
+    /// A well-formed input this solution cannot handle: a password longer than `MAX_LENGTH` or
+    /// reaching beyond `MAX_POSITION`.
     Unsupported(String),
 }
 
@@ -24,6 +25,9 @@ const PART_TWO_SHIFT: u64 = 100_000_000_000_000;
 /// Positions beyond this are refused, so that `n * (n + 1) / 2` never overflows below.
 const MAX_POSITION: u64 = 1 << 60;
 
+/// The password is held in memory, so its length is capped.
+const MAX_LENGTH: u64 = 1 << 20;
+
 struct Params {
     seed: Vec<u8>,
     start: u64,
@@ -31,10 +35,7 @@ struct Params {
 }
 
 fn parse_number(field: &str, text: &str) -> Result<u64, Error> {
-    match text.trim().parse::<u64>() {
-        Ok(value) => Ok(value),
-        Err(_) => Err(Error::Input(format!("{field}: not a number: {text:?}"))),
-    }
+    text.parse::<u64>().map_err(|_| Error::Input(format!("{field}: not a number: {text:?}")))
 }
 
 fn parse(input: &str) -> Result<Params, Error> {
@@ -46,38 +47,35 @@ fn parse(input: &str) -> Result<Params, Error> {
         if line.is_empty() {
             continue;
         }
-        let colon = match line.find(':') {
-            Some(i) => i,
-            None => return Err(Error::Input(format!("no colon in line {line:?}"))),
-        };
+        let colon = line.find(':').ok_or_else(|| Error::Input(format!("no colon in line {line:?}")))?;
         let key = line[..colon].trim();
         let value = line[colon + 1..].trim();
+        let repeated = match key {
+            "Seed" => seed.is_some(),
+            "Password start" => start.is_some(),
+            "Password length" => length.is_some(),
+            _ => return Err(Error::Input(format!("unknown field {key:?}"))),
+        };
+        if repeated {
+            return Err(Error::Input(format!("field {key:?} given twice")));
+        }
         if key == "Seed" {
-            let bytes: Vec<u8> = value.bytes().collect();
-            if bytes.is_empty() {
-                return Err(Error::Input("empty seed".to_string()));
+            if value.is_empty() || !value.bytes().all(|b| b.is_ascii_lowercase()) {
+                return Err(Error::Input(format!("seed is not lowercase letters: {value:?}")));
             }
-            for &b in &bytes {
-                if !b.is_ascii_lowercase() {
-                    return Err(Error::Input(format!("seed is not lowercase letters: {value:?}")));
-                }
-            }
-            seed = Some(bytes);
+            seed = Some(value.bytes().collect());
         } else if key == "Password start" {
             start = Some(parse_number(key, value)?);
-        } else if key == "Password length" {
-            length = Some(parse_number(key, value)?);
         } else {
-            return Err(Error::Input(format!("unknown field {key:?}")));
+            length = Some(parse_number(key, value)?);
         }
     }
     match (seed, start, length) {
-        (Some(seed), Some(start), Some(length)) => {
-            if start == 0 {
-                return Err(Error::Input("the password start counts from 1".to_string()));
-            }
-            Ok(Params { seed, start, length })
+        (Some(_), Some(0), Some(_)) => Err(Error::Input("the password start counts from 1".to_string())),
+        (Some(_), Some(_), Some(length)) if length > MAX_LENGTH => {
+            Err(Error::Unsupported(format!("a password longer than {MAX_LENGTH} letters")))
         }
+        (Some(seed), Some(start), Some(length)) => Ok(Params { seed, start, length }),
         _ => Err(Error::Input("missing seed, start or length".to_string())),
     }
 }
@@ -88,16 +86,10 @@ fn length_after(seed_len: u64, n: u64) -> u64 {
     seed_len + n * (n + 1) / 2
 }
 
-/// The letter at 1-based position `p` of the grown string.
-fn letter_at(seed: &[u8], p: u64) -> Result<u8, Error> {
+/// The letter at 1-based position `p` of the grown string, for `1 <= p <= MAX_POSITION`. A
+/// one-letter seed grows to two letters only, so then `p <= 2`.
+fn letter_at(seed: &[u8], p: u64) -> u8 {
     let seed_len = seed.len() as u64;
-    if seed_len < 2 {
-        // Step 2 would copy letters 2..=3 of a 2-letter string.
-        return Err(Error::Unsupported("a seed needs at least two letters".to_string()));
-    }
-    if p == 0 || p > MAX_POSITION {
-        return Err(Error::Unsupported(format!("position {p} is out of range")));
-    }
     let mut p = p;
     while p > seed_len {
         // The smallest step n whose appended block reaches p; length_after(.., 2^31) > 2^60.
@@ -116,21 +108,23 @@ fn letter_at(seed: &[u8], p: u64) -> Result<u8, Error> {
         let k = p - length_after(seed_len, n - 1);
         p = 2 * n - k;
     }
-    Ok(seed[(p - 1) as usize])
+    seed[(p - 1) as usize]
 }
 
 fn password(params: &Params, shift: u64) -> Result<String, Error> {
-    let start = match params.start.checked_add(shift) {
-        Some(s) => s,
-        None => return Err(Error::Unsupported("the password start overflows".to_string())),
-    };
+    // The window [first, first + length) must end by MAX_POSITION; written without an addition
+    // that could overflow.
+    if params.start > MAX_POSITION - shift || params.length > MAX_POSITION + 1 - (params.start + shift) {
+        return Err(Error::Unsupported(format!("the password reaches beyond position {MAX_POSITION}")));
+    }
+    let first = params.start + shift;
+    // Step 2 of a one-letter seed would copy a third letter that does not exist.
+    if params.seed.len() == 1 && params.length > 0 && first + params.length - 1 > 2 {
+        return Err(Error::NoAnswer);
+    }
     let mut word = String::new();
     for i in 0..params.length {
-        let p = match start.checked_add(i) {
-            Some(p) => p,
-            None => return Err(Error::Unsupported("a password position overflows".to_string())),
-        };
-        word.push(letter_at(&params.seed, p)? as char);
+        word.push(letter_at(&params.seed, first + i) as char);
     }
     Ok(word)
 }
@@ -196,7 +190,7 @@ fn mapping_matches_a_simulation() {
             step += 1;
         }
         for (i, &letter) in s.iter().enumerate() {
-            assert_eq!(letter_at(seed.as_bytes(), i as u64 + 1), Ok(letter));
+            assert_eq!(letter_at(seed.as_bytes(), i as u64 + 1), letter);
         }
     }
 }
@@ -205,14 +199,26 @@ fn mapping_matches_a_simulation() {
 fn the_example_string_after_eleven_steps() {
     let expected = "abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc";
     for (i, letter) in expected.bytes().enumerate() {
-        assert_eq!(letter_at(b"abcde", i as u64 + 1), Ok(letter));
+        assert_eq!(letter_at(b"abcde", i as u64 + 1), letter);
     }
 }
 
 #[test]
 fn edge_cases() {
     assert_eq!(part_one("Seed: ab\r\nPassword start: 1\r\nPassword length: 0\r\n"), Ok(String::new()));
-    assert!(matches!(part_one("Seed: a\nPassword start: 5\nPassword length: 1"), Err(Error::Unsupported(_))));
+    // A one-letter seed grows to two letters and no further.
+    assert_eq!(part_one("Seed: a\nPassword start: 1\nPassword length: 2"), Ok("aa".to_string()));
+    assert_eq!(part_one("Seed: a\nPassword start: 2\nPassword length: 2"), Err(Error::NoAnswer));
+    assert_eq!(part_two("Seed: a\nPassword start: 1\nPassword length: 1"), Err(Error::NoAnswer));
+    assert!(matches!(part_one("Seed: ab\nSeed: ab\nPassword start: 1\nPassword length: 1"), Err(Error::Input(_))));
+    assert!(matches!(part_one("Seed: Ab\nPassword start: 1\nPassword length: 1"), Err(Error::Input(_))));
+    assert!(matches!(part_one("Seed: ab\nPassword start: 1\nPassword length: 1048577"), Err(Error::Unsupported(_))));
+    assert!(matches!(
+        part_one("Seed: ab\nPassword start: 1152921504606846976\nPassword length: 2"),
+        Err(Error::Unsupported(_))
+    ));
+    // Position 2^60 itself is the last one allowed.
+    assert!(part_one("Seed: ab\nPassword start: 1152921504606846976\nPassword length: 1").is_ok());
     assert!(matches!(part_one(""), Err(Error::Input(_))));
     assert!(matches!(part_one("Seed: \nPassword start: 1\nPassword length: 1"), Err(Error::Input(_))));
     assert!(matches!(part_one("Seed: ab\nPassword start: 0\nPassword length: 1"), Err(Error::Input(_))));
