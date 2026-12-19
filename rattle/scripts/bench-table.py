@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Turns the raw logs of scripts/bench-vm.sh (downloaded into a folder) into Markdown tables:
+warm time per call of each language's optimised version, and whole-process time per day.
+Prints only times, never answers (the Ruby logs contain answers; they are ignored here).
+
+    scripts/bench-table.py out/bench
+"""
+import re
+import statistics
+import sys
+from pathlib import Path
+
+logs = Path(sys.argv[1])
+UNITS = {"ns": 1e-3, "µs": 1.0, "μs": 1.0, "us": 1.0, "ms": 1e3, "s": 1e6}
+
+
+def us(value, unit):
+    return float(value) * UNITS[unit]
+
+
+warm = {}  # (day, part) -> {language: microseconds}
+
+
+def put(day, part, lang, value):
+    warm.setdefault((day, part), {})[lang] = value
+
+
+# Rust: criterion, "dayNN/part_one  time: [lo mid hi]" (the name may stand on the line before).
+name = None
+for line in (logs / "rust.log").read_text().splitlines():
+    m = re.match(r"^(day\d\d(?:_part2|_full)?/\S+)", line)
+    if m:
+        name = m.group(1)
+    t = re.search(r"time:\s+\[\S+ \S+ (\S+) (\S+) \S+ \S+\]", line)
+    if t and name:
+        day = int(name[3:5])
+        func = name.split("/")[1]
+        if func in ("part_one", "part_two"):
+            put(day, 1 if func == "part_one" else 2, "Rust", us(t.group(1), t.group(2)))
+        name = None
+
+# Go: go test -bench -count 5, the median of the optimised version (day 11 part one: simulation).
+day = None
+runs = {}
+for line in (logs / "go.log").read_text().splitlines():
+    m = re.match(r"^pkg: .*/day(\d\d)$", line)
+    if m:
+        day = int(m.group(1))
+    m = re.match(r"^BenchmarkPart(One|Two)/(optimised|simulation)-\d+\s+\d+\s+([\d.]+) ns/op", line)
+    if m and day:
+        runs.setdefault((day, 1 if m.group(1) == "One" else 2), []).append(float(m.group(3)) / 1000)
+for key, values in runs.items():
+    put(*key, "Go", statistics.median(values))
+
+# Ruby: benchmark-ips with YJIT, "part N optimised ... (428.51 μs/i)"; a part with one version only
+# is named after it.
+day = None
+for line in (logs / "ruby.log").read_text().splitlines():
+    m = re.search(r"bench/day(\d\d)\.rb", line)
+    if m:
+        day = int(m.group(1))
+    m = re.match(r"^\s+part (\d) (\S+)\s+.*\(\s*([\d.]+) (ns|μs|ms|s)/i\)", line)
+    if m and day and m.group(2) == "optimised":
+        put(day, int(m.group(1)), "Ruby + YJIT", us(m.group(3), m.group(4)))
+
+# Spinel: its own table, "| d | p optimised | cruby | spinel | ratio |".
+for line in (logs / "spinel.log").read_text().splitlines():
+    m = re.match(r"^\| (\d+) \| (\d) optimised \| ([\d.]+) (us|ms|s) \| ([\d.]+) (us|ms|s) \|", line)
+    if m:
+        put(int(m.group(1)), int(m.group(2)), "Spinel", us(m.group(5), m.group(6)))
+
+# Rattle: dayNN --bench, "NN P bench <ns> ns/op".
+for line in (logs / "rattle.log").read_text().splitlines():
+    m = re.match(r"^(\d\d) (\d) bench (\d+) ns/op", line)
+    if m:
+        put(int(m.group(1)), int(m.group(2)), "Rattle", int(m.group(3)) / 1000)
+
+LANGS = ["Rust", "Go", "Rattle", "Spinel", "Ruby + YJIT"]
+
+
+def fmt(value):
+    if value is None:
+        return "–"
+    if value >= 1000:
+        return f"{value / 1000:.2f} ms"
+    if value >= 1:
+        return f"{value:.1f} µs"
+    return f"{value * 1000:.0f} ns"
+
+
+print("| Day | Part | " + " | ".join(LANGS) + " | Rattle / Rust |")
+print("|---|---|" + "---|" * (len(LANGS) + 1))
+totals = dict.fromkeys(LANGS, 0.0)
+for (day, part) in sorted(warm):
+    row = warm[(day, part)]
+    for lang in LANGS:
+        totals[lang] += row.get(lang, 0.0)
+    ratio = f"{row['Rattle'] / row['Rust']:.1f}×" if "Rattle" in row and "Rust" in row else "–"
+    print(f"| {day} | {part} | " + " | ".join(fmt(row.get(lang)) for lang in LANGS) + f" | {ratio} |")
+print("| **all** | | " + " | ".join(f"**{fmt(totals[lang])}**" for lang in LANGS)
+      + f" | {totals['Rattle'] / totals['Rust']:.1f}× |")
+
+# Cold: whole process for a whole day, median of 21 runs.
+cold = {}
+for name in ("cold.log", "ruby-cold.log"):
+    for line in (logs / name).read_text().splitlines():
+        m = re.match(r"^day (\d\d) (\w+)\s+median ([\d.]+) ms", line)
+        if m:
+            cold.setdefault(int(m.group(1)), {})[m.group(2)] = float(m.group(3))
+print()
+order = [("rust", "Rust"), ("go", "Go"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
+print("| Day | " + " | ".join(label for _, label in order) + " |")
+print("|---|" + "---|" * len(order))
+for day in sorted(cold):
+    print(f"| {day} | " + " | ".join(
+        f"{cold[day][key]:.2f} ms" if key in cold[day] else "–" for key, _ in order) + " |")
