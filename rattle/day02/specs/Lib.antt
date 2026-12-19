@@ -24,8 +24,7 @@ ends p (c ∷ rest) = ends (next_of 6 p (c % 6)) rest
 abbrev pub travel : List ℕ → ℕ
 travel program = ends 0 program
 
--- The spec on the puzzle's own example programs (computed, not proved by hand):
--- "rr" moves 6 + 6, "ro" moves 1 + 6 ... checked against the puzzle's stated distances.
+-- The puzzle's own example programs give the distances it states (by computation).
 example-obbvb : travel [ 1, 4, 4, 5, 4 ] ≡ 16
 example-obbvb = refl
 

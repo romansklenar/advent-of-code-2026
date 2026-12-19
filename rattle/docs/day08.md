@@ -24,26 +24,19 @@ Edge cases:
 
 ## The Rattle solution
 
-The string is never built.
+The string is never built. After n steps it is `L + n(n+1)/2` letters long (L the seed length), so
+the k-th letter of block N is a copy of position `2N - k`. A position beyond the seed is mapped
+back to its source, with an integer binary search over N for the block, until it lands in the
+seed; the source is about the square root of the position, so a handful of hops suffices even from
+10^14. O(length · log position) in total.
 
-- After n steps the string is `L + n(n+1)/2` letters long, where L is the seed length.
-- So block N occupies positions `L + N(N-1)/2 + 1 ..= L + N(N+1)/2`, and its k-th letter is a copy
-  of position `2N - k`.
-- A position beyond the seed is mapped back to its source. An integer binary search over N finds the
-  block (no floating-point square root).
-- The source is about the square root of the position, so a handful of hops reaches the seed even
-  from 10^14.
+The dialect checks the window once, before any letter is read: it must end by position 2^60 (so
+the block arithmetic cannot overflow), and for a one-letter seed by position 2.
 
-The window is checked once, before any letter is read: it must end by position 2^60 (so that the
-block arithmetic cannot overflow), and for a one-letter seed it must end by position 2. After that
-`letter_at` cannot fail and returns a plain `u8`.
+Tests check the mapping against a direct simulation of the first 600 letters for three seeds and
+against the example's string after eleven steps.
 
-That is O(length x log position) in total, a matter of microseconds. The run time is the floor of
-`scripts/local.sh` (process start in Docker under Rosetta), 20 ms before and after the clean-up
-below (median of 3 runs on an Apple M4 Pro, load average about 4).
-
-One test checks the mapping against a direct simulation of the first 600 letters for three seeds.
-Another checks it against the example's string after eleven steps.
+Best variant: best = reference, no `best.rt`. Times: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 ## Proved correct (both parts' letters)
 
@@ -54,8 +47,6 @@ The letter at a position is plain Rattle with contracts, in [`day08/src/grow.rt`
   is the string after n steps, and step N appends, reversed, the N letters that start at the N-th.
   It is **checked against the puzzle's example**: the seed `abcde` after eleven steps evaluates to
   the string the puzzle shows (`example-abcde`, proved by computation).
-- **The code never builds it**: a binary search finds the step whose block holds the position, and
-  the position jumps to the letter that the block copied, until it lands in the seed.
 - **The contract**: every letter that `letter_at` returns is the letter at that position of every
   grown string long enough to have it. It returns `None` only outside what it handles (an empty
   seed or one over 2^32 letters, a position outside 1..=2^60, a one-letter seed past position 2),
@@ -74,13 +65,8 @@ Not covered: parsing and the window checks in the dialect.
 
 ## Rattle notes
 
-- The code uses only `u64` arithmetic, `str::find`, slicing by byte index, `bytes().all(..)`,
-  `Option::ok_or_else`, `Result::map_err`, a `match` on a tuple of `Option`s with a guard and
-  `String::push`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
-  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
-  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
-  both answers match `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
-- Run time on the real input: 1 ms for the whole process (before the review against the
-  other ports: 1 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
-  benchmark.
+- The dialect side needs only `u64` arithmetic, `str::find`, byte slicing and a `match` on a tuple
+  of `Option`s with a guard.
+- The proved build (`scripts/check.sh`, compiler `3237c14`, `o3 = True`) gives a verdict and proves
+  `letter_at`'s contract; its tests pass under `rattle_test` and both answers match
+  `data/answers.txt`.

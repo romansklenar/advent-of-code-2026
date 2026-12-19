@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Turns the raw logs of scripts/bench-vm.sh (downloaded into a folder) into Markdown tables:
-warm time per call of each language's optimised version, and whole-process time per day.
+"""Turns the raw logs of scripts/bench-vm.sh (downloaded into a folder) into the Markdown tables of
+docs/benchmarks.md: warm time per call with the same algorithm (each port's reference), the same
+with each port's best variant where it has one, and whole-process time per day.
 Prints only times, never answers (the Ruby logs contain answers; they are ignored here).
 
     scripts/bench-table.py out/bench
@@ -61,8 +62,8 @@ for key, values in runs.items():
 for key, values in best_runs.items():
     put(*key, "Go", statistics.median(values), best)
 
-# Ruby: benchmark-ips with YJIT, "part N optimised ... (428.51 μs/i)"; a part with one version only
-# is named after it.
+# Ruby: benchmark-ips with YJIT, "part N optimised ... (428.51 μs/i)" for the reference and
+# "part N best ..." for a best twin.
 day = None
 for line in (logs / "ruby.log").read_text().splitlines():
     m = re.search(r"bench/day(\d\d)\.rb", line)
@@ -126,13 +127,10 @@ print()
 
 # Cold: whole process for a whole day, median of 21 runs.
 cold = {}
-for name in ("cold.log", "ruby-cold.log"):
-    if not (logs / name).exists():
-        continue
-    for line in (logs / name).read_text().splitlines():
-        m = re.match(r"^day (\d\d) (\w+)\s+median ([\d.]+) ms", line)
-        if m:
-            cold.setdefault(int(m.group(1)), {})[m.group(2)] = float(m.group(3))
+for line in (logs / "cold.log").read_text().splitlines():
+    m = re.match(r"^day (\d\d) (\w+)\s+median ([\d.]+) ms", line)
+    if m:
+        cold.setdefault(int(m.group(1)), {})[m.group(2)] = float(m.group(3))
 print()
 order = [("rust", "Rust"), ("go", "Go"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
 print("| Day | " + " | ".join(label for _, label in order) + " |")

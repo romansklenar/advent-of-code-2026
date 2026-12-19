@@ -61,11 +61,12 @@ Run from `rattle/`.
 
 | Command | What it does |
 |---|---|
-| `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints ok, WRONG or MISSING per part and the run time, never an answer) |
+| `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints ok, WRONG or MISSING per part and the run time, never an answer); skips the days with plain-Rattle modules (2, 4, 8, 11) |
 | `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
 | `scripts/fetch-toolchain.sh` | once: downloads the built compiler and the compiled standard library from the VM into `out/toolchain` |
 | `scripts/local.sh [NN…]` | the fast loop, no VM: compiles each day with the real Rattle compiler **without proofs** in an x86-64 Docker container (Rosetta on a Mac), runs it on the real input and compares the answers |
 | `scripts/prove.sh NN [--only F]` | the proof loop: uploads the port and rechecks one day's proofs on the VM (`bazel run //dayNN:dayNN.dev`), printing each open goal and the facts it may use |
+| `scripts/bench-setup.sh`, `scripts/bench-vm.sh`, `scripts/bench-table.py` | the cross-language benchmark: toolchains and the run on the VM, then the tables of [`docs/benchmarks.md`](../docs/benchmarks.md) from the downloaded logs |
 
 ## Layout and conventions
 
@@ -86,15 +87,17 @@ Run from `rattle/`.
     (`#![dialect(Rattle)]`, e.g. `day02/src/travel.rt`) beside `specs/` and `proofs/` in AnTT; the
     dialect code calls it. `scripts/rustc-check.sh` cannot read such modules and skips those days.
   - `part_one`/`part_two` implement the reference algorithm of
-    [`docs/algorithms.md`](../docs/algorithms.md), for the same-algorithm benchmark. A faster
-    solution of a part would go beside it as `part_one_best`/`part_two_best` in a Rust-dialect
-    module `dayNN/src/best.rt`, timed by `--bench` as an extra `NN P best <ns> ns/op` line. No day
-    has one: the earlier solutions that the reference replaced (days 1, 2, 3, 7, 10, 11) were
-    slower or, measured in one binary, no faster. So for the best-per-language benchmark Rattle's
-    best is its reference, and each `docs/dayNN.md` gives the numbers.
-- `dayNN/BUILD.bazel`: a `rattle_binary` (at O3) and a `rattle_test` for its tests.
+    [`docs/algorithms.md`](../docs/algorithms.md), for the same-algorithm benchmark. No day has a
+    separate best variant: the earlier solutions that the reference replaced (days 1, 2, 3, 7, 10,
+    11) were slower or no faster, so Rattle's best is its reference.
+  - `dayNN --bench` times each part in a running process (the shared `aoc` crate) and prints
+    `NN P bench <ns> ns/op` instead of the answers.
+- `dayNN/BUILD.bazel`: a `rattle_binary` (at O3; day 9 also `const_eval`, for a constant of
+  tuples) and a `rattle_test` for its tests.
 - `MODULE.bazel`: depends on Rattle through `toolchain`, a gitignored link to the `rattle/`
   folder of the checkout with the built compiler.
 - `docs/lessons.md`: what Rattle, its bootstrap and the remote build taught us.
-- `docs/dayNN.md`: the task in our own words (never the puzzle text), the approach, Rattle notes
-  and measurements. Docs never quote the accepted answers; see `data/answers.txt`.
+- `docs/dayNN.md`: the task in our own words (never the puzzle text), the algorithm, what is
+  proved, Rattle notes and rejected attempts; measured times are in
+  [`docs/benchmarks.md`](../docs/benchmarks.md). Docs never quote the accepted answers; see
+  `data/answers.txt`.

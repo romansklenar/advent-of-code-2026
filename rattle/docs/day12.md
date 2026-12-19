@@ -21,60 +21,38 @@ diagrams with n odd (the same n for every room): `Error::Input`. No path across:
 
 ## The Rattle solution
 
-Call a single cell of a mundane tile a block of level 0, and an n × n grid of level-(k−1) blocks a
-block of level k; a tile is a level-1 block, and the final map is a level-10 block of room `T`.
-Every block has a port on each side, numbered as nodes `cell * 4 + side` inside its parent. The
-map is far too large to search, so the solution describes each block by a 4 × 4 matrix of
-distances between the middle ports of its four sides. A floor cell's four ports are 0 apart and a
-wall cell's are unreachable, so a tile is computed by the same function as every level above it,
-`block_matrix`. This is exact only if every block behaves like a room, so it is checked for every
-block that is built:
+The reference algorithm of [`docs/algorithms.md`](../../docs/algorithms.md). Call a single cell of
+a mundane tile a block of level 0, and an n × n grid of level-(k−1) blocks a block of level k; a
+tile is a level-1 block, and the final map is a level-10 block of room `T`. The map is far too large
+to search, so each block is described by a 4 × 4 matrix of distances between the middle ports of
+its four sides, computed from its children's matrices. A floor cell's four ports are 0 apart and a
+wall cell's are unreachable, so tiles and every level above them go through the same function,
+`block_matrix`.
 
-- In the graph of the child blocks' ports (child matrices as edges inside a child, cost 1 between
-  facing ports of neighbours), a union-find shows which border ports of the block connect. Per
-  union-find root it counts the border ports and notes whether one is off a side's middle; a root
-  with two or more border ports, one of them off the middle, is refused.
+This is exact only if every block behaves like a room: no border port off a side's middle may
+connect to another border port. A union-find over the children's ports checks that for every block
+built and refuses the input otherwise (`Error::Unsupported`). Where it holds, paths across the map
+enter and leave blocks only through middle ports; at level 1 this still allows a walled middle door
+and a dead-end opening off the middle. The matrix then comes from Dijkstra (`BinaryHeap`) from
+three middle ports (distances are symmetric) over the 4n² port nodes, with neighbours worked out on
+the fly. Only room types that occur at a level are computed (found top-down from `T`). Distances
+grow with n to the power of the level, so they are `u64` with `checked_add`.
 
-If that holds, any other border port only leads into a pocket that touches one port on each side
-of a block boundary and nothing else, so paths across the map only ever enter and leave blocks
-through middle ports, and the leftmost/rightmost cells other than the middle ones lead nowhere. At
-level 1 this allows a walled middle door (its distances are unreachable) and a dead-end opening
-off the middle; a floor corner on the border, or an opening off the middle that reaches another
-border opening, is refused. The block's matrix then comes from Dijkstra (`BinaryHeap`) from three of its middle
-ports over the 4n² port nodes (distances are symmetric), with the neighbours of a node worked out
-on the fly: the other three ports of its child and the facing port of the neighbour. Only room types
-that occur at a level are computed (found top-down from `T`). The answer is the left-to-right
-entry of `T`'s matrix at level 10, accumulated with `checked_add` in `u64` (distances grow with
-n to the power of the level, so they are not bounded by the input length).
+The example and our input both satisfy the property. Besides the example, the tests check the
+unexpanded example map, a hand-built straight corridor and single tiles (a walled door, a dead-end
+opening, an off-centre door).
 
-Room names are resolved to indices once in `parse`, and tiles are stored as indices into the two
-level-0 blocks (wall, floor), so a tile is the plan of a level-1 block as it stands.
-
-| Build (Rosetta on an Apple M4 Pro, whole process, median of 3) | Run time |
-|---|---|
-| before: BFS per tile, a port graph (`adj`) built per block, an O(B²) border check | 51 ms |
-| after: cells as 4-port blocks, neighbours on the fly, a count per union-find root | 50 ms |
-
-Measured with `scripts/local.sh 12` (the Rattle compiler without proofs, x86-64 Docker under
-Rosetta), old and new builds alternating, on 2026-12-19 at a load average of 4.3–4.6 (other
-sessions were running, so not a quiet machine). That is no measurable change: the rewrite is for
-readability. A trivial day takes about 21 ms there (process start-up under Rosetta), and the
-native `rustc -O` build takes 10–20 ms before and after. The example and our input
-both satisfy the property. The tests also check the unexpanded example map (the 25 × 25 one from
-the puzzle), a hand-built straight corridor and single tiles (a walled door, a dead-end opening,
-an off-centre door).
+**Best variant:** best = reference, no `best.rt`. Rejected: a BFS per tile, a port graph built per
+block and an O(B²) border check; the rewrite was no faster, but reads better. Run times:
+[`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 ## Rattle notes
 
 - Uses `HashMap<char, usize>` (only in `parse`), `BinaryHeap<Reverse<(u64, usize)>>`, a type
   alias for the fixed array `[[u64; 4]; 4]` (copied by value, and a `const` array of two of them),
   a closure that returns a reference into a slice, `match` guards, `Iterator::zip`,
-  `ok_or_else` and `str::starts_with` / `ends_with`.
+  `ok_or_else` and `str::strip_prefix` / `strip_suffix`.
 - `INF` is `u64::MAX` and is matched as a constant pattern in `fewest_steps`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
-  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
-  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
-  its answer matches `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
-- Run time on the real input: 26 ms for the whole process (before the review against the
-  other ports: 30 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
-  benchmark.
+- The proved build (`scripts/check.sh`, compiler `3237c14`, `o3 = True`) gives a verdict with no
+  contract and no proof by hand; the tests pass under `rattle_test` and the answer matches
+  `data/answers.txt`.

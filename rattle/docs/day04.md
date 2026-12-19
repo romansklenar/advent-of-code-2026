@@ -20,14 +20,13 @@ answer (`Error::NoAnswer`).
 
 ## The Rattle solution
 
-For each period `p = 1, 2, …` (up to the barcode length, which always fits) the check walks one
-residue class at a time (`offset`, `offset + p`, …), keeps the class's first legible colour in a
-local variable and compares every later legible colour of the class with it, stopping at the first
-conflict. A period that does not fit usually fails early in the first class. Comparing only
-neighbours `s[i]` and `s[i + p]` would be wrong, since `?` matching is not transitive (`o??v???y`
-with `p = 1`). Each period is at most its barcode's length, so the sums need no overflow check and
-`Error::Unsupported` is never built. O(n · p) for a barcode of length n and answer p; the whole process (both parts) takes under
-10 ms with `rustc -O`.
+For each period `p = 1, 2, …` (the barcode's length always fits) the check walks one residue class
+at a time and compares every legible colour with the class's *first* legible colour, stopping at the
+first conflict; a period that does not fit usually fails early. Comparing neighbours `p` apart would
+be wrong, since `?` matching is not transitive (`o??v???y` with `p = 1`). Each period is at most its
+barcode's length, so the sums need no overflow check and `Error::Unsupported` is never built.
+O(n · p) for a barcode of length n and answer p. Best = reference, no `best.rt`; times:
+[`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 ## Proved correct (both parts' core)
 
@@ -39,11 +38,9 @@ the Rust dialect, which calls `shortest` for each barcode (part one) and for the
   `p` instructions printed again and again puts instruction `i % p` at position `i`, so it can
   print the barcode iff any two legible positions with the same `i % p` show the same colour
   (`Prints code p`). It says nothing about how to check that.
-- **The code checks it differently**: one class at a time, each legible colour against the
-  *first* legible colour of its class, never against its neighbour (a `?` matches anything, so
-  matching does not chain). `fits` returns `true` exactly when `Prints` holds (both directions are
-  contracts), and `shortest` returns `p ≥ 1` with `Prints code p` and no shorter `q` that prints.
-  Both are `#[total]`.
+- **The code checks it differently** (class by class, against the first legible colour). `fits`
+  returns `true` exactly when `Prints` holds (both directions are contracts), and `shortest`
+  returns `p ≥ 1` with `Prints code p` and no shorter `q` that prints. Both are `#[total]`.
 - **The proof**: loop invariants in [`proofs/Invariants.antt`](../day04/proofs/Invariants.antt),
   with their two predicates in [`specs/Classes.antt`](../day04/specs/Classes.antt) (classes done;
   what the scan of the current class has seen), and three lemmas in
@@ -60,10 +57,8 @@ tests still check those).
 
 ## Rattle notes
 
-- Only `Vec<u8>`, `lines`, `trim`, `bytes`, `extend`, byte-literal `match` patterns, and
-  `skip` with `step_by` to walk a residue class.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
-  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
-  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 3 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
-  provisional, not a benchmark.
+- Only `Vec<u8>`, `lines`, `trim`, `bytes`, `extend` and byte-literal `match` patterns; `period.rt`
+  walks a residue class with `while` loops (`i += period`), which its invariants describe.
+- The proved build (`scripts/check.sh`, compiler `3237c14`, `o3 = True`) gives a verdict (the
+  dialect part safe with no contract, `fits` and `shortest` correct as above), its tests pass under
+  `rattle_test`, and both answers match `data/answers.txt`.

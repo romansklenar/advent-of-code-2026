@@ -21,8 +21,8 @@ enum Error {
     /// A well-formed input without an answer: no rooms, or no path from the left column to the
     /// right one.
     NoAnswer,
-    /// A malformed input: an unknown room name, a missing room `T`, a repeated room or a diagram
-    /// that is not n x n with n odd.
+    /// A malformed input: text before the first room, an unknown room name or tile character, a
+    /// missing room `T`, a repeated room, or a diagram that is not n x n with n odd.
     Input(String),
     /// A well-formed input beyond the documented limits (see the module comment), or a distance
     /// beyond `u64`.

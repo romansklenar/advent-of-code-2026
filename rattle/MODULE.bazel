@@ -1,5 +1,5 @@
-"""Advent of Code 2026 in Rattle. `toolchain` is a link to the `rattle/` folder of a Rattle checkout
-with a built compiler (`scripts/vm-setup.sh` makes it); it is not committed."""
+"""Advent of Code 2026 in Rattle. `toolchain` is a gitignored link to the `rattle/` folder of a
+Rattle checkout with a built compiler (`scripts/vm-setup.sh` builds it, `scripts/check.sh` links it)."""
 
 module(name = "aoc2026_rattle")
 

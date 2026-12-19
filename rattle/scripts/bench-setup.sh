@@ -28,7 +28,7 @@ rustup default stable
 ~/.local/share/mise/installs/ruby/4.0.10/bin/ruby --yjit -e 'p RubyVM::YJIT.enabled?'
 # Spinel (its build runs ruby)
 export PATH="$HOME/.local/share/mise/installs/ruby/4.0.10/bin:$PATH"
-if [ ! -x ~/spinel/spinel ]; then
+if [ ! -x ~/spinel/bin/spinel ]; then
   rm -rf ~/spinel && git clone -q https://github.com/matz/spinel ~/spinel
   git -C ~/spinel checkout -q "$SPINEL_COMMIT"
   (cd ~/spinel && make deps && make)

@@ -23,29 +23,20 @@ Edge cases:
 
 ## The Rattle solution
 
-The lights get indices through a `HashMap`, and the neighbour lists are sorted, deduplicated
-vectors. A grid has exactly four lights with two wires, its corners.
+A grid has exactly four lights with two wires, its corners. A BFS from one corner A gives each
+light's `row + col`; a BFS from a corner B at distance n - 1 gives `row + (n - 1 - col)`, and the
+two solve for row and column. The layout is then checked: every light on its own cell, every wire
+of length one and 2n(n - 1) wires in all, which together mean the wires are exactly the grid.
+Part one reads the middle cell. Part two tries the 8 turns and flips of the axes; light 1 fixes
+the shift, and a placement counts only if it also puts lights 2 and 3 on their anchors. O(n²) time
+and memory.
 
-- **Layout.** Breadth-first search from one corner A gives each light's distance
-  `dA = row + col`. A second corner B, at distance n - 1 from A, sits at (0, n - 1), and its distance
-  `dB = row + (n - 1 - col)` gives `col = (dA - dB + n - 1) / 2` and
-  `row = (dA + dB - (n - 1)) / 2`.
-- **Check.** Every light sits on its own cell (an `occupant: Vec<Option<usize>>` per position
-  catches two lights on one), every wire has length one, and there are 2n(n - 1) wires in all.
-  Together these mean the graph is exactly the grid.
-- **Part one** reads the occupant of position (n/2, n/2).
-- **Part two** tries the 8 signed permutations of the axes. Light 1 fixes the shift, and a
-  placement is kept only if it also puts lights 2 and 3 where they belong.
-
-Two BFS passes plus the checks take O(n²) time and memory, under 10 ms with `rustc -O`
-(the whole process).
+Best variant: best = reference, no `best.rt`. Times: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 ## Rattle notes
 
-- The only collection features used are `HashMap`, `VecDeque`, `sort` with `dedup`, and `iter_mut`.
-- No `abs_diff` or `try_from`: a small `gap` helper gives the distance between two indices.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
-  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
-  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 2 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
-  provisional, not a benchmark.
+- The collections used are `HashMap` (with `entry`), `VecDeque`, and `sort` with `dedup`.
+- A small `gap` helper gives the distance between two indices instead of `abs_diff`.
+- The proved build (`scripts/check.sh`, compiler `3237c14`, `o3 = True`) gives a verdict with no
+  contract and no proof by hand; its tests pass under `rattle_test` and both answers match
+  `data/answers.txt`.

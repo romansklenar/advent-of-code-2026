@@ -51,7 +51,7 @@ fn part_one(input: &str) -> Result<u64, Error> {
 /// the nearest colour behind it that is left (5 is the farthest a different colour can be) and
 /// uses that one up, so it visits the colours present in the order r, v, b, g, y, o. Every move
 /// costs 6 except the jumps between colours: a jump `k` colours back costs `6 - k`, and the jumps
-/// go back `6 - c` colours in all, where `c` is the first colour after red in the program.
+/// go back `6 - c` colours in all, where `c` is the lowest colour other than red in the program.
 fn part_two(input: &str) -> Result<u64, Error> {
     let program = parse(input)?;
     let mut present = [false; 6];

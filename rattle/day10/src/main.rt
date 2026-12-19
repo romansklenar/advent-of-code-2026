@@ -301,8 +301,8 @@ fn broadcast_moves(region: &Region) -> Result<u64, Error> {
         return Err(Error::NoAnswer);
     }
     // A* with a bucket queue indexed by f = g + h; an entry holds its state and g. The heuristic
-    // is consistent, so a state is final when it is popped.
-    // The fewest known moves to each joint state reached so far.
+    // is consistent, so a state is final when it is popped. `best`: the fewest known moves to each
+    // joint state reached so far.
     let mut best: HashMap<u64, u32> = HashMap::new();
     best.insert(0, 0);
     let mut states = 1;
@@ -514,7 +514,7 @@ fn compartments_too_large_for_a_pair_table() {
 
 #[test]
 fn many_robots_in_a_wide_joint_state() {
-    // Twelve compartments of two cells: 12 robots of 2 bits each. One move right shelters them all.
+    // Twelve compartments of three cells: 12 robots of 2 bits each. Two moves right shelter them all.
     let mut row = String::new();
     for _ in 0..12 {
         row.push_str("#@.S");

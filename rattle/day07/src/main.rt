@@ -243,7 +243,7 @@ fn substitute_pivots(
         }
         if let Some(location) = stale {
             if let Some(r) = pivot_of[location] {
-                stack.push((r, Some(location))); // bring that row up to date first
+                stack.push((r, Some(location)));
             }
             continue;
         }

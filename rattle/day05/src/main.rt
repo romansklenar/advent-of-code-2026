@@ -144,7 +144,7 @@ fn press(button: &Button, value: u64) -> Option<u64> {
             value_of(&out)
         }
         Button::Octal => {
-            // The octal digits as decimal places, highest last.
+            // Each octal digit becomes a decimal place, lowest first.
             let (mut v, mut place, mut out) = (value, 1u64, 0u64);
             loop {
                 out = out.checked_add((v % 8).checked_mul(place)?)?;

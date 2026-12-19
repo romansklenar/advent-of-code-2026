@@ -18,6 +18,7 @@ pub fn fits(code: &[u8], period: usize) -> bool
     let mut offset: usize = 0;
     while offset < period {
         let mut first: u8 = UNKNOWN;
+        // Never read by the code: the loop invariant (`Seen`) names where `first` stands.
         let mut first_at: usize = offset;
         let mut i: usize = offset;
         while i < code.len() {
