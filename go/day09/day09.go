@@ -267,6 +267,7 @@ func (b *edgeBoard) printTime() int {
 			if b.edge[edges[s.d1]] == on && b.edge[edges[s.d2]] == on {
 				r, c := cell/b.width-1, cell%b.width-1
 				total += s.time * (1 + r + 1000*c)
+				break // two edges are on, so exactly one shape fits
 			}
 		}
 	}

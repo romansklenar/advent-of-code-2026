@@ -235,7 +235,7 @@ func locate(input, target string) (string, error) {
 	index := map[string]int{}
 	rows := []*row{} // column -> its pivot row, nil while the name is free
 	for _, eq := range eqs {
-		r := &row{x: frac{eq.rx, 1}, y: frac{eq.ry, 1}}
+		r := &row{terms: make([]entry, 0, eq.n), x: frac{eq.rx, 1}, y: frac{eq.ry, 1}}
 		for _, t := range eq.terms() {
 			col, ok := index[t.name]
 			if !ok {

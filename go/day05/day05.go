@@ -121,7 +121,7 @@ func replaceDigits(v int, from, to string) (int, bool) {
 	digits := strconv.AppendInt(buf[:0], int64(v), 10)
 	replaced := out[:0]
 	for i := 0; i < len(digits); {
-		if len(digits)-i >= len(from) && string(digits[i:i+len(from)]) == from {
+		if digits[i] == from[0] && strings.HasPrefix(string(digits[i:]), from) { // from is never empty
 			replaced = append(replaced, to...)
 			i += len(from)
 		} else {

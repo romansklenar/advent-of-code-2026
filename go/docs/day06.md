@@ -77,7 +77,7 @@ so these hold for the 8 orientations too):
 |---|---|---|---|---|
 | naive: maps of sets, two BFS | 1.5–2.4 ms | 1.7–1.9 ms | 908 kB | 5,210 |
 | first optimised: row walk, a slice of neighbours per light | 515 µs | 484 µs | 337 kB | 5,092 |
-| **optimised:** row walk, `[4]int` neighbours, pre-sized | **190–310 µs** | **280 µs** | 254 kB | 16 |
+| **optimised:** row walk, `[4]int` neighbours, pre-sized | **190–310 µs** | **280 µs** | 254 kB | 16 (part two 18) |
 | rejected: a slice indexed by ID instead of the ID map | 150 µs | – | 277 kB | 24 |
 
 With the 8 orientations (2026-12-19), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one 174–182 µs, part two
