@@ -13,11 +13,12 @@ under `rattle_test`, and every answer matches `data/answers.txt`. Rattle is a re
 and its threat model lists what a verdict trusts.
 
 Most days are in the Rust dialect with no contract, so their verdict says nothing about the
-answers. Two days also prove part of an answer **correct** against a spec in AnTT:
+answers. Three days also prove part of an answer **correct** against a spec in AnTT:
 
 | Day | What is proved | Spec |
 |---|---|---|
 | 02 | part one's distance, for any program of up to 2^40 instructions | a literal model: the robot steps waypoint by waypoint; checked against the puzzle's examples ([doc](docs/day02.md#proved-correct-part-one)) |
+| 04 | both parts' core: the shortest instruction list for a barcode (`fits` both ways, `shortest` least) | the puzzle's meaning: legible positions printed by the same instruction agree ([doc](docs/day04.md#proved-correct-both-parts-core)) |
 | 11 | part one's machine: every value it returns is the program's result on unbounded integers | the machine's semantics as the puzzle defines it ([doc](docs/day11.md#proved-correct-part-one)) |
 
 A proof is only as good as its spec, so a spec should be simpler and more obviously right than the
