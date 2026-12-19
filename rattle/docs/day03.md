@@ -11,28 +11,64 @@ The input is a rectangular map of trees (`#`) and ground (`.`). Count the square
 are all trees: in part one only squares with sides along the grid, in part two squares at any
 rotation (corners still on grid points). Each square counts once, whatever corner you start from.
 An unknown character or rows of different widths are malformed input (`Error::Input`); a map with
-no rows has no map to measure and no answer (`Error::NoAnswer`).
+no rows has no map to measure and no answer (`Error::NoAnswer`). The rows are the input's words
+split at whitespace (`split_whitespace`), as in the Go and Ruby ports, so `\r\n` line ends, blank
+lines and spaces around a row are ignored.
 
 ## The Rattle solution
 
-A square is fixed by one directed edge `v = (dx, dy)` from corner `p` plus the turn: the other
-corners are `p + (-dy, dx)` and `p + (dx - dy, dx + dy)`. Walking a square's edges in that turning
-direction gives the four rotations of `v`, and exactly one of them has `dx > 0, dy >= 0`. So the
-solution tries every ordered pair of trees `(p, p + v)` with `v` in that quadrant, checks the other
-two corners in a `Vec<bool>` grid (bounds-checked, since corners can fall off the map), and counts
-each square exactly once without dividing. Part one is the same loop restricted to `dy == 0`.
-The count is below t² for t trees, so it needs no overflow check, and `Error::Unsupported` is never
-built.
-O(t²) for t trees; the whole process (both parts) takes under 10 ms on the real map with
-`rustc -O`.
+The parser keeps a `Vec<bool>` grid and, per row, the columns of its trees in increasing order.
+
+Walking round a square, its sides as (right, down) steps are `(r, d)`, `(-d, r)`, `(-r, -d)` and
+`(d, -r)`, each the previous one turned by 90°. Exactly one of them has `right >= 1` and
+`down >= 0`, so a square counted only from that side is counted once, without dividing. From the
+side's first corner `(row, col)` the other corners are `(row + down, col + right)`,
+`(row + right, col - down)` and `(row + right + down, col + right - down)`.
+
+So every tree is paired with the trees to its right in the rows at or below it, and the other two
+corners are looked up in the grid. Only pairs whose square stays on the map are tried (the Go and
+Ruby ports' pruned search):
+
+- `down` runs from 0 to `min(col, height - 1 - row)`: more would put a corner left of the map or
+  below it;
+- in row `row + down` the trees come in column order, so the first one with
+  `row + right + down >= height` ends the row (its square would leave the map at the bottom).
+
+Inside these bounds every corner is on the map, so the lookups need no bounds check (an index out
+of range would still panic in the dialect). Part one is the same search with `down = 0` only: two
+trees in a row, `s` apart, with trees in the same columns `s` rows lower. A test checks both parts
+against the plain all-pairs count (every ordered pair of trees, divided by four) on 300
+pseudo-random maps. The count is below t² for t trees, so it needs no overflow check, and
+`Error::Unsupported` is never built. Part one is O(Σ k²) over rows of k trees; part two O(t²) in
+the worst case, far fewer pairs in practice.
+
+**Changed for the same-algorithm benchmark** ([`docs/algorithms.md`](../../docs/algorithms.md)):
+the first version tried every ordered pair of trees in the whole map, with a bounds-checked lookup
+(O(t²) in both parts), which made it the slowest port by far on this day. The per-row lists and
+the pruned search are the reference every port implements; the Rust port's bit masks are faster
+but need wide words and popcount. The first version also trimmed the input and each line instead
+of splitting at whitespace, so a blank line inside the map was a ragged row there.
+
+| Version | Run time (`scripts/local.sh`, three runs) |
+|---|---|
+| all pairs of trees | 25–26 ms |
+| per-row columns, pruned search | 20–22 ms |
+
+Whole-process times on the real input from `scripts/local.sh` (the Rattle compiler without
+proofs, x86-64 Docker under Rosetta), load average about 4.4 with other
+sessions running; a day that does almost nothing takes about 20 ms there, so the new version is at
+that floor.
 
 ## Rattle notes
 
-- `i64` coordinates (rotated corners go negative), a `Vec<bool>` indexed by `(y * width + x) as
-  usize`, `bytes`, `lines`, `trim`; a small `struct` with one method.
+- `usize` coordinates throughout (the bounds keep every corner on the map, so nothing goes
+  negative), a `Vec<bool>` and a `Vec<Vec<usize>>`, `split_whitespace`, `bytes`, `enumerate`; a
+  small `struct` with one method.
 - The tests write the 7 × 7 full map out as a literal rather than use `str::repeat`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
-  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
-  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 10 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
-  provisional, not a benchmark.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the all-pairs version got a verdict,
+  so Rattle proved it safe (no undefined behaviour) with no contract and no proof by hand. The
+  pruned version builds with the Rattle compiler without proofs (`scripts/local.sh`), its tests
+  pass there and both answers match `data/answers.txt`; its proved build (`scripts/check.sh`) is
+  still to run.
+- Run time on the real input with the all-pairs version: 10 ms for the whole process, one run on a
+  32-vCPU x86-64 cloud VM; provisional, not a benchmark.

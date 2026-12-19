@@ -17,68 +17,81 @@ enum Error {
 }
 
 struct Map {
-    width: i64,
-    height: i64,
+    width: usize,
+    height: usize,
+    /// Row by row, `true` for a tree.
     tree: Vec<bool>,
-    /// Every tree as `(x, y)`, row by row.
-    trees: Vec<(i64, i64)>,
+    /// The columns of the trees in each row, in increasing order.
+    columns: Vec<Vec<usize>>,
 }
 
 impl Map {
-    fn is_tree(&self, x: i64, y: i64) -> bool {
-        x >= 0 && y >= 0 && x < self.width && y < self.height && self.tree[(y * self.width + x) as usize]
+    fn is_tree(&self, row: usize, col: usize) -> bool {
+        self.tree[row * self.width + col]
     }
 }
 
+/// The rows are the input's words split at whitespace, as in the Go and Ruby ports, so `\r\n`,
+/// blank lines and spaces around a row need no care.
 fn parse(input: &str) -> Result<Map, Error> {
-    let mut width: i64 = 0;
-    let mut height: i64 = 0;
+    let mut width = 0;
     let mut tree = Vec::new();
-    let mut trees = Vec::new();
-    for line in input.trim().lines() {
-        let row = line.trim();
-        let len = row.len() as i64;
-        if height == 0 {
-            width = len;
-        } else if len != width {
-            return Err(Error::Input(format!("row {} is not {width} wide", height + 1)));
+    let mut columns = Vec::new();
+    for row in input.split_whitespace() {
+        if columns.is_empty() {
+            width = row.len();
+        } else if row.len() != width {
+            return Err(Error::Input(format!("row {} is not {width} wide", columns.len() + 1)));
         }
-        let mut x: i64 = 0;
-        for b in row.bytes() {
+        let mut cols = Vec::new();
+        for (col, b) in row.bytes().enumerate() {
             match b {
                 b'#' => {
                     tree.push(true);
-                    trees.push((x, height));
+                    cols.push(col);
                 }
                 b'.' => tree.push(false),
                 _ => return Err(Error::Input(format!("unknown map character: {:?}", b as char))),
             }
-            x += 1;
         }
-        height += 1;
+        columns.push(cols);
     }
-    // A first row is never blank, as the input is trimmed, so `width > 0` whenever `height > 0`.
-    if height == 0 {
+    if columns.is_empty() {
         return Err(Error::NoAnswer);
     }
-    Ok(Map { width, height, tree, trees })
+    Ok(Map { width, height: columns.len(), tree, columns })
 }
 
-/// Counts squares with an edge from tree `p` to tree `p + (dx, dy)`, `dx > 0`, `dy >= 0`, and
-/// the other two corners at `p + (-dy, dx)` and `p + (dx - dy, dx + dy)`. Of the four edges of a
-/// square walked in this turning direction, exactly one has `dx > 0, dy >= 0`, so each square is
-/// counted once. `aligned` keeps only `dy == 0`, the grid-aligned squares.
-fn count_squares(map: &Map, aligned: bool) -> u64 {
+/// Walking round a square, its sides as (right, down) steps are `(r, d)`, `(-d, r)`, `(-r, -d)`
+/// and `(d, -r)`, each the previous turned by 90 degrees. Exactly one of them has `right >= 1` and
+/// `down >= 0`, so a square counted only from that side is counted once. From the side's first
+/// corner `(row, col)` the other corners are `(row + down, col + right)`, `(row + right, col -
+/// down)` and `(row + right + down, col + right - down)`.
+///
+/// So every tree is paired with the trees to its right in the rows at or below it, `down` rows
+/// lower, and the other two corners are looked up. Only pairs whose square stays on the map are
+/// tried: `down <= col` (else a corner leaves on the left) and `row + right + down < height` (else
+/// one leaves at the bottom; the columns come in order, so the first such tree ends the row).
+/// Inside these bounds every corner is on the map. `tilted == false` keeps only `down == 0`, the
+/// grid-aligned squares.
+fn count_squares(map: &Map, tilted: bool) -> u64 {
     let mut count: u64 = 0;
-    for &(x, y) in &map.trees {
-        for &(x2, y2) in &map.trees {
-            let dx = x2 - x;
-            let dy = y2 - y;
-            if dx <= 0 || dy < 0 || (aligned && dy != 0) {
-                continue;
-            }
-            if map.is_tree(x - dy, y + dx) && map.is_tree(x + dx - dy, y + dx + dy) {
-                count += 1;
+    for row in 0..map.height {
+        for &col in &map.columns[row] {
+            let max_down = if tilted { col.min(map.height - 1 - row) } else { 0 };
+            for down in 0..=max_down {
+                for &end in &map.columns[row + down] {
+                    if end <= col {
+                        continue;
+                    }
+                    let right = end - col;
+                    if row + right + down >= map.height {
+                        break;
+                    }
+                    if map.is_tree(row + right, col - down) && map.is_tree(row + right + down, end - down) {
+                        count += 1;
+                    }
+                }
             }
         }
     }
@@ -86,11 +99,11 @@ fn count_squares(map: &Map, aligned: bool) -> u64 {
 }
 
 fn part_one(input: &str) -> Result<u64, Error> {
-    Ok(count_squares(&parse(input)?, true))
+    Ok(count_squares(&parse(input)?, false))
 }
 
 fn part_two(input: &str) -> Result<u64, Error> {
-    Ok(count_squares(&parse(input)?, false))
+    Ok(count_squares(&parse(input)?, true))
 }
 
 fn report(part: u8, answer: Result<u64, Error>) -> bool {
@@ -159,5 +172,57 @@ fn empty_and_malformed_maps() {
 #[test]
 fn whitespace_is_tolerated() {
     assert_eq!(part_one("\n##\r\n##\r\n"), Ok(1));
+    assert_eq!(part_one("  ##\n\n##  \n"), Ok(1));
     assert_eq!(part_two("..\n.."), Ok(0));
+}
+
+/// Every ordered pair of trees as a side, the square on its turned side, divided by the four
+/// sides of a square: the plain reference for the pruned search.
+#[cfg(test)]
+fn all_pairs(map: &Map, tilted: bool) -> u64 {
+    let tree = |row: i64, col: i64| {
+        row >= 0 && col >= 0 && row < map.height as i64 && col < map.width as i64 && map.is_tree(row as usize, col as usize)
+    };
+    let mut trees = Vec::new();
+    for row in 0..map.height {
+        for &col in &map.columns[row] {
+            trees.push((row as i64, col as i64));
+        }
+    }
+    let mut count = 0;
+    for &(r1, c1) in &trees {
+        for &(r2, c2) in &trees {
+            let (down, right) = (r2 - r1, c2 - c1);
+            if (down, right) == (0, 0) || (!tilted && down != 0 && right != 0) {
+                continue;
+            }
+            if tree(r1 + right, c1 - down) && tree(r2 + right, c2 - down) {
+                count += 1;
+            }
+        }
+    }
+    count / 4
+}
+
+#[test]
+fn pruned_search_matches_all_pairs() {
+    // Pseudo-random maps from a linear congruential generator, 1-9 rows and columns.
+    let mut seed: u64 = 7;
+    let mut next = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize
+    };
+    for _ in 0..300 {
+        let (height, width, density) = (1 + next() % 9, 1 + next() % 9, 1 + next() % 4);
+        let mut text = String::new();
+        for _ in 0..height {
+            for _ in 0..width {
+                text.push(if next() % 5 < density { '#' } else { '.' });
+            }
+            text.push('\n');
+        }
+        let map = parse(&text).unwrap();
+        assert_eq!(part_one(&text), Ok(all_pairs(&map, false)));
+        assert_eq!(part_two(&text), Ok(all_pairs(&map, true)));
+    }
 }
