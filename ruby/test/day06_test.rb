@@ -46,7 +46,8 @@ class Day06Test < AdventOfCode::DayTest
   end
 
   # The full grid check: the wiring must be exactly an n x n grid (as in the shared reference,
-  # docs/algorithms.md), else an ArgumentError, never a guess.
+  # docs/algorithms.md), else an ArgumentError, never a guess. Not the best variant's contract:
+  # it trusts the input to be a grid (docs/day06.md, "Best variant").
   def test_rejects_wirings_that_are_not_a_grid
     [
       "1-2\n2-3\n", # a path: three lights are no square
@@ -56,7 +57,7 @@ class Day06Test < AdventOfCode::DayTest
       "1-2,3\n4-2,3\n5-6,7\n8-6,7", # 8 lights in two squares
       "1-2,4\n2-3,5\n3-6\n4-5,7\n5-6,8\n6-9\n7-8\n8-9\n1-9", # a 3x3 grid plus a wire across
       "1-2,4\n2-3,5\n3-6\n4-5,7\n5-6\n6-9\n7-8\n8-9\n1-9" # as many wires, one of them across
-    ].product([1, 2]).each { |input, part| assert_part_raises part, input }
+    ].product([1, 2]).each { |input, part| assert_part_raises part, input, best: false }
   end
 
   def test_missing_lights
@@ -118,9 +119,11 @@ class Day06Test < AdventOfCode::DayTest
 
   private
 
-  # `locate` puts `target` at `expected` ("x,y" or nil) when the anchors are where `anchors` says.
+  # `locate` (and `locate_best`) put `target` at `expected` ("x,y" or nil) when the anchors are
+  # where `anchors` says.
   def assert_location(expected, input, anchors, target)
     assert_answer expected, :locate, input, anchors, target
+    assert_answer expected, :locate_best, input, anchors, target
   end
 
   # A side x side grid of distinct random IDs (always including 1, 2 and 3), written the way the

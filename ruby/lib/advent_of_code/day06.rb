@@ -126,5 +126,99 @@ module AdventOfCode
     end
 
     def orient(spot, (rotation, flip)) = (flip ? spot.conj : spot) * rotation
+
+    # The best variant, the port's fastest (the optimised code from before the shared reference,
+    # about 2.5x faster; docs/day06.md, "Best variant"). It keeps that code's narrower contract: it
+    # trusts the input to be a square grid (no full check, so a wiring that is not one gives nil or
+    # a guess instead of an ArgumentError), keeps the wiring in an Array indexed by light ID, walks
+    # the diagonal to the middle for part one and lays out only what part two needs.
+    def part_one_best(input) = Best.part_one(input)
+    def part_two_best(input) = Best.locate(input, ANCHORS, TARGET)
+    def locate_best(input, anchors, target) = Best.locate(input, anchors, target)
+
+    # The best variant's own helpers, apart from the reference's.
+    module Best
+      module_function
+
+      def part_one(input)
+        graph = wiring(input)
+        side = square_side(graph.compact.size) or return
+        middle(graph, side) if side.odd?
+      end
+
+      def locate(input, anchors, target)
+        graph = wiring(input)
+        side = square_side(graph.compact.size) or return
+        rows = layout(graph, corner(graph), side)
+        spots = [*anchors.keys, target].to_h { |light| [light, position(rows, light)] }
+        Day06.place(spots, anchors, target)
+      end
+
+      # The wires as an Array indexed by light ID: wiring[light] lists the lights wired to it, both
+      # ways round, each once (`uniq!`: a wire listed from both ends, or twice, must not count twice);
+      # nil for IDs that are not lights. IDs are small in the puzzle, so this beats a Hash.
+      def wiring(input)
+        graph = []
+        input.each_line(chomp: true) do |line|
+          next if line.strip.empty?
+
+          light, others = line.split("-", 2)
+          light = light.to_i
+          wired = graph[light] ||= []
+          others&.split(",") do |other|
+            other = other.to_i
+            wired << other
+            (graph[other] ||= []) << light
+          end
+        end
+        graph.each { |wired| wired&.uniq! }
+      end
+
+      def square_side(count)
+        side = Integer.sqrt(count)
+        side if side.positive? && side * side == count
+      end
+
+      # Walk the diagonal from a corner to the middle. The two lights ahead of `here` are its
+      # neighbours that are not neighbours of the previous diagonal light; the next diagonal light
+      # is their common neighbour on the far side.
+      def middle(graph, side)
+        previous = nil
+        here = corner(graph)
+        (side / 2).times do
+          left, right = graph[here] - (previous ? graph[previous] : [])
+          previous = here
+          here = (graph[left] & graph[right]).find { |light| light != previous }
+        end
+        here
+      end
+
+      # The grid as rows of IDs, top edge first; then the light below each light is its only
+      # neighbour not placed yet. `placed` is indexed by ID like the wiring.
+      def layout(graph, corner, side)
+        rows = [top_edge(graph, corner, side)]
+        placed = []
+        while rows.size < side
+          rows.last.each { |light| placed[light] = true }
+          rows << rows.last.map { |light| graph[light].find { |other| !placed[other] } }
+        end
+        rows
+      end
+
+      def corner(graph) = graph.index { |wired| wired && wired.size <= 2 }
+
+      # Walk along the edge from a corner: edge lights have fewer than four wires.
+      def top_edge(graph, corner, side)
+        top = [corner]
+        top << graph[top.last].find { |light| graph[light].size < 4 && !top.include?(light) } while top.size < side
+        top
+      end
+
+      # x + yi of a light in the rows, nil when it is not there.
+      def position(rows, light)
+        y = rows.index { |row| row.include?(light) } or return
+        Complex(rows[y].index(light), y)
+      end
+    end
   end
 end

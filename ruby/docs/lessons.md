@@ -63,6 +63,10 @@ The order of magnitude of the levers, measured on the same tasks:
   Ruby keeps its arbitrary-precision integers: explicit 64-bit bounds that made it refuse what
   overflows the other ports' checked integers were tried and removed the same day, since they
   only added noise around the arithmetic. Spinel raises a `RangeError` on overflow by itself.)
+  The same day the fastest code came back as `part_one_best` / `part_two_best` for a second,
+  best-per-language benchmark (days 3–6, 8 and day 10 part two). Grafting the old hot loop onto
+  the reference's parser kept the contract for free on every day but 6, where the speed-up *is*
+  the missing check: a best variant can only be as fast as the contract it is allowed to trust.
 
 ## 4. Spinel
 

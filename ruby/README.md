@@ -16,10 +16,10 @@ bundle install
 
 | Command | What it does |
 |---|---|
-| `bundle exec rake` | all tests, including `test/answers_test.rb` (accepted answers on the real inputs) |
+| `bundle exec rake` | all tests, including `test/answers_test.rb` (accepted answers on the real inputs, reference and best) |
 | `bundle exec rake test TEST=test/day01_test.rb` | one day's tests |
 | `bundle exec rake 'solve[1]'` | both parts on the real input, with timings |
-| `bundle exec rake 'bench[1]'` / `rake bench` | benchmark-ips: naive vs optimised (checks they agree first) |
+| `bundle exec rake 'bench[1]'` / `rake bench` | benchmark-ips: naive vs optimised (the reference) vs best (checks they agree first) |
 | `bundle exec rake bench:check` | only the agreement checks of every benchmark |
 | `AOC_DATA=/path/to/data bundle exec rake` | the same with the data from elsewhere, e.g. from a git worktree, whose own `data/inputs/` is empty (inputs are never copied) |
 | `bundle exec rake 'profile[1]'` | stackprof (CPU) + memory_profiler (allocations) |
@@ -50,21 +50,31 @@ Sequential measurements of every day and a comparison with the Rust solutions:
   Bignum and raises on Int64 overflow by itself.
   The last day has only `part_one`; the harness asks each module which
   parts it has (`AdventOfCode.parts`).
-  `part_one` / `part_two` (what the benchmarks time) implement the reference algorithm the
-  ports share for the cross-language benchmark ([`../docs/algorithms.md`](../docs/algorithms.md),
-  adopted 2026-12-19). A straightforward, independent version stays as `part_one_naive` /
-  `part_two_naive` where there is one (days 1–5 and 7–11; on day 9 a cross-check written
-  afterwards), so tests and benchmarks can check the reference against it.
-  Readability comes first. The faster-but-less-readable `part_one_fast` / `part_two_fast` twins
-  (days 3, 4 and 11 until then) were retired with the same-algorithm benchmark.
+  Each part has up to three versions, which the harness finds by name (`AdventOfCode.versions`):
+  - **reference**, `part_one` / `part_two`: the algorithm the ports share for the
+    same-algorithm benchmark ([`../docs/algorithms.md`](../docs/algorithms.md), adopted
+    2026-12-19); the benchmarks and the Spinel entries call it "optimised".
+  - **best**, `part_one_best` / `part_two_best`: the port's fastest solution, for the
+    best-per-language benchmark, where it is faster than the reference (days 3–6 and 8, and day
+    10 part two: the code from before the shared reference, the old `_fast` twins on days 3
+    and 4). Its helpers carry a `_best` suffix or sit in a nested `Best` module. It reuses the
+    reference's parsing and checks where that costs nothing, so it keeps the same contract;
+    day 6's keeps the narrower one of its time (it trusts the grid; the test of the grid check
+    leaves it out with `best: false`). Without a `_best` method the reference is the best; the
+    day's doc says why ("Best variant").
+  - **naive**, `part_one_naive` / `part_two_naive`: a straightforward, independent version, the
+    test oracle, where there is one (days 1–5 and 7–11; on day 9 a cross-check written
+    afterwards). It is not run on the real inputs by the answers test.
+  Readability comes first in the reference; speed may cost readability only in a best variant.
   How this compares with other people's Ruby solutions: [`docs/community.md`](docs/community.md).
 - `test/dayNN_test.rb`: minitest, `class DayNNTest < AdventOfCode::DayTest` with `day NN`;
-  the examples, edge cases and a randomised naive == optimised check (seeded `Random`).
+  the examples, edge cases and a randomised naive == optimised == best check (seeded `Random`).
   `assert_part 1, expected, input` checks every version of a part, `assert_versions_agree(input)`
-  compares them, `assert_part_raises 1, input` expects `ArgumentError` (or the class given as a
-  third argument, e.g. `AdventOfCode::Unsupported`).
-- `bench/dayNN.rb`: usually one line, `AdventOfCode::Bench.day(NN)` (naive vs optimised for
-  every part); a part that needs another input gets it as `Bench.day(NN, 2 => input)`.
+  compares them with the naive one, `assert_part_raises 1, input` expects `ArgumentError` (or
+  the class given as a third argument, e.g. `AdventOfCode::Unsupported`; `best: false` leaves the
+  best variant out).
+- `bench/dayNN.rb`: usually one line, `AdventOfCode::Bench.day(NN)` (naive vs optimised vs best
+  for every part); a part that needs another input gets it as `Bench.day(NN, 2 => input)`.
   `Bench.compare(title, input, name: callable, ...)` races any other implementations.
 - `docs/dayNN.md`: notes: the approach, every optimisation with measurements
   (including rejected ones), tests, profiling, ActiveSupport methods used.

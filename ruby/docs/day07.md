@@ -36,6 +36,13 @@ nothing comes near 64 bits.
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: both parts 1.9 → 2.7 ms, most of it the 64-bit checks, which are gone again (not re-measured since).
 
+## Best variant
+
+None: the best is the reference (`part_one` / `part_two`). The shared reference kept this port's
+solver, and with the 64-bit checks gone again the code it replaced is no faster: re-measured
+2026-12-19 (our own warm loop, alternating in one process, load average ≈ 4), both parts
+1.8–1.95 ms in either version.
+
 ## The Ruby solution
 
 *This section still describes the solver; the bounds are described in the section above.*

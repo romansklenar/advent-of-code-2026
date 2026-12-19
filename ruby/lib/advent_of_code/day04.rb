@@ -63,6 +63,35 @@ module AdventOfCode
       true
     end
 
+    # The best variant, the port's fastest (the `_fast` twins from before the shared reference;
+    # docs/day04.md): part one solves each distinct barcode once (`tally`), and both loops over
+    # periods and offsets are `while` loops, so no block is called and none is left with `return`.
+    def part_one_best(input)
+      checked(input).split.tally.sum { |barcode, count| min_period_best(barcode) * count }
+    end
+
+    def part_two_best(input) = min_period_best(checked(input).delete(WHITESPACE))
+
+    def min_period_best(barcode)
+      period = 1
+      while period <= barcode.size
+        return period if fits_best?(barcode, period)
+
+        period += 1
+      end
+      nil
+    end
+
+    def fits_best?(barcode, period)
+      offset = 0
+      while offset < period
+        return false unless one_color?(barcode, offset, period)
+
+        offset += 1
+      end
+      true
+    end
+
     def min_period_naive(barcode)
       (1..barcode.size).find { |period| fits_naive?(barcode, period) }
     end

@@ -101,6 +101,55 @@ module AdventOfCode
       Button.new(:divide, divisor)
     end
 
+    # The best variant, the port's fastest (the optimised code from before the shared reference):
+    # the same search with today's parsing, but a one-digit `[A->B]` replaces arithmetically,
+    # about 2x faster in part two.
+    def part_one_best(input) = reachable(Best.buttons(input), presses: 3).sum
+    def part_two_best(input) = reachable(Best.buttons(input), limit: DISPLAY_LIMIT).sum
+
+    # The best variant's own button and parser, apart from the reference's.
+    module Best
+      # `Day05::Button` plus `:replace_digit`: `[A->B]` with one-digit A and B, a and b as numbers,
+      # replaced digit by digit, arithmetically.
+      Button = Struct.new(:action, :a, :b, :shift) do
+        def press(value)
+          case action
+          when :append then (value * shift) + a
+          when :multiply then value * a
+          when :divide then value / a
+          when :replace_digit then replace_digit(value)
+          when :replace then replace(value)
+          when :octal then value.to_s(8).to_i
+          end
+        end
+
+        # Digit by digit from the right. Arithmetic beats `to_s.tr.to_i` almost 5x because it
+        # allocates no strings, see docs/day05.md.
+        def replace_digit(value)
+          return value == a ? b : value if value < 10
+
+          (replace_digit(value / 10) * 10) + replace_digit(value % 10)
+        end
+
+        def replace(value)
+          text = value.to_s
+          text.include?(a) ? text.gsub(a, b).to_i : value
+        end
+      end
+
+      module_function
+
+      def buttons(input)
+        Day05.buttons(input).map do |button|
+          if button.action == :replace && button.a.size == 1 && button.b.size == 1
+            Button.new(:replace_digit, button.a.to_i, button.b.to_i)
+          else
+            Button.new(button.action, button.a, button.b, button.shift)
+          end
+        end
+      end
+    end
+
     # The first straightforward version: try every sequence of up to three presses,
     # working on the labels and the display as text.
     # `buttons` only for its checks, the same as the optimised version's.

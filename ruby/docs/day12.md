@@ -49,6 +49,15 @@ the Go/Rattle model, with a cell as a level-0 block (Rattle):
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: 164 → 200–235 ms. Profile: the heap and the edge loop about half the
 time, the union-find check about a quarter.
 
+## Best variant
+
+None: the best is the reference (`part_one`). The general summaries from before the shared
+reference (`Summary`, `Composer`) were re-measured 2026-12-19 (our own warm loop, alternating in one
+process, load average ≈ 4): 166–167 ms against 169–174 ms for the reference, about 2 % faster
+under load. That is too small to be sure of on a busy machine, and it would bring back about 200
+lines with a wider contract (layouts the reference refuses as `Unsupported`), so it was not
+restored.
+
 ## The Ruby solution
 
 *This section describes the current code; the general port summaries used until 2026-12-19 are summarised under the optimisations below.*

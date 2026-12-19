@@ -36,6 +36,16 @@ the class-by-class period search below. What changed:
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 1.2 → 1.7 ms (the dedup is gone), part 2 0.31 → 0.32 ms.
 
+## Best variant
+
+`part_one_best` / `part_two_best` bring back the `_fast` twins removed for the shared reference: part
+one solves each distinct barcode once (`tally`, then the period times its count), and both loops over
+periods and offsets are `while` loops (`min_period_best`, `fits_best?`). They share `checked` (the
+character validation) and `one_color?` with the reference. Tests, benchmarks, the Spinel entries and
+the answers check run them with the other versions.
+
+Measured 2026-12-19: our own warm loop (median per call) under CRuby + YJIT, best and reference alternating in one process on the real input, load average 3.8–4.9 with other agents running, so provisional. Part 1 1.55 → 0.55 ms (2.8×, mostly the dedup), part 2 0.29 → 0.17 ms (1.7×).
+
 ## The Ruby solution
 
 *This section still describes the search; the changes are listed in the section above.*

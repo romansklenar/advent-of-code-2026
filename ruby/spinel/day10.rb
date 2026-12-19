@@ -10,3 +10,4 @@ AdventOfCode::Runner.report("part 1 optimised") { AdventOfCode::Day10.part_one(i
 AdventOfCode::Runner.report("part 1 naive") { AdventOfCode::Day10.part_one_naive(input) }
 AdventOfCode::Runner.report("part 2 optimised") { AdventOfCode::Day10.part_two(input) }
 AdventOfCode::Runner.report("part 2 naive") { AdventOfCode::Day10.part_two_naive(input) }
+AdventOfCode::Runner.report("part 2 best") { AdventOfCode::Day10.part_two_best(input) }

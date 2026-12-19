@@ -26,6 +26,15 @@ Ruby has no 64-bit limit on the window: one that ends beyond 2⁶³ is traced ex
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.004 → 0.011 ms, part 2 0.004 → 0.027 ms.
 
+## Best variant
+
+`part_one_best` / `part_two_best` bring back the optimised code from before the shared reference:
+each letter traced back with its block from the integer square root (`letter_by_root`) instead of the
+binary search, through `password_by_root`. That is also what the naive part two does, so it now
+calls `password_by_root` too; the reference (binary search) is the best variant's independent check.
+
+Measured 2026-12-19: our own warm loop (median per call) under CRuby + YJIT, best and reference alternating in one process on the real input, load average 3.8–4.9 with other agents running, so provisional. Part 1 0.009 → 0.003 ms (3×), part 2 0.025 → 0.004 ms (6×).
+
 ## The Ruby solution
 
 *This section describes the current code: per-letter tracing with the block found by binary search; the square root is the naive part two's.*

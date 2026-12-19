@@ -8,5 +8,7 @@ require_relative "runner"
 input = File.read(ARGV.fetch(0))
 AdventOfCode::Runner.report("part 1 optimised") { AdventOfCode::Day05.part_one(input) }
 AdventOfCode::Runner.report("part 1 naive") { AdventOfCode::Day05.part_one_naive(input) }
+AdventOfCode::Runner.report("part 1 best") { AdventOfCode::Day05.part_one_best(input) }
 AdventOfCode::Runner.report("part 2 optimised") { AdventOfCode::Day05.part_two(input) }
 AdventOfCode::Runner.report("part 2 naive") { AdventOfCode::Day05.part_two_naive(input) }
+AdventOfCode::Runner.report("part 2 best") { AdventOfCode::Day05.part_two_best(input) }

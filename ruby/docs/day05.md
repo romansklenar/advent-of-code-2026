@@ -45,6 +45,17 @@ follows the Rattle port's rules:
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.014 → 0.020 ms, part 2 1.9 → 4.3 ms (`gsub` instead of the
 arithmetic single-digit replacement).
 
+## Best variant
+
+`part_one_best` / `part_two_best` bring back the optimised code from before the shared reference: the
+same breadth-first search (`reachable`, shared), but a one-digit `[A->B]` replaces digit by digit,
+arithmetically, without strings (`Best::Button#replace_digit`); longer replacements still use `gsub`.
+The buttons come from the reference's parser (`Best.buttons` converts them), so the token rules and
+`[/0]` raise as in the reference. `Best::Button` is a copy of `Button` with the extra action, so the
+reference's `Button` stays as it is; Spinel compiles the shared search over both.
+
+Measured 2026-12-19: our own warm loop (median per call) under CRuby + YJIT, best and reference alternating in one process on the real input, load average 3.8–4.9 with other agents running, so provisional. Part 1 0.012 → 0.011 ms (within noise), part 2 3.6 → 2.0 ms (1.8×).
+
 ## The Ruby solution
 
 *This section describes the current code; the old parsing and `[/0]` are described in the section above, `replace_digit` under the optimisations below.*

@@ -21,6 +21,11 @@ Whitespace (even in the middle of the program, and `\r\n`) is ignored. A letter 
 colours (say an upper-case `R`) is invalid input and raises `ArgumentError` (the same convention as
 the other days, unified during `/simplify`). An empty program travels 0.
 
+## Best variant
+
+None: the best is the reference (`part_one` / `part_two`). Every port already shared this algorithm,
+and the code changed by one line for the shared reference, so nothing faster was replaced.
+
 ## The Ruby solution
 
 Common start: `read_program(input)` removes whitespace (`String#delete`) and checks that nothing but

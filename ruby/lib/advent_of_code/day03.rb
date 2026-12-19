@@ -72,6 +72,49 @@ module AdventOfCode
     # column past the row's end or a row below the map.
     def tree?(rows, row, col) = col >= 0 && row < rows.size && rows[row].getbyte(col) == TREE
 
+    # The best variant, the port's fastest (the `_fast` twins from before the shared reference,
+    # about 2x faster in part two; docs/day03.md): the same search as `count_squares`, with
+    # `while` loops instead of blocks.
+    def part_one_best(input) = count_squares_best(read_map(input), tilted: false)
+    def part_two_best(input) = count_squares_best(read_map(input), tilted: true)
+
+    def count_squares_best(rows, tilted:)
+      trees_by_row = rows.map { |row| tree_columns(row) }
+      count = 0
+      row = 0
+      while row < rows.size
+        trees = trees_by_row[row]
+        index = 0
+        while index < trees.size
+          col = trees[index]
+          max_tilt = tilted ? [col, rows.size - 1 - row].min : 0 # more would leave the map
+          down = 0
+          while down <= max_tilt
+            count += squares_from_best(rows, trees_by_row[row + down], row, col, down)
+            down += 1
+          end
+          index += 1
+        end
+        row += 1
+      end
+      count
+    end
+
+    # `squares_from` over the candidate ends `ends` (the trees of row `row + down`).
+    def squares_from_best(rows, ends, row, col, down)
+      count = 0
+      index = 0
+      while index < ends.size
+        right = ends[index] - col
+        index += 1
+        next if right < 1
+        break if row + right + down >= rows.size
+
+        count += 1 if tree?(rows, row + right, col - down) && tree?(rows, row + right + down, col + right - down)
+      end
+      count
+    end
+
     # The first straightforward versions: the trees as a set of [row, col] pairs.
 
     # Every tree as the top-left corner of every possible size.

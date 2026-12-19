@@ -28,10 +28,20 @@ module AdventOfCode
       grown(window.seed, window.start + window.width)&.slice(window.start, window.width)
     end
 
-    def part_two_naive(input)
-      window = parse(input, shift: PART_TWO_SHIFT)
+    def part_two_naive(input) = password_by_root(parse(input, shift: PART_TWO_SHIFT))
+
+    # The best variant, the port's fastest (the optimised code from before the shared reference,
+    # several times faster; docs/day08.md): `password` with the block from the integer square root
+    # (`letter_by_root`) instead of the binary search. Part two is the naive part two, so the
+    # reference is the best variant's independent check.
+    def part_one_best(input) = password_by_root(parse(input))
+    def part_two_best(input) = password_by_root(parse(input, shift: PART_TWO_SHIFT))
+
+    def password_by_root(window)
+      return unless traceable?(window)
+
       positions = window.start...(window.start + window.width)
-      positions.map { |position| letter_by_root(window.seed, position) }.join if traceable?(window)
+      positions.map { |position| letter_by_root(window.seed, position) }.join
     end
 
     # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF.

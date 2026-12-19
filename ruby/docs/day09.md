@@ -38,6 +38,12 @@ measurable.
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 7.4 → 7.3 ms, part 2 8.5 → 8.6 ms.
 
+## Best variant
+
+None: the best is the reference (`part_one` / `part_two`). The shared reference is this port's
+edge-state design; only the fallback now counts up to two solutions, which costs nothing measurable
+(the timings above).
+
 ## The Ruby solution
 
 *This section still describes the design; the fallback now counts solutions (see the section above).*

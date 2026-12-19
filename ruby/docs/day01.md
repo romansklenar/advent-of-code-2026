@@ -12,6 +12,12 @@ The input is a list of integer IDs, one per line. Part 1: the product of the thr
 Part 2: the product of the three least frequent IDs (of those present in the list). On equal counts
 we take the smaller ID. Fewer than three distinct IDs means there is no answer (`nil`).
 
+## Best variant
+
+None: the best is the reference (`part_one` / `part_two`): this port's `tally` + `max_by(3)` is the
+shared reference, and the code did not change for it. (A faster twin was retired on 2026-12-12, see
+below, well before; it is not restored.)
+
 ## The Ruby solution
 
 Both parts are one method chain (since 2026-12-12 in the shape most community solutions use);

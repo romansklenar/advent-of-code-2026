@@ -44,6 +44,18 @@ What changed in part two's `Broadcast`:
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 1.0 → 1.0 ms, part 2 79 → 86 ms.
 
+## Best variant
+
+Part one: none, the best is the reference (the same flood fill as before the shared reference, the
+same time). Part two: `part_two_best` brings back the old search as `BroadcastBest < Broadcast`. The
+fewest known moves sit in a flat Array indexed by the joint position when there are at most 2²²
+positions (else the Hash), pair tables only go up to a size product of 1024, and each bucket of the
+queue is walked in order instead of as a stack. It overrides `pair_tables` as well, since a
+constant resolves where it is written and the inherited method would see the reference's `PAIRED`.
+Two robots in one room raise `Unsupported`, as in the reference (the room flood is shared).
+
+Measured 2026-12-19: our own warm loop (median per call) under CRuby + YJIT, best and reference alternating in one process on the real input, load average 3.8–4.9 with other agents running, so provisional. Part 2 87 → 78 ms (1.1×).
+
 ## The Ruby solution
 
 *This section describes the current model and search; what changed on 2026-12-19 is listed in the section above.*

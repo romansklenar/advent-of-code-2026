@@ -28,6 +28,9 @@ module AdventOfCode
     def part_one(input) = product(input) { |rooms| rooms.sum { |room| room.distances[0] } if sheltered?(rooms) }
     def part_two(input) = product(input) { |rooms| Broadcast.new(rooms).fewest_moves if sheltered?(rooms) }
 
+    # The best variant of part two (docs/day10.md, "Best variant"); part one's best is the reference.
+    def part_two_best(input) = product(input) { |rooms| BroadcastBest.new(rooms).fewest_moves if sheltered?(rooms) }
+
     # The first straightforward versions: a breadth-first search from every robot to the nearest
     # shelter, and for part two an A* search over the robots' joint positions kept as Arrays
     # (see `BroadcastNaive`).
@@ -245,6 +248,43 @@ module AdventOfCode
           remaining = moves if moves > remaining
         end
         remaining
+      end
+    end
+
+    # The best variant's search, the port's fastest (`Broadcast` from before the shared
+    # reference, about 10 % faster; docs/day10.md, "Best variant"): the fewest known moves in a
+    # flat Array indexed by the joint position when there are few enough positions, pair tables
+    # only up to a size product of 1024, and each bucket of the queue walked in order.
+    class BroadcastBest < Broadcast
+      DENSE = 1 << 22 # at most this many joint positions: a flat Array (1.2x faster than a Hash)
+      PAIRED = 1 << 10 # a pair table for two rooms whose sizes multiply to at most this
+
+      def initialize(rooms)
+        super
+        positions = @sizes.inject(1) { |product, size| product * size }
+        @fewest = Array.new(positions) if positions <= DENSE
+      end
+
+      def fewest_moves
+        unpack(0)
+        remaining = estimate(@tiles) or return # two robots never stand on shelters together
+        @fewest[0] = 0
+        @queue[remaining] = [0]
+        @queue.each_with_index do |bucket, bound| # `@queue` and its buckets grow while we walk them
+          bucket&.each do |position|
+            made = visit(position, bound)
+            return made if made
+          end
+        end
+        nil
+      end
+
+      private
+
+      # `Broadcast#pair_tables` with this class's PAIRED (a constant resolves where it is written).
+      def pair_tables
+        @pairs = @rooms.each_index.to_a.combination(2).select { |a, b| @sizes[a] * @sizes[b] <= PAIRED }
+        @tables = @pairs.map { |a, b| Pair.new(@rooms[a], @rooms[b]).fewest_moves }
       end
     end
 

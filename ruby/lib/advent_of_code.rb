@@ -16,7 +16,7 @@ module AdventOfCode
   ROOT = File.expand_path("../..", __dir__)
   # AOC_DATA points elsewhere, e.g. a git worktree at the main checkout's inputs (gitignored, never copied).
   DATA = ENV.fetch("AOC_DATA") { File.join(ROOT, "data") }
-  # Part number => solution method (see `versions` for its naive twin).
+  # Part number => solution method (see `versions` for its naive and best twins).
   PARTS = { 1 => :part_one, 2 => :part_two }.freeze
 
   module_function
@@ -37,10 +37,12 @@ module AdventOfCode
   # The parts a day solves, as { part number => method name }.
   def parts(solution) = PARTS.select { |_, method| solution.respond_to?(method) }
 
-  # The versions of one part a day has: `part_one` (the shared reference algorithm, what the
-  # benchmarks time) and, where the day has one, `part_one_naive` (an independent, simpler cross-check).
+  # The versions of one part a day has: `part_one` (the shared reference algorithm, timed by the
+  # same-algorithm benchmark) and, where the day has them, `part_one_naive` (an independent,
+  # simpler cross-check, the test oracle) and `part_one_best` (the port's fastest solution, timed
+  # by the best-per-language benchmark; without one, the reference is the best).
   def versions(solution, method)
-    [method, :"#{method}_naive"].select { |name| solution.respond_to?(name) }
+    [method, :"#{method}_naive", :"#{method}_best"].select { |name| solution.respond_to?(name) }
   end
 
   def padded(day) = format("%02d", day)

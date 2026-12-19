@@ -43,6 +43,20 @@ two.
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.76 → 1.9 ms, part 2 0.92 → 2.1 ms (the Hash and the check).
 
+## Best variant
+
+`part_one_best` / `part_two_best` (and `locate_best` for the tests' own anchors) bring back the
+optimised code from before the shared reference, in `Day06::Best`: the wiring as an Array indexed by
+light ID, part one by walking the diagonal from a corner to the middle, part two by laying out the
+rows and finding each anchor in them. It keeps that code's **narrower contract**: it trusts the
+input to be a square grid. There is no full grid check, and IDs are read with `to_i`, so a wiring
+that is not a grid (or a malformed line) gives nil or a guess instead of an `ArgumentError`. Most of
+the gain is what the reference added (the Hash, the check and the full layout for part one), so a
+checked best would give much of it back (not measured). `test_rejects_wirings_that_are_not_a_grid` therefore leaves it out (`best: false`); every
+other test, the benchmarks, the Spinel entries and the answers check run it.
+
+Measured 2026-12-19: our own warm loop (median per call) under CRuby + YJIT, best and reference alternating in one process on the real input, load average 3.8–4.9 with other agents running, so provisional. Part 1 1.94 → 0.76 ms (2.5×), part 2 2.11 → 0.90 ms (2.3×).
+
 ## The Ruby solution
 
 *This section describes the current code; the removed diagonal walk and Array-by-ID wiring are summarised under the optimisations below.*

@@ -39,6 +39,13 @@ at 2026.
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.10 → 0.11 ms, part 2 25 → 0.84 ms.
 
+## Best variant
+
+None: the best is the reference (`part_one` / `part_two`). The forward boundary deltas beat
+everything this port had before: re-measured 2026-12-19 (our own warm loop, alternating in one
+process, load average ≈ 4), part 2 0.59 ms against 3.1 ms for the old `part_two_fast` and 22 ms for
+the old `part_two`; part 1 did not change.
+
 ## The Ruby solution
 
 *This section describes the current code: part one, the shared `Instruction`, and the naive backward version kept as the oracle; part two is described in the section above.*
