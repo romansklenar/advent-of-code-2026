@@ -1,0 +1,324 @@
+#![dialect(Rust)]
+
+//! Day 5: Rhythmic Factory. A microwave screen starts at 0 and has odd buttons (append, multiply,
+//! divide, replace digits, octal, backspace). Sum the distinct values reachable in at most three
+//! presses (part one), then in any number of presses on a four-digit screen (part two).
+
+use std::collections::HashSet;
+use std::collections::VecDeque;
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer (kept for the shared shape; 0 is always reachable).
+    #[allow(dead_code)]
+    NoAnswer,
+    /// A malformed input: a token that is not a known button, or `[/0]`.
+    Input(String),
+    /// A well-formed input whose answer does not fit a `u64` (a value too large in part one).
+    Unsupported(String),
+}
+
+#[derive(Debug, PartialEq)]
+enum Button {
+    /// `[A]`: append the digits of `A` (replace a displayed 0).
+    Append(Vec<u8>),
+    /// `[*A]`
+    Multiply(u64),
+    /// `[/A]`, rounded down; `A > 0`.
+    Divide(u64),
+    /// `[A->B]`: replace every occurrence of the digits `A` with `B`, left to right.
+    Replace(Vec<u8>, Vec<u8>),
+    /// `[oct]`: the octal digits, read back as a decimal number.
+    Octal,
+    /// `[bksp]`: drop the last digit.
+    Backspace,
+}
+
+/// The ASCII digits of `text`, or `None` if it is empty or holds anything else.
+fn digits(text: &[u8]) -> Option<Vec<u8>> {
+    if text.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for &b in text {
+        if b < b'0' || b > b'9' {
+            return None;
+        }
+        out.push(b);
+    }
+    Some(out)
+}
+
+/// The number written by ASCII `digits` (leading zeros allowed), `None` on `u64` overflow.
+fn value_of(digits: &[u8]) -> Option<u64> {
+    let mut value: u64 = 0;
+    for &b in digits {
+        value = value.checked_mul(10)?.checked_add((b - b'0') as u64)?;
+    }
+    Some(value)
+}
+
+/// The decimal digits of `value` ("0" for 0).
+fn digits_of(value: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut v = value;
+    loop {
+        out.push(b'0' + (v % 10) as u8);
+        v /= 10;
+        if v == 0 {
+            break;
+        }
+    }
+    out.reverse();
+    out
+}
+
+fn parse_button(token: &str) -> Result<Button, Error> {
+    let bad = || Error::Input(format!("not a button: {token:?}"));
+    let bytes = token.as_bytes();
+    let n = bytes.len();
+    if n < 3 || bytes[0] != b'[' || bytes[n - 1] != b']' {
+        return Err(bad());
+    }
+    let inner = &bytes[1..n - 1];
+    if inner == b"oct" {
+        return Ok(Button::Octal);
+    }
+    if inner == b"bksp" {
+        return Ok(Button::Backspace);
+    }
+    if inner[0] == b'*' || inner[0] == b'/' {
+        let operand = match digits(&inner[1..]) {
+            Some(d) => d,
+            None => return Err(bad()),
+        };
+        let a = match value_of(&operand) {
+            Some(a) => a,
+            None => return Err(bad()),
+        };
+        if inner[0] == b'*' {
+            return Ok(Button::Multiply(a));
+        }
+        if a == 0 {
+            return Err(Error::Input(format!("division by zero: {token:?}")));
+        }
+        return Ok(Button::Divide(a));
+    }
+    let mut arrow = None;
+    for i in 0..inner.len() - 1 {
+        if inner[i] == b'-' && inner[i + 1] == b'>' {
+            arrow = Some(i);
+            break;
+        }
+    }
+    if let Some(i) = arrow {
+        return match (digits(&inner[..i]), digits(&inner[i + 2..])) {
+            (Some(from), Some(to)) => Ok(Button::Replace(from, to)),
+            _ => Err(bad()),
+        };
+    }
+    match digits(inner) {
+        Some(d) => Ok(Button::Append(d)),
+        None => Err(bad()),
+    }
+}
+
+fn parse(input: &str) -> Result<Vec<Button>, Error> {
+    let mut buttons = Vec::new();
+    for token in input.split_whitespace() {
+        buttons.push(parse_button(token)?);
+    }
+    Ok(buttons)
+}
+
+/// The value after pressing `button` on `value`, with no display limit; `None` if it overflows
+/// `u64`.
+fn press(button: &Button, value: u64) -> Option<u64> {
+    match button {
+        Button::Append(a) => {
+            if value == 0 {
+                value_of(a)
+            } else {
+                let mut d = digits_of(value);
+                for &b in a {
+                    d.push(b);
+                }
+                value_of(&d)
+            }
+        }
+        Button::Multiply(a) => value.checked_mul(*a),
+        Button::Divide(a) => Some(value / *a),
+        Button::Replace(from, to) => {
+            let d = digits_of(value);
+            let mut out = Vec::new();
+            let mut i = 0;
+            while i < d.len() {
+                if i + from.len() <= d.len() && d[i..i + from.len()] == from[..] {
+                    for &b in to {
+                        out.push(b);
+                    }
+                    i += from.len();
+                } else {
+                    out.push(d[i]);
+                    i += 1;
+                }
+            }
+            value_of(&out)
+        }
+        Button::Octal => {
+            let mut octal = Vec::new();
+            let mut v = value;
+            loop {
+                octal.push(b'0' + (v % 8) as u8);
+                v /= 8;
+                if v == 0 {
+                    break;
+                }
+            }
+            octal.reverse();
+            value_of(&octal)
+        }
+        Button::Backspace => Some(value / 10),
+    }
+}
+
+fn sum(values: &[u64]) -> Result<u64, Error> {
+    let mut total: u64 = 0;
+    for &v in values {
+        total = match total.checked_add(v) {
+            Some(t) => t,
+            None => return Err(Error::Unsupported("the sum overflows u64".to_string())),
+        };
+    }
+    Ok(total)
+}
+
+fn part_one(input: &str) -> Result<u64, Error> {
+    let buttons = parse(input)?;
+    let mut seen: HashSet<u64> = HashSet::new();
+    seen.insert(0);
+    let mut frontier = vec![0u64];
+    for _ in 0..3 {
+        let mut next = Vec::new();
+        for &value in &frontier {
+            for button in &buttons {
+                let after = match press(button, value) {
+                    Some(v) => v,
+                    None => return Err(Error::Unsupported("a value overflows u64".to_string())),
+                };
+                if seen.insert(after) {
+                    next.push(after);
+                }
+            }
+        }
+        frontier = next;
+    }
+    let values: Vec<u64> = seen.into_iter().collect();
+    sum(&values)
+}
+
+/// The largest value a four-digit screen can show.
+const SCREEN_MAX: u64 = 9999;
+
+fn part_two(input: &str) -> Result<u64, Error> {
+    let buttons = parse(input)?;
+    let mut seen = vec![false; (SCREEN_MAX + 1) as usize];
+    seen[0] = true;
+    let mut queue: VecDeque<u64> = VecDeque::new();
+    queue.push_back(0);
+    let mut values = Vec::new();
+    while let Some(value) = queue.pop_front() {
+        values.push(value);
+        for button in &buttons {
+            // A press that would not fit the screen does nothing.
+            if let Some(after) = press(button, value) {
+                if after <= SCREEN_MAX && !seen[after as usize] {
+                    seen[after as usize] = true;
+                    queue.push_back(after);
+                }
+            }
+        }
+    }
+    sum(&values)
+}
+
+fn report(part: u8, answer: Result<u64, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("05 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("05 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let one = report(1, part_one(&input));
+    let two = report(2, part_two(&input));
+    if !(one && two) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(4268));
+}
+
+#[test]
+fn example_part_two() {
+    assert_eq!(part_two(EXAMPLE), Ok(35332647));
+}
+
+#[test]
+fn button_examples() {
+    let three = parse_button("[3]").unwrap();
+    assert_eq!(press(&three, 0), Some(3));
+    assert_eq!(press(&three, 3), Some(33));
+    assert_eq!(press(&parse_button("[*11]").unwrap(), 123), Some(1353));
+    assert_eq!(press(&parse_button("[/7]").unwrap(), 118), Some(16));
+    assert_eq!(press(&parse_button("[1->8]").unwrap(), 101), Some(808));
+    assert_eq!(press(&parse_button("[0->8]").unwrap(), 0), Some(8));
+    assert_eq!(press(&parse_button("[oct]").unwrap(), 123), Some(173));
+    assert_eq!(press(&parse_button("[oct]").unwrap(), 173), Some(255));
+    assert_eq!(press(&Button::Backspace, 26), Some(2));
+    assert_eq!(press(&Button::Backspace, 2), Some(0));
+    assert_eq!(press(&Button::Backspace, 0), Some(0));
+    // Leading zeros collapse after a replacement.
+    assert_eq!(press(&parse_button("[1->0]").unwrap(), 112), Some(2));
+    assert_eq!(press(&parse_button("[12->3]").unwrap(), 1212), Some(33));
+}
+
+#[test]
+fn no_buttons_reach_only_zero() {
+    assert_eq!(part_one(""), Ok(0));
+    assert_eq!(part_two(" \n"), Ok(0));
+}
+
+#[test]
+fn malformed_and_overflowing_input() {
+    assert!(matches!(part_one("[9] [x]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[/0]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[1->]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[9999999] [*9999999]"), Err(Error::Unsupported(_))));
+    // Part two caps the screen, so the same buttons are fine there.
+    assert_eq!(part_two("[9999999] [*9999999]"), Ok(0));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("\r\n[9]\r\n[*9] [/2]  [1->9]\t[oct] [bksp]\r\n"), Ok(4268));
+}
