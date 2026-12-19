@@ -35,4 +35,8 @@ that overflows or exceeds 9999 is skipped. O(b · 10⁴) for b buttons in part t
   `inner == b"oct"`), `?` on `Option` inside `value_of`, and a closure `bad` that builds the error.
 - `Error::NoAnswer` is never built here (0 is always reachable) and carries `#[allow(dead_code)]` to
   keep the shared `Error` shape warning-free; check that Rattle accepts the lint attribute.
-- TODO after the Rattle build: the verdict, build and run times.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 2 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.
