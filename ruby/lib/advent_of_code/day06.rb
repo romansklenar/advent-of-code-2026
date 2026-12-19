@@ -15,106 +15,101 @@ module AdventOfCode
     # (y -> -y) is the complex conjugate, so each way is a rotation, with or without a flip first.
     ORIENTATIONS = [1, 1i, -1, -1i].product([false, true]).freeze
 
+    NOT_A_GRID = "the wiring is not a square grid"
+
     module_function
 
     def part_one(input)
-      graph = wiring(input)
-      side = square_side(graph.compact.size) or return
-      middle(graph, side) if side.odd?
+      grid = layout(wiring(input)) or return
+      grid[grid.size / 2] if grid.size.odd? # row by row, so the middle cell is the middle light
     end
 
     def part_two(input) = locate(input, ANCHORS, TARGET)
-    def part_two_naive(input) = locate_naive(input, ANCHORS, TARGET)
 
     # Where `target` sits, given where the anchors ({ light => x + yi }) are. Separate from
     # part_two so the tests can use the example's anchors.
     def locate(input, anchors, target)
-      graph = wiring(input)
-      side = square_side(graph.compact.size) or return
-      rows = layout(graph, corner(graph), side)
-      spots = [*anchors.keys, target].to_h { |light| [light, position(rows, light)] }
+      grid = layout(wiring(input)) or return
+      side = Integer.sqrt(grid.size)
+      spots = grid.each_with_index.to_h { |light, cell| [light, spot(cell, side)] }
       place(spots, anchors, target)
     end
 
-    # The first straightforward version: a Hash of wires, lay out the whole grid, then read the
-    # middle off it, or the position of every light.
-    def part_one_naive(input)
-      grid = grid_naive(wiring_naive(input)) or return
-      grid[grid.size / 2][grid.size / 2] if grid.size.odd?
-    end
-
-    def locate_naive(input, anchors, target)
-      grid = grid_naive(wiring_naive(input)) or return
-      spots = {}
-      grid.each_with_index { |row, y| row.each_with_index { |light, x| spots[light] = Complex(x, y) } }
-      place(spots, anchors, target)
-    end
-
-    # The wires as an Array indexed by light ID: wiring[light] lists the lights wired to it, both
-    # ways round, each once (`uniq!`: a wire listed from both ends, or twice, must not count twice);
-    # nil for IDs that are not lights. IDs are small, so this beats a Hash, see docs/day06.md.
+    # { light => [wired lights] } from `ID-ID,ID,...` lines, both ways round, each wire once (the
+    # puzzle names it once, but it may come from both ends or twice in a list). Blank lines,
+    # surrounding spaces and CRLF are skipped; a line without wires, an ID that is not a number
+    # or a light wired to itself is malformed.
     def wiring(input)
-      graph = []
-      input.each_line(chomp: true) do |line|
-        next if line.strip.empty?
-
+      graph = {}
+      input.split.each do |line|
         light, others = line.split("-", 2)
-        light = light.to_i
-        wired = graph[light] ||= []
-        others&.split(",") do |other|
-          other = other.to_i
-          wired << other
-          (graph[other] ||= []) << light
-        end
+        raise ArgumentError, "not a wiring line: #{line.inspect}" if others.nil? || others.empty?
+
+        light = Integer(light, 10)
+        others.split(",", -1).each { |other| wire(graph, light, Integer(other, 10)) }
       end
-      graph.each { |wired| wired&.uniq! }
+      graph
     end
 
-    def square_side(count)
-      side = Integer.sqrt(count)
-      side if side.positive? && side * side == count
+    def wire(graph, light, other)
+      raise ArgumentError, "light #{light} is wired to itself" if light == other
+
+      wired = graph[light] ||= []
+      return if wired.include?(other)
+
+      wired << other
+      (graph[other] ||= []) << light
     end
 
-    # Walk the diagonal from a corner to the middle. The two lights ahead of `here` are its
-    # neighbours that are not neighbours of the previous diagonal light; the next diagonal light
-    # is their common neighbour on the far side.
-    def middle(graph, side)
-      previous = nil
-      here = corner(graph)
-      (side / 2).times do
-        left, right = graph[here] - (previous ? graph[previous] : [])
-        previous = here
-        here = (graph[left] & graph[right]).find { |light| light != previous }
+    # The lights row by row, top row first, as one list: cell `row * side + col`. Nil for no
+    # lights at all. The top row runs along an edge from a corner (the first light with two
+    # wires): each next light is the first unplaced neighbour with at most three wires. Every later
+    # light is the first unplaced neighbour of the light above it; in a grid that is the only one.
+    # `check` then proves that every wire joins neighbouring cells, so a wiring where a choice
+    # mattered (or any other non-grid) is an ArgumentError instead of a wrong answer.
+    def layout(graph)
+      return if graph.empty?
+
+      side = side_of(graph)
+      corner = graph.each_key.find { |light| graph[light].size == 2 } or raise ArgumentError, NOT_A_GRID
+      grid = [corner]
+      placed = { corner => true }
+      (1...(side * side)).each do |cell|
+        light = next_light(graph, grid, placed, cell, side) or raise ArgumentError, NOT_A_GRID
+        placed[light] = true
+        grid << light
       end
-      here
+      check(graph, grid, side)
     end
 
-    # The grid as rows of IDs, top edge first; then the light below each light is its only
-    # neighbour not placed yet. `placed` is indexed by ID like the wiring.
-    def layout(graph, corner, side)
-      rows = [top_edge(graph, corner, side)]
-      placed = []
-      while rows.size < side
-        rows.last.each { |light| placed[light] = true }
-        rows << rows.last.map { |light| graph[light].find { |other| !placed[other] } }
-      end
-      rows
+    # The light for `cell`: in the top row the first unplaced edge light (at most three wires)
+    # next to the one on its left, below it the first unplaced neighbour of the light above.
+    def next_light(graph, grid, placed, cell, side)
+      return graph[grid[cell - side]].find { |other| !placed[other] } if cell >= side
+
+      graph[grid[cell - 1]].find { |other| !placed[other] && graph[other].size <= 3 }
     end
 
-    def corner(graph) = graph.index { |wired| wired && wired.size <= 2 }
+    # The side of the square: n * n lights and 2 * n * (n - 1) wires, or an ArgumentError.
+    def side_of(graph)
+      side = Integer.sqrt(graph.size)
+      wires = graph.each_value.sum(&:size) / 2
+      raise ArgumentError, NOT_A_GRID unless side * side == graph.size && wires == 2 * side * (side - 1)
 
-    # Walk along the edge from a corner: edge lights have fewer than four wires.
-    def top_edge(graph, corner, side)
-      top = [corner]
-      top << graph[top.last].find { |light| graph[light].size < 4 && !top.include?(light) } while top.size < side
-      top
+      side
     end
 
-    # x + yi of a light in the rows, nil when it is not there.
-    def position(rows, light)
-      y = rows.index { |row| row.include?(light) } or return
-      Complex(rows[y].index(light), y)
+    # `grid` when every wire joins two cells next to each other, else an ArgumentError.
+    def check(graph, grid, side)
+      spots = grid.each_with_index.to_h { |light, cell| [light, spot(cell, side)] }
+      neighbours = graph.all? { |light, wired| wired.all? { |other| (spots[light] - spots[other]).abs2 == 1 } }
+      raise ArgumentError, NOT_A_GRID unless neighbours
+
+      grid
     end
+
+    # x + yi of a cell numbered row by row.
+    def spot(cell, side) = Complex(cell % side, cell / side)
 
     # Where `target` lands once every anchor sits at its spot, as "x,y". `spots` maps lights to
     # where they are in our own layout. An orientation fits when it moves every anchor by the same
@@ -131,24 +126,5 @@ module AdventOfCode
     end
 
     def orient(spot, (rotation, flip)) = (flip ? spot.conj : spot) * rotation
-
-    # { light => [wired lights] }, both ways round, each once.
-    def wiring_naive(input)
-      graph = Hash.new { |hash, light| hash[light] = [] }
-      input.each_line do |line|
-        light, others = line.strip.split("-")
-        next unless light
-
-        wired = others.to_s.split(",").map(&:to_i)
-        graph[light.to_i].concat(wired)
-        wired.each { |other| graph[other] << light.to_i }
-      end
-      graph.each_value(&:uniq!)
-    end
-
-    def grid_naive(graph)
-      side = square_side(graph.size) or return
-      layout(graph, graph.each_key.find { |light| graph[light].size <= 2 }, side)
-    end
   end
 end

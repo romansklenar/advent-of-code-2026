@@ -38,15 +38,25 @@ class Day06Test < AdventOfCode::DayTest
     end
   end
 
-  def test_a_single_light_is_its_own_middle
-    assert_part 1, 5, "5-\n"
-  end
-
-  def test_no_middle_without_an_odd_square
+  def test_no_middle_without_an_odd_side
     random = Random.new(7)
-    inputs = [random_grid(random, 2).first, random_grid(random, 4).first, "", "1-2\n2-3\n"]
+    inputs = [random_grid(random, 2).first, random_grid(random, 4).first, "", "\r\n \n"]
 
     inputs.each { |input| assert_part 1, nil, input }
+  end
+
+  # The full grid check: the wiring must be exactly an n x n grid (as in the shared reference,
+  # docs/algorithms.md), else an ArgumentError, never a guess.
+  def test_rejects_wirings_that_are_not_a_grid
+    [
+      "1-2\n2-3\n", # a path: three lights are no square
+      "5-\n", "5\n", "1-2,\n", "1-x\n", "1-1\n", # malformed lines
+      "#{example}\n4-2", # a square count of lights, one wire too many
+      example.sub("9-2,4", "9-2"), # one wire too few
+      "1-2,3\n4-2,3\n5-6,7\n8-6,7", # 8 lights in two squares
+      "1-2,4\n2-3,5\n3-6\n4-5,7\n5-6,8\n6-9\n7-8\n8-9\n1-9", # a 3x3 grid plus a wire across
+      "1-2,4\n2-3,5\n3-6\n4-5,7\n5-6\n6-9\n7-8\n8-9\n1-9" # as many wires, one of them across
+    ].product([1, 2]).each { |input, part| assert_part_raises part, input }
   end
 
   def test_missing_lights
@@ -92,7 +102,7 @@ class Day06Test < AdventOfCode::DayTest
     assert_part 1, middle_of(grid), input
   end
 
-  def test_both_versions_find_the_true_spot_on_random_grids
+  def test_finds_the_true_spot_on_random_grids
     random = Random.new(2026)
     60.times do
       input, grid = random_grid(random, random.rand(3..15))
@@ -108,9 +118,9 @@ class Day06Test < AdventOfCode::DayTest
 
   private
 
-  # Both versions put `target` at `expected` ("x,y" or nil) when the anchors are where `anchors` says.
+  # `locate` puts `target` at `expected` ("x,y" or nil) when the anchors are where `anchors` says.
   def assert_location(expected, input, anchors, target)
-    %i[locate locate_naive].each { |method| assert_answer expected, method, input, anchors, target }
+    assert_answer expected, :locate, input, anchors, target
   end
 
   # A side x side grid of distinct random IDs (always including 1, 2 and 3), written the way the
