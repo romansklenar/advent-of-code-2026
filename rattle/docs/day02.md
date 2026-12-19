@@ -13,43 +13,62 @@ waypoint of that colour ahead, so a move is 1 to 6 waypoints long (6 for its own
 the total distance of the program as written. Part two: the same letters reordered greedily, each
 move taking the remaining colour that gives the longest move; the total distance of that order.
 Whitespace is ignored; any other character is malformed input (`Error::Input`). An empty program
-travels 0 in part one and has no reordering in part two (`Error::NoAnswer`).
+travels 0 in both parts: a distance is a sum over the moves, and a sum over nothing is 0.
 
 ## The Rattle solution
 
 Colours are indices 0..6, and the move from colour `a` to `b` is `(b + 6 - a) % 6`, with 0 meaning
-6. Part one sums the moves along the program. Part two keeps a count per colour and, at each step,
-tries distances 6, 5, …, 1 and takes the first colour `(at + d) % 6` that is still left. Each
-distance belongs to exactly one colour, so the greedy choice has no ties. Both parts are O(n) for a
-program of n letters (part two does at most six checks per step). Sums use `checked_add`.
+6. Part one sums the moves along the program.
+
+Part two needs no simulation; it has a closed form (as in the Rust, Ruby and Go ports). Each
+distance belongs to exactly one colour, so the greedy choice has no ties. The robot starts on red
+and first uses up the red instructions, 6 each. After that the longest move is always to the
+nearest colour behind it that is still left (5 is the farthest a different colour can be), and it
+uses that colour up too. Colours ahead of it are already used up, so it visits the colours present
+in the order r, v, b, g, y, o and never wraps. Every instruction costs 6 except the jumps between
+colours: a jump `k` colours back costs `6 - k`, and the jumps go back `6 - c` colours in all, where
+`c` is the first colour after red (o = 1, …, v = 5) in the program. So the answer is `6n - (6 - c)`,
+or `6n` when the program is only red (or empty). A test checks the formula against the greedy
+simulation, kept under `#[cfg(test)]`, on every program of up to six instructions. Both parts are
+O(n) for a program of n letters. `6n` is bounded by the input's length, so part two needs no
+overflow check.
 
 ## Proved correct (part one)
 
 Part one's core is plain Rattle with contracts, in [`day02/src/travel.rt`](../day02/src/travel.rt);
 parsing and part two stay in the Rust dialect, which calls it.
 
-- [`specs/Lib.antt`](../day02/specs/Lib.antt) states the rule as the puzzle does: `distance from to`
-  is how many waypoints ahead the next one of colour `to` is (6 for the same colour), and
-  `travel at program` is the sum of the moves of a program that starts at colour `at`.
-- `distance` meets `result ≡ specs.distance from to`, and `total` meets
-  `result ≡ Some (specs.travel 0 program)` for any program of at most 2^40 instructions (and
-  `None` beyond, where the sum might not fit a `u64`). Both are `#[total]`: no panic, they end.
-- The proof is a loop invariant in [`proofs/Invariants.antt`](../day02/proofs/Invariants.antt)
-  (what is summed plus what is ahead is the whole distance; each instruction ahead adds at most 6,
-  which rules out overflow) and one lemma, `distance ≤ 6`. The default tactic does the rest.
-- Checked against itself: a wrong distance for equal colours, or a loop that forgets to move the
-  current colour, makes the build fail.
+- **The spec models the puzzle literally**, not the code's trick:
+  [`specs/Lib.antt`](../day02/specs/Lib.antt) puts waypoint `p` (0, 1, 2, …) at colour `p % 6`
+  with the robot on waypoint 0; an instruction steps forward one waypoint at a time until the
+  colour matches (`next_of`), and part one's answer is where the robot ends (`travel`).
+- **The spec is checked against the puzzle's own examples**: four programs from the statement
+  evaluate to the distances it gives (`example-*`, proved by computation). So a wrong spec would
+  fail the build too.
+- **The code uses arithmetic instead**: `(to % 6 + 6 − from % 6) % 6`, with 0 meaning 6. Its
+  contract says that from any waypoint `p` of colour `from`, stepping forward reaches the next
+  `to` exactly at `p + distance`; `total` returns `Some (travel program)` for any program of at
+  most 2^40 instructions (`None` beyond, where the sum might not fit a `u64`). Both are `#[total]`.
+- **The bridge** is two lemmas in [`proofs/Lib.antt`](../day02/proofs/Lib.antt): six steps of the
+  walk land where the arithmetic says, and on the colour looked for. The loop invariant in
+  [`proofs/Invariants.antt`](../day02/proofs/Invariants.antt) says that `sum` is the robot's
+  waypoint and `at` its colour, and bounds `sum` (each instruction ahead moves at most 6). One
+  loop step is answered by hand; the default tactic does the rest.
+- **Checked against itself**: a wrong distance for equal colours, or a loop that forgets to move
+  the current colour, makes the build fail.
 
-So the verdict now says more than "safe": part one's answer is the spec's value for the parsed
-program. Parsing is not proved (the dialect's iterators and `char` methods have no contracts).
+So the verdict now says more than "safe": part one's answer is where a robot that walks waypoint
+by waypoint ends, for the parsed program. Parsing is not proved (the dialect's iterators and
+`char` methods have no contracts), and part two has no contract.
 
 ## Rattle notes
 
-- Only arrays, `Vec`, `chars`, `is_whitespace` and `checked_add`; no collections.
-- The colour lookup scans a `&[u8]` byte-string constant (`b"roygbv"`) and compares with
-  `colour as char`.
+- Only arrays, `Vec`, `chars`, `is_whitespace`, `position`, `find` and `map_or`; no collections.
+- The colour lookup is `iter().position` over a `&[u8]` byte-string constant (`b"roygbv"`),
+  comparing with `colour as char`.
+- `Error::NoAnswer` is never built (an empty program travels 0) and carries `#[allow(dead_code)]`.
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
-  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
-  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
-  (n2-standard-32); provisional, not a benchmark.
+  proves it safe (no undefined behaviour), the Rust-dialect part with no contract and no proof by
+  hand, and part one correct as above; the binary that runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
+  provisional, not a benchmark.

@@ -1,11 +1,15 @@
 #![dialect(Rattle)]
 
-//! The proved core of part one: the distance of a program, as `specs/Lib.antt` defines it.
+//! The proved core of part one. `specs/Lib.antt` models the puzzle literally (the robot steps
+//! forward one waypoint at a time); this code uses arithmetic on the six colours instead, and the
+//! contracts say that both agree.
 
-/// The distance from a waypoint of colour `from` to the next one of colour `to` (1..=6).
+/// The distance from a waypoint of colour `from` to the next one of colour `to` (1..=6): from any
+/// waypoint `p` of that colour, stepping forward reaches the next `to` at `p + result`.
 #[total]
 pub fn distance(from: u8, to: u8) -> u64
-    ensures { result ≡ specs.distance from to }
+    ensures { (p : ℕ) → p % 6 ≡ from % 6 → p + result ≡ specs.next_of 6 p (to % 6) }
+    ensures short { result ≤ 6 }
 {
     let d = (to % 6 + 6 - from % 6) % 6;
     if d == 0 { 6 } else { d as u64 }
@@ -15,7 +19,7 @@ pub fn distance(from: u8, to: u8) -> u64
 /// 2^40 instructions (whose distance might not fit a `u64`).
 #[total]
 pub fn total(program: &[u8]) -> Option<u64>
-    ensures fits { length program.now ≤ 2 ^ 40 → result ≡ Some (specs.travel 0 program.now) }
+    ensures fits { length program.now ≤ 2 ^ 40 → result ≡ Some (specs.travel program.now) }
     ensures long { 2 ^ 40 < length program.now → result ≡ None }
 {
     if program.len() as u64 > 1 << 40 {

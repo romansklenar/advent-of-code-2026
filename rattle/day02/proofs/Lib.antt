@@ -1,7 +1,31 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use cond, eqb, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.day02.specs use distance-at-most-6
+from Rattle.day02.specs use colour, next_of
+from Rattle.day02.crate.needs use travel-total-loop-colour-preserved-goal
+from std.Path use sym
 
-pub ruleset default_tactic = (auto, distance-at-most-6)
+-- Six steps of the walk land where the code's arithmetic says.
+pub next_of-6 : (p c : ℕ) → c < 6 →
+  next_of 6 p c ≡ p + cond (eqb ((c + 6 - p % 6) % 6) 0) 6 ((c + 6 - p % 6) % 6)
+next_of-6 p c h = grind
+
+-- The walk ends on a waypoint of the colour it looks for.
+pub next_of-6-colour : (p c : ℕ) → next_of 6 p (c % 6) % 6 ≡ c % 6
+next_of-6-colour p c = grind (next_of-6 p (c % 6) omega)
+
+pub ruleset default_tactic = (auto, next_of-6)
+
+-- The loop's step: `distance` holds from any waypoint of the current colour, so in particular
+-- from `sum`, where the robot stands (the invariant says `sum` has colour `at`).
+pub travel-total-loop-colour-preserved {𝓁} : travel-total-loop-colour-preserved-goal {𝓁}
+travel-total-loop-colour-preserved known =
+  let step = known.distance.ensures.value known.loop-colour.sum (sym known.loop-colour.invariant.1) in
+  ( grind only (auto, step, known.loop-colour.invariant.0, known.next.ensures.value, known.in-Some.is,
+      known.sum.is)
+  , grind only (step, known.sum.is, next_of-6-colour known.loop-colour.sum known.in-Some.field-0.now)
+  , grind (auto, step)
+  , grind (auto, step) )

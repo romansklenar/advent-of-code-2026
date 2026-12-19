@@ -1,18 +1,39 @@
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, length, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌,
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, refl, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌,
     ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
 
--- Six colours repeat along the line, so the next waypoint of colour `to`, seen from one of colour
--- `from`, is 1 to 6 waypoints ahead: 6 when the colours are equal.
-abbrev pub distance : ℕ → ℕ → ℕ
-distance from to = cond (eqb ((to % 6 + 6 - from % 6) % 6) 0) 6 ((to % 6 + 6 - from % 6) % 6)
+-- The puzzle, modelled literally. Waypoint `p` (p = 0, 1, 2, …) along the line has colour `p % 6`
+-- (r o y g b v = 0 … 5), and the robot starts on waypoint 0, a red one.
+abbrev pub colour : ℕ → ℕ
+colour p = p % 6
 
--- The distance of a program that starts at a waypoint of colour `at`.
-abbrev pub travel : ℕ → List ℕ → ℕ
-travel _ [] = 0
-travel at (c ∷ rest) = distance at c + travel c rest
+-- The next waypoint after `p` whose colour is `c`: step forward one waypoint at a time, at most
+-- `fuel` times (six steps always reach every colour).
+abbrev pub next_of : ℕ → ℕ → ℕ → ℕ
+next_of zero p _ = p
+next_of (suc fuel) p c = cond (eqb (colour (suc p)) c) (suc p) (next_of fuel (suc p) c)
 
--- Every move is at most six waypoints long.
-pub distance-at-most-6 : (from to : ℕ) → distance from to ≤ 6
-distance-at-most-6 from to = grind
+-- Where the robot stands after a program, from waypoint `p`. (A colour is 0 … 5; `% 6` only keeps
+-- the spec total for other numbers.)
+abbrev pub ends : ℕ → List ℕ → ℕ
+ends p [] = p
+ends p (c ∷ rest) = ends (next_of 6 p (c % 6)) rest
+
+-- Part one's answer: the distance travelled, which is where the robot ends, as it starts at 0.
+abbrev pub travel : List ℕ → ℕ
+travel program = ends 0 program
+
+-- The spec on the puzzle's own example programs (computed, not proved by hand):
+-- "rr" moves 6 + 6, "ro" moves 1 + 6 ... checked against the puzzle's stated distances.
+example-obbvb : travel [ 1, 4, 4, 5, 4 ] ≡ 16
+example-obbvb = refl
+
+example-roygbv : travel [ 0, 1, 2, 3, 4, 5 ] ≡ 11
+example-roygbv = refl
+
+example-vbgyor : travel [ 5, 4, 3, 2, 1, 0 ] ≡ 30
+example-vbgyor = refl
+
+example-vvvvvv : travel [ 5, 5, 5, 5, 5, 5 ] ≡ 35
+example-vvvvvv = refl
