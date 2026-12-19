@@ -53,10 +53,10 @@ func TestPasswordInTheSeed(t *testing.T) {
 	partOne.Expect(t, input, "bcd")
 }
 
-func TestEmptyPasswordHasNoAnswer(t *testing.T) {
+func TestEmptyPassword(t *testing.T) {
 	input := "Seed: abcde\nPassword start: 1\nPassword length: 0\n"
-	partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
-	partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
+	partOne.Expect(t, input, "")
+	partTwo.Expect(t, input, "")
 }
 
 // A one-letter seed grows to two letters and then stops: step 2 would need a third.
@@ -67,9 +67,8 @@ func TestOneLetterSeed(t *testing.T) {
 	partTwo.ExpectErr(t, "Seed: x\nPassword start: 1\nPassword length: 1\n", aoc.ErrNoAnswer)
 }
 
-// The closed form against the linear walk right around the block boundaries of large steps, where
-// the float square root needs its ±1 correction.
-func TestClosedFormAtBlockBoundaries(t *testing.T) {
+// The binary search against the linear walk right around the block boundaries of large steps.
+func TestBinarySearchAtBlockBoundaries(t *testing.T) {
 	const seed = "abcdefg"
 	for _, n := range []int{1_000_000, 3_141_593, 9_999_999, 14_142_136} {
 		for _, dq := range []int{-1, 0, 1} {

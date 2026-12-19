@@ -4,7 +4,6 @@
 package day08
 
 import (
-	"math"
 	"strconv"
 	"strings"
 
@@ -116,11 +115,12 @@ func (p params) window(shift int) (int, error) {
 	return p.start + shift, nil
 }
 
-// reachable reports whether the password [start, start+length) exists: it must not be empty, and
-// a one-letter seed never grows beyond two letters (step 1 doubles it, step 2 would copy a third
-// letter that does not exist). From two letters on, every step reads only letters that exist.
+// reachable reports whether the password [start, start+length) exists (an empty one always
+// does): a one-letter seed never grows beyond two letters (step 1 doubles it, step 2 would copy
+// a third letter that does not exist). From two letters on, every step reads only letters that
+// exist.
 func (p params) reachable(start int) bool {
-	return p.length > 0 && (len(p.seed) > 1 || start+p.length <= 2)
+	return p.length == 0 || len(p.seed) > 1 || start+p.length <= 2
 }
 
 func notLetter(r rune) bool { return !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z') }
@@ -159,21 +159,24 @@ func grow(seed string, start, length int) string {
 // After step N the string has L(N) = s0 + N(N+1)/2 letters; step N wrote the positions
 // [L(N-1), L(N)). Position L(N-1)+j holds the letter that was at 2N-2-j (the block is reversed),
 // which is a smaller position, so we repeat until we land in the seed. Each hop takes p to about
-// 2·√(2p), so even p ≈ 10^14 needs only four or five hops.
+// 2·√(2p), so even p ≈ 10^14 needs only a handful of hops.
 
-// letterAt finds N from the closed form: the largest N with N(N-1)/2 ≤ p - s0.
+// letterAt finds N by binary search: the smallest N in [1, 2^31] with L(N) > p (positions stay
+// below 2^60, so N < 2^31 and N(N+1)/2 fits an int). Integer arithmetic only, no square root.
 func letterAt(seed string, p int) byte {
 	s0 := len(seed)
 	for p >= s0 {
-		q := p - s0
-		n := int((1 + math.Sqrt(8*float64(q)+1)) / 2)
-		for n*(n-1)/2 > q { // float rounding: correct by ±1
-			n--
+		lo, hi := 1, 1<<31
+		for lo < hi {
+			mid := lo + (hi-lo)/2
+			if s0+mid*(mid+1)/2 > p {
+				hi = mid
+			} else {
+				lo = mid + 1
+			}
 		}
-		for (n+1)*n/2 <= q {
-			n++
-		}
-		p = 2*n - 2 - (q - n*(n-1)/2)
+		n := lo
+		p = 2*n - 2 - (p - (s0 + (n-1)*n/2))
 	}
 	return seed[p]
 }
