@@ -13,7 +13,7 @@ enum Error {
     NoAnswer,
     /// A malformed input: an unknown tile, ragged rows, or traces that contradict each other.
     Input(String),
-    /// A well-formed input whose answer overflows `i64` or is not unique.
+    /// A well-formed input whose loop is not unique.
     Unsupported(String),
 }
 
@@ -41,15 +41,16 @@ fn contradiction() -> Error {
     Error::Input("the traces contradict each other".to_string())
 }
 
-/// The grid with one state (unknown, on, off) per edge between neighbouring cells.
+/// The grid, framed by a ring of obstructions so that every trace has four neighbours, with one
+/// state (unknown, on, off) per edge between neighbouring cells.
 #[derive(Clone)]
 struct Board {
-    rows: usize,
-    cols: usize,
-    /// Obstructions.
+    /// Cells per framed row.
+    width: usize,
+    /// Obstructions, the frame included.
     blocked: Vec<bool>,
-    /// Horizontal edges `r * cols + c` (right of cell (r, c)), then vertical edges
-    /// `rows * cols + r * cols + c` (below cell (r, c)).
+    /// Edge `cell` joins `cell` to its right neighbour, edge `n + cell` (`n` cells in all) to the
+    /// one below.
     edge: Vec<u8>,
     /// Part two only: forbid closing a loop that misses some trace.
     single_loop: bool,
@@ -65,27 +66,16 @@ struct Board {
 }
 
 impl Board {
-    /// The edge leaving cell `cell` in direction `dir`, or `None` at the border.
-    fn edge_of(&self, cell: usize, dir: usize) -> Option<usize> {
-        let (r, c) = (cell / self.cols, cell % self.cols);
-        let n = self.rows * self.cols;
-        match dir {
-            UP if r > 0 => Some(n + cell - self.cols),
-            DOWN if r + 1 < self.rows => Some(n + cell),
-            LEFT if c > 0 => Some(cell - 1),
-            RIGHT if c + 1 < self.cols => Some(cell),
-            _ => None,
-        }
+    /// The edges of a trace cell, in direction order (never asked for a frame cell).
+    fn edges(&self, cell: usize) -> [usize; 4] {
+        let n = self.blocked.len();
+        [n + cell - self.width, n + cell, cell - 1, cell]
     }
 
     /// The two cells an edge joins.
     fn ends_of(&self, e: usize) -> (usize, usize) {
-        let n = self.rows * self.cols;
-        if e < n { (e, e + 1) } else { (e - n, e - n + self.cols) }
-    }
-
-    fn edges(&self, cell: usize) -> [Option<usize>; 4] {
-        [self.edge_of(cell, UP), self.edge_of(cell, DOWN), self.edge_of(cell, LEFT), self.edge_of(cell, RIGHT)]
+        let n = self.blocked.len();
+        if e < n { (e, e + 1) } else { (e - n, e - n + self.width) }
     }
 
     fn set(&mut self, e: usize, value: u8) -> Result<(), Error> {
@@ -129,14 +119,12 @@ impl Board {
         Ok(())
     }
 
-    /// The edge between two neighbouring cells.
+    /// The edge between two trace cells, if they are neighbours.
     fn between(&self, a: usize, b: usize) -> Option<usize> {
-        for dir in 0..4 {
-            if let Some(e) = self.edge_of(a, dir) {
-                let (x, y) = self.ends_of(e);
-                if (x == a && y == b) || (x == b && y == a) {
-                    return Some(e);
-                }
+        for &e in &self.edges(a) {
+            let (x, y) = self.ends_of(e);
+            if x == b || y == b {
+                return Some(e);
             }
         }
         None
@@ -149,20 +137,14 @@ impl Board {
                 continue;
             }
             let edges = self.edges(cell);
-            let (mut on, mut unknown) = (0, 0);
-            for e in present(&edges) {
-                match self.edge[e] {
-                    ON => on += 1,
-                    UNKNOWN => unknown += 1,
-                    _ => {}
-                }
-            }
+            let on = edges.iter().filter(|&&e| self.edge[e] == ON).count();
+            let unknown = edges.iter().filter(|&&e| self.edge[e] == UNKNOWN).count();
             if on > 2 || on + unknown < 2 {
                 return Err(contradiction());
             }
             if unknown > 0 && (on == 2 || on + unknown == 2) {
                 let fill = if on == 2 { OFF } else { ON };
-                for e in present(&edges) {
+                for &e in &edges {
                     if self.edge[e] == UNKNOWN {
                         self.set(e, fill)?;
                     }
@@ -172,54 +154,36 @@ impl Board {
         Ok(())
     }
 
-    /// The tile symbol of a cell whose two on-edges are known, if they are.
-    fn shape(&self, cell: usize) -> Option<(u8, i64)> {
+    /// The base print time of a trace cell whose two on-edges are known, if they are.
+    fn shape_time(&self, cell: usize) -> Option<i64> {
         if self.blocked[cell] || self.degree[cell] != 2 {
             return None;
         }
         let edges = self.edges(cell);
-        let on = |dir: usize| match edges[dir] {
-            Some(e) => self.edge[e] == ON,
-            None => false,
-        };
-        for &(symbol, d1, d2, time) in &SHAPES {
-            if on(d1) && on(d2) {
-                return Some((symbol, time));
+        for &(_, d1, d2, time) in &SHAPES {
+            if self.edge[edges[d1]] == ON && self.edge[edges[d2]] == ON {
+                return Some(time);
             }
         }
         None
     }
 
-    /// The total print time of every trace whose shape is known.
-    fn print_time(&self) -> Result<i64, Error> {
+    /// The total print time of every trace whose shape is known; rows and columns count from 0
+    /// inside the frame.
+    fn print_time(&self) -> i64 {
         let mut total: i64 = 0;
-        for cell in 0..self.rows * self.cols {
-            if let Some((_, time)) = self.shape(cell) {
-                let (r, c) = ((cell / self.cols) as i64, (cell % self.cols) as i64);
-                let factor = c.checked_mul(1000).and_then(|f| f.checked_add(r + 1));
-                let cost = factor.and_then(|f| f.checked_mul(time));
-                total = match cost.and_then(|x| total.checked_add(x)) {
-                    Some(t) => t,
-                    None => return Err(Error::Unsupported("the print time overflows i64".to_string())),
-                };
+        for cell in 0..self.blocked.len() {
+            if let Some(time) = self.shape_time(cell) {
+                let (r, c) = ((cell / self.width - 1) as i64, (cell % self.width - 1) as i64);
+                total += (1 + r + 1000 * c) * time;
             }
         }
-        Ok(total)
+        total
     }
 }
 
-/// The edges that exist among a cell's four.
-fn present(edges: &[Option<usize>; 4]) -> Vec<usize> {
-    let mut list = Vec::new();
-    for dir in 0..4 {
-        if let Some(e) = edges[dir] {
-            list.push(e);
-        }
-    }
-    list
-}
-
-/// Reads the grid and fixes the edges of obstructions, the border and the known traces.
+/// Reads the grid into a framed board, then fixes the edges towards obstructions and those of the
+/// known traces. The traces are counted first, as the loop rule in `set` needs their number.
 fn parse(input: &str, single_loop: bool) -> Result<Board, Error> {
     let mut lines: Vec<&[u8]> = Vec::new();
     for raw in input.lines() {
@@ -228,74 +192,52 @@ fn parse(input: &str, single_loop: bool) -> Result<Board, Error> {
             lines.push(line.as_bytes());
         }
     }
-    if lines.is_empty() {
-        return Err(Error::Input("empty board".to_string()));
-    }
-    let (rows, cols) = (lines.len(), lines[0].len());
-    let n = rows * cols;
-    let mut board = Board {
-        rows,
-        cols,
-        blocked: vec![false; n],
-        edge: vec![UNKNOWN; 2 * n],
-        single_loop,
-        degree: vec![0; n],
-        end: vec![0; n],
-        on_count: 0,
-        traces: 0,
-        queue: Vec::new(),
-    };
+    let cols = if lines.is_empty() { 0 } else { lines[0].len() };
+    let width = cols + 2;
+    let n = (lines.len() + 2) * width;
+    let mut tiles = vec![b'#'; n];
+    let mut traces = 0;
     for (r, line) in lines.iter().enumerate() {
         if line.len() != cols {
             return Err(Error::Input(format!("row {} has a different width", r + 1)));
         }
         for (c, &tile) in line.iter().enumerate() {
-            let known = SHAPES.iter().any(|s| s.0 == tile);
-            if tile == b'#' {
-                board.blocked[r * cols + c] = true;
-            } else if tile != b'.' && !known {
+            if tile != b'#' && tile != b'.' && !SHAPES.iter().any(|s| s.0 == tile) {
                 return Err(Error::Input(format!("unknown tile {:?}", tile as char)));
-            } else {
-                board.traces += 1;
             }
+            if tile != b'#' {
+                traces += 1;
+            }
+            tiles[(r + 1) * width + c + 1] = tile;
         }
     }
-    // Edges past the last column or row do not exist; edges at obstructions are off.
-    for r in 0..rows {
-        board.edge[r * cols + cols - 1] = OFF;
-    }
-    for c in 0..cols {
-        board.edge[n + (rows - 1) * cols + c] = OFF;
-    }
+    let mut board = Board {
+        width,
+        blocked: tiles.iter().map(|&t| t == b'#').collect(),
+        edge: vec![UNKNOWN; 2 * n],
+        single_loop,
+        degree: vec![0; n],
+        end: vec![0; n],
+        on_count: 0,
+        traces,
+        queue: Vec::new(),
+    };
     for cell in 0..n {
         if board.blocked[cell] {
-            for e in present(&board.edges(cell)) {
-                board.set(e, OFF)?;
+            continue;
+        }
+        let edges = board.edges(cell);
+        let neighbours = [cell - width, cell + width, cell - 1, cell + 1];
+        let shape = SHAPES.iter().find(|s| s.0 == tiles[cell]);
+        for dir in 0..4 {
+            // A trace that points at an obstruction or off the board contradicts this off edge.
+            if board.blocked[neighbours[dir]] {
+                board.set(edges[dir], OFF)?;
+            }
+            if let Some(&(_, d1, d2, _)) = shape {
+                board.set(edges[dir], if dir == d1 || dir == d2 { ON } else { OFF })?;
             }
         }
-    }
-    for (r, line) in lines.iter().enumerate() {
-        for (c, &tile) in line.iter().enumerate() {
-            let cell = r * cols + c;
-            for &(symbol, d1, d2, _) in &SHAPES {
-                if symbol != tile {
-                    continue;
-                }
-                let edges = board.edges(cell);
-                for dir in 0..4 {
-                    let value = if dir == d1 || dir == d2 { ON } else { OFF };
-                    match edges[dir] {
-                        Some(e) => board.set(e, value)?,
-                        None if value == ON => {
-                            return Err(Error::Input(format!("trace at row {}, column {} leaves the board", r + 1, c + 1)));
-                        }
-                        None => {}
-                    }
-                }
-            }
-        }
-    }
-    for cell in 0..n {
         board.queue.push(cell);
     }
     Ok(board)
@@ -304,18 +246,18 @@ fn parse(input: &str, single_loop: bool) -> Result<Board, Error> {
 fn part_one(input: &str) -> Result<i64, Error> {
     let mut board = parse(input, false)?;
     board.propagate()?;
-    board.print_time()
+    Ok(board.print_time())
 }
 
 /// An unknown edge to branch on: preferably one at the end of a path with only two ways on.
 fn choose(board: &Board) -> Option<usize> {
     let mut fallback = None;
-    for cell in 0..board.rows * board.cols {
+    for cell in 0..board.blocked.len() {
         if board.blocked[cell] {
             continue;
         }
         let mut unknown = Vec::new();
-        for e in present(&board.edges(cell)) {
+        for &e in &board.edges(cell) {
             if board.edge[e] == UNKNOWN {
                 unknown.push(e);
             }
@@ -334,6 +276,9 @@ fn choose(board: &Board) -> Option<usize> {
 }
 
 fn part_two(input: &str) -> Result<i64, Error> {
+    // A board that the cell rule alone refutes is malformed, as in part one; a contradiction found
+    // later, through the loop rule or in the search, only means that no single loop exists.
+    parse(input, false)?.propagate()?;
     let board = parse(input, true)?;
     if board.traces == 0 {
         return Err(Error::NoAnswer);
@@ -366,10 +311,7 @@ fn part_two(input: &str) -> Result<i64, Error> {
             }
         }
     }
-    match solution {
-        Some(board) => board.print_time(),
-        None => Err(Error::NoAnswer),
-    }
+    solution.map(|board| board.print_time()).ok_or(Error::NoAnswer)
 }
 
 fn report(part: u8, answer: Result<i64, Error>) -> bool {
@@ -436,8 +378,12 @@ fn no_loop_or_not_unique() {
     // Obstructions only: nothing to print, and no loop.
     assert_eq!(part_one("##\n##\n"), Ok(0));
     assert_eq!(part_two("##\n##\n"), Err(Error::NoAnswer));
-    // A single row cannot hold a loop.
-    assert_eq!(part_two("...\n"), Err(Error::NoAnswer));
+    // Two separate rooms each force their own small loop (print time worked out by hand).
+    assert_eq!(part_one("..#..\n..#..\n"), Ok(148120));
+    assert_eq!(part_two("..#..\n..#..\n"), Err(Error::NoAnswer));
+    // An empty board: nothing to print, and no loop.
+    assert_eq!(part_one(""), Ok(0));
+    assert_eq!(part_two(""), Err(Error::NoAnswer));
     // An empty 2 x 4 board has one loop; an empty 4 x 4 board has several.
     assert!(part_two("....\n....\n").is_ok());
     assert!(matches!(part_two("....\n....\n....\n....\n"), Err(Error::Unsupported(_))));
@@ -445,12 +391,15 @@ fn no_loop_or_not_unique() {
 
 #[test]
 fn malformed_input() {
-    assert!(matches!(part_one(""), Err(Error::Input(_))));
+    // The end cells of a single row cannot link two neighbours: malformed in both parts.
+    assert!(matches!(part_one("...\n"), Err(Error::Input(_))));
+    assert!(matches!(part_two("...\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("..\n.\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("..\n.x\n"), Err(Error::Input(_))));
     // A trace pointing off the board or into an obstruction.
     assert!(matches!(part_one("J.\n..\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("-#\n..\n"), Err(Error::Input(_))));
+    assert!(matches!(part_two("-#\n..\n"), Err(Error::Input(_))));
 }
 
 #[test]
