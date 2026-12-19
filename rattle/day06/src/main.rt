@@ -19,22 +19,23 @@ enum Error {
     Unsupported(String),
 }
 
-/// Part two's anchors (light ID, x, y) and the light it asks for, from the puzzle text.
-const ANCHORS: [(i64, i64, i64); 3] = [(1, 47, 30), (2, 29, 59), (3, 56, 35)];
+/// Part two's anchors `(light ID, (x, y))` and the light it asks for, from the puzzle text.
+const ANCHORS: [(i64, (i64, i64)); 3] = [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
 const WANTED: i64 = 2026;
 
-/// The grid: the side `n` and each light's ID with its `(row, column)`.
+/// The grid: the side `n`, each light's ID with its `(row, column)`, and the light on each
+/// position (`row * n + column`).
 struct Grid {
     n: usize,
     ids: Vec<i64>,
     cells: Vec<(usize, usize)>,
+    occupant: Vec<Option<usize>>,
 }
 
 fn parse_id(text: &str) -> Result<i64, Error> {
-    match text.trim().parse::<i64>() {
-        Ok(id) => Ok(id),
-        Err(_) => Err(Error::Input(format!("not a light ID: {text:?}"))),
-    }
+    text.trim()
+        .parse()
+        .map_err(|_| Error::Input(format!("not a light ID: {text:?}")))
 }
 
 /// The lights (by index) and their deduplicated neighbour lists.
@@ -47,10 +48,9 @@ fn parse(input: &str) -> Result<(Vec<i64>, Vec<Vec<usize>>), Error> {
         if line.is_empty() {
             continue;
         }
-        let dash = match line.find('-') {
-            Some(i) => i,
-            None => return Err(Error::Input(format!("no dash in line {line:?}"))),
-        };
+        let dash = line
+            .find('-')
+            .ok_or_else(|| Error::Input(format!("no dash in line {line:?}")))?;
         let mut names: Vec<i64> = vec![parse_id(&line[..dash])?];
         for word in line[dash + 1..].split(',') {
             if !word.trim().is_empty() {
@@ -146,21 +146,27 @@ fn layout(input: &str) -> Result<Grid, Error> {
     let from_b = distances(&adjacent, b);
     let side = n - 1;
     let mut cells: Vec<(usize, usize)> = Vec::new();
-    let mut seen = vec![false; count];
+    let mut occupant: Vec<Option<usize>> = vec![None; count];
     for i in 0..count {
         let (da, db) = (from_a[i], from_b[i]);
-        if da == usize::MAX || db == usize::MAX || da + side < db || da + db < side {
+        // Unreachable, or distances that no grid position gives: twice the column
+        // (`da + side - db`) and twice the row (`da + db - side`, of the same parity) must be
+        // even and at most twice the side.
+        if da == usize::MAX
+            || db == usize::MAX
+            || da + side < db
+            || da + db < side
+            || (da + side - db) % 2 != 0
+            || (da + side - db) / 2 > side
+            || (da + db - side) / 2 > side
+        {
             return Err(Error::Input("the wires do not form a square grid".to_string()));
         }
-        let (col2, row2) = (da + side - db, da + db - side);
-        if col2 % 2 != 0 || row2 % 2 != 0 || col2 / 2 > side || row2 / 2 > side {
-            return Err(Error::Input("the wires do not form a square grid".to_string()));
-        }
-        let (row, col) = (row2 / 2, col2 / 2);
-        if seen[row * n + col] {
+        let (row, col) = ((da + db - side) / 2, (da + side - db) / 2);
+        if occupant[row * n + col].is_some() {
             return Err(Error::Input("two lights share a grid position".to_string()));
         }
-        seen[row * n + col] = true;
+        occupant[row * n + col] = Some(i);
         cells.push((row, col));
     }
     // A bijection onto the n x n positions whose wires all have length one, and as many wires as
@@ -179,7 +185,7 @@ fn layout(input: &str) -> Result<Grid, Error> {
     if wires != 2 * 2 * n * (n - 1) {
         return Err(Error::Input("the grid is missing wires".to_string()));
     }
-    Ok(Grid { n, ids, cells })
+    Ok(Grid { n, ids, cells, occupant })
 }
 
 fn part_one(input: &str) -> Result<i64, Error> {
@@ -187,13 +193,10 @@ fn part_one(input: &str) -> Result<i64, Error> {
     if grid.n % 2 == 0 {
         return Err(Error::NoAnswer);
     }
-    let middle = (grid.n / 2, grid.n / 2);
-    for (i, &cell) in grid.cells.iter().enumerate() {
-        if cell == middle {
-            return Ok(grid.ids[i]);
-        }
-    }
-    Err(Error::NoAnswer)
+    let middle = grid.n / 2 * grid.n + grid.n / 2;
+    // Every position has a light once the layout is checked; `None` cannot happen.
+    let light = grid.occupant[middle].ok_or(Error::NoAnswer)?;
+    Ok(grid.ids[light])
 }
 
 fn position_of(grid: &Grid, id: i64) -> Result<(i64, i64), Error> {
@@ -214,21 +217,21 @@ fn orient(k: usize, (x, y): (i64, i64)) -> (i64, i64) {
 }
 
 /// Where light `wanted` ends up once the grid is turned and shifted to meet the three anchors.
-fn locate(input: &str, anchors: &[(i64, i64, i64); 3], wanted: i64) -> Result<String, Error> {
+fn locate(input: &str, anchors: &[(i64, (i64, i64)); 3], wanted: i64) -> Result<String, Error> {
     let grid = layout(input)?;
     let mut from: Vec<(i64, i64)> = Vec::new();
-    for &(id, _, _) in anchors {
+    for &(id, _) in anchors {
         from.push(position_of(&grid, id)?);
     }
     let target = position_of(&grid, wanted)?;
     let mut found: Option<(i64, i64)> = None;
     for k in 0..8 {
         let first = orient(k, from[0]);
-        let (dx, dy) = (anchors[0].1 - first.0, anchors[0].2 - first.1);
+        let (dx, dy) = (anchors[0].1.0 - first.0, anchors[0].1.1 - first.1);
         let mut fits = true;
         for j in 1..3 {
             let p = orient(k, from[j]);
-            if p.0 + dx != anchors[j].1 || p.1 + dy != anchors[j].2 {
+            if (p.0 + dx, p.1 + dy) != anchors[j].1 {
                 fits = false;
             }
         }
@@ -241,10 +244,8 @@ fn locate(input: &str, anchors: &[(i64, i64, i64); 3], wanted: i64) -> Result<St
             found = Some(at);
         }
     }
-    match found {
-        Some((x, y)) => Ok(format!("{x},{y}")),
-        None => Err(Error::NoAnswer),
-    }
+    let (x, y) = found.ok_or(Error::NoAnswer)?;
+    Ok(format!("{x},{y}"))
 }
 
 fn part_two(input: &str) -> Result<String, Error> {
@@ -281,7 +282,7 @@ fn main() {
 const EXAMPLE: &str = "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n";
 
 #[cfg(test)]
-const EXAMPLE_ANCHORS: [(i64, i64, i64); 3] = [(1, 11, 20), (2, 10, 22), (3, 12, 20)];
+const EXAMPLE_ANCHORS: [(i64, (i64, i64)); 3] = [(1, (11, 20)), (2, (10, 22)), (3, (12, 20))];
 
 #[test]
 fn example_part_one() {
@@ -302,7 +303,7 @@ fn even_side_has_no_middle() {
 
 #[test]
 fn unreachable_anchors_and_missing_lights() {
-    let far = [(1, 0, 0), (2, 50, 50), (3, 1, 0)];
+    let far = [(1, (0, 0)), (2, (50, 50)), (3, (1, 0))];
     assert_eq!(locate(EXAMPLE, &far, 7), Err(Error::NoAnswer));
     assert_eq!(locate(EXAMPLE, &EXAMPLE_ANCHORS, 42), Err(Error::NoAnswer));
 }
