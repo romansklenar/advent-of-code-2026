@@ -16,8 +16,8 @@ enum Error {
     Unsupported(String),
 }
 
-/// Each distinct ID with its count, as `(count, id)` pairs in no particular order.
-fn counts(input: &str) -> Result<Vec<(usize, i64)>, Error> {
+/// Each distinct ID with its count.
+fn counts(input: &str) -> Result<HashMap<i64, usize>, Error> {
     let mut by_id: HashMap<i64, usize> = HashMap::new();
     for word in input.split_whitespace() {
         let id: i64 = word
@@ -25,16 +25,33 @@ fn counts(input: &str) -> Result<Vec<(usize, i64)>, Error> {
             .map_err(|_| Error::Input(format!("not an integer: {word:?}")))?;
         *by_id.entry(id).or_insert(0) += 1;
     }
-    Ok(by_id.into_iter().map(|(id, count)| (count, id)).collect())
+    Ok(by_id)
 }
 
-/// The product of the first three IDs once `pairs` is sorted.
-fn product_of_first_three(pairs: &[(usize, i64)]) -> Result<i64, Error> {
-    if pairs.len() < 3 {
+/// The product of the three IDs that rank first, in one pass over the counts that keeps the best
+/// three `(count, id)` pairs in order. `ranks_before(a, b)` says whether `a` ranks before `b`;
+/// IDs are distinct, so it is a total order and the result does not depend on the map's order.
+fn product_of_first_three(
+    by_id: &HashMap<i64, usize>,
+    ranks_before: fn((usize, i64), (usize, i64)) -> bool,
+) -> Result<i64, Error> {
+    let mut best: Vec<(usize, i64)> = Vec::with_capacity(4);
+    for (&id, &count) in by_id {
+        let pair = (count, id);
+        let mut at = best.len();
+        while at > 0 && ranks_before(pair, best[at - 1]) {
+            at -= 1;
+        }
+        if at < 3 {
+            best.insert(at, pair);
+            best.truncate(3);
+        }
+    }
+    if best.len() < 3 {
         return Err(Error::NoAnswer);
     }
     let mut product: i64 = 1;
-    for &(_, id) in &pairs[..3] {
+    for &(_, id) in &best {
         product = product
             .checked_mul(id)
             .ok_or_else(|| Error::Unsupported("the product overflows i64".to_string()))?;
@@ -42,18 +59,22 @@ fn product_of_first_three(pairs: &[(usize, i64)]) -> Result<i64, Error> {
     Ok(product)
 }
 
+/// Most frequent first; equal counts by the smaller ID.
+fn more_frequent(a: (usize, i64), b: (usize, i64)) -> bool {
+    a.0 > b.0 || (a.0 == b.0 && a.1 < b.1)
+}
+
+/// Least frequent first; equal counts by the smaller ID.
+fn less_frequent(a: (usize, i64), b: (usize, i64)) -> bool {
+    a < b
+}
+
 fn part_one(input: &str) -> Result<i64, Error> {
-    let mut pairs = counts(input)?;
-    // Most frequent first; equal counts by the smaller ID.
-    pairs.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    product_of_first_three(&pairs)
+    product_of_first_three(&counts(input)?, more_frequent)
 }
 
 fn part_two(input: &str) -> Result<i64, Error> {
-    let mut pairs = counts(input)?;
-    // Least frequent first; equal counts by the smaller ID.
-    pairs.sort();
-    product_of_first_three(&pairs)
+    product_of_first_three(&counts(input)?, less_frequent)
 }
 
 fn report(part: u8, answer: Result<i64, Error>) -> bool {
@@ -111,6 +132,18 @@ fn ties_take_the_smaller_id() {
 fn fewer_than_three_distinct_ids() {
     assert_eq!(part_one(""), Err(Error::NoAnswer));
     assert_eq!(part_two("7 7 8"), Err(Error::NoAnswer));
+}
+
+#[test]
+fn the_best_three_do_not_depend_on_the_order() {
+    // Counts 4, 3, 2, 2, 1 in different orders: the top three are 9, 8 and the smaller of 6 and 7.
+    let pool = "9 9 9 9 8 8 8 7 7 6 6 5";
+    let reversed = "5 6 6 7 7 8 8 8 9 9 9 9";
+    assert_eq!(part_one(pool), Ok(9 * 8 * 6));
+    assert_eq!(part_one(reversed), Ok(9 * 8 * 6));
+    // The least frequent: 5 (once), then 6 and 7 (twice each).
+    assert_eq!(part_two(pool), Ok(5 * 6 * 7));
+    assert_eq!(part_two(reversed), Ok(5 * 6 * 7));
 }
 
 #[test]
