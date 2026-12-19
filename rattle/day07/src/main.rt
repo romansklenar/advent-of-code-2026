@@ -3,8 +3,8 @@
 //! Day 7: Lava Flows. Named 2D locations are given absolutely, as an offset from another location,
 //! or as the midpoint of two others. Part one: where is `SHOVEL`? Part two: where is `X`?
 //! Every statement is a linear equation over the locations, so the statements are reduced one by
-//! one into a sparse Gauss-Jordan system over exact fractions; a location is determined when its
-//! pivot row has no other unknown left.
+//! one into a sparse system over exact fractions (forward elimination, lazy back-substitution); a
+//! location is determined when its pivot row has no other unknown left.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -220,52 +220,88 @@ fn parse(input: &str) -> Result<(HashMap<String, usize>, Vec<Row>), Error> {
     Ok((names, equations))
 }
 
-/// Incremental sparse Gauss-Jordan elimination. Every pivot row has coefficient 1 at its pivot and
-/// no other pivot, so a new equation needs reducing only by the pivots among its own terms; its new
-/// pivot (a ±1 coefficient where there is one) is then removed from the older rows. Returns the
-/// rows and, per location, its pivot row. An equation that reduces to `0 = c` with `c != 0` is a
-/// contradiction, wherever it is.
+/// Brings row `start` up to date: every pivot it mentions, except its own pivot `own`, is
+/// replaced by that pivot's row. A pivot row may itself mention pivots added after it, so it is
+/// brought up to date first, in place: then one pass is enough, and the next reader of that row
+/// finds it done. A row only mentions pivots newer than itself, so this cannot go round in a
+/// circle. An explicit stack instead of recursion, as a chain of stale rows can be long.
+fn substitute_pivots(
+    rows: &mut [Row],
+    pivot_of: &[Option<usize>],
+    start: usize,
+    own: Option<usize>,
+) -> Result<(), Error> {
+    // Each entry is a row and its own pivot.
+    let mut stack = vec![(start, own)];
+    while let Some(&(current, own)) = stack.last() {
+        let mut stale = None;
+        for &(location, _) in &rows[current].terms {
+            if Some(location) != own && pivot_of[location].is_some() {
+                stale = Some(location);
+                break;
+            }
+        }
+        if let Some(location) = stale {
+            if let Some(r) = pivot_of[location] {
+                stack.push((r, Some(location))); // bring that row up to date first
+            }
+            continue;
+        }
+        // `current` mentions free locations only: subtract it from the row it was found in.
+        stack.pop();
+        if let (Some(&(below, _)), Some(pivot)) = (stack.last(), own) {
+            if let Some(f) = rows[below].coefficient(pivot) {
+                rows[below] = rows[below].subtract(f, &rows[current])?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Forward elimination with lazy back-substitution. Each equation is brought up to date against
+/// the pivots so far, so it mentions free locations only; it then picks its pivot (a ±1
+/// coefficient where there is one: dividing by it keeps integers integers) and is divided by its
+/// coefficient there. Older rows are not touched: whoever reads a row later brings it up to date
+/// (`substitute_pivots`). An equation that reduces to `0 = c` with `c != 0` is a contradiction,
+/// wherever it is. Returns the rows and, per location, its pivot row.
 fn eliminate(equations: Vec<Row>, count: usize) -> Result<(Vec<Row>, Vec<Option<usize>>), Error> {
     let zero = Frac::int(0);
     let (one, minus_one) = (Frac::int(1), Frac::int(-1));
     let mut rows: Vec<Row> = Vec::new();
     let mut pivot_of: Vec<Option<usize>> = vec![None; count];
-    for mut row in equations {
-        let own: Vec<usize> = row.terms.iter().map(|t| t.0).collect();
-        for location in own {
-            if let (Some(p), Some(f)) = (pivot_of[location], row.coefficient(location)) {
-                row = row.subtract(f, &rows[p])?;
-            }
-        }
-        if row.terms.is_empty() {
-            if row.rhs != (zero, zero) {
+    for row in equations {
+        let new = rows.len();
+        rows.push(row);
+        substitute_pivots(&mut rows, &pivot_of, new, None)?;
+        // A redundant equation stays behind as an empty row that no location points to.
+        if rows[new].terms.is_empty() {
+            if rows[new].rhs != (zero, zero) {
                 return Err(Error::Input("the statements contradict each other".to_string()));
             }
             continue;
         }
-        let (pivot, c) = *row.terms.iter().find(|t| t.1 == one || t.1 == minus_one).unwrap_or(&row.terms[0]);
-        let row = row.divide(c)?;
-        for other in rows.iter_mut() {
-            if let Some(f) = other.coefficient(pivot) {
-                *other = other.subtract(f, &row)?;
-            }
-        }
-        pivot_of[pivot] = Some(rows.len());
-        rows.push(row);
+        let terms = &rows[new].terms;
+        let (pivot, c) = *terms.iter().find(|t| t.1 == one || t.1 == minus_one).unwrap_or(&terms[0]);
+        rows[new] = rows[new].divide(c)?;
+        pivot_of[pivot] = Some(new);
     }
     Ok((rows, pivot_of))
 }
 
+/// A location is determined when its pivot row, brought up to date, has no other unknown left.
 fn find(input: &str, wanted: &str) -> Result<String, Error> {
     let (names, equations) = parse(input)?;
-    let (rows, pivot_of) = eliminate(equations, names.len())?;
-    let row = names.get(wanted).and_then(|&i| pivot_of[i]).map(|r| &rows[r]);
-    match row {
-        Some(row) if row.terms.len() == 1 => match row.rhs {
-            (x, y) if x.den == 1 && y.den == 1 => Ok(format!("{},{}", x.num, y.num)),
-            _ => Err(Error::Unsupported(format!("{wanted} is not at integer coordinates"))),
-        },
-        _ => Err(Error::NoAnswer),
+    let (mut rows, pivot_of) = eliminate(equations, names.len())?;
+    let location = names.get(wanted).copied().ok_or(Error::NoAnswer)?;
+    let r = pivot_of[location].ok_or(Error::NoAnswer)?;
+    substitute_pivots(&mut rows, &pivot_of, r, Some(location))?;
+    let row = &rows[r];
+    if row.terms.len() != 1 {
+        return Err(Error::NoAnswer);
+    }
+    match row.rhs {
+        (x, y) if x.den == 1 && y.den == 1 => Ok(format!("{},{}", x.num, y.num)),
+        _ => Err(Error::Unsupported(format!("{wanted} is not at integer coordinates"))),
     }
 }
 
@@ -379,4 +415,27 @@ fn contradictions_and_malformed_input() {
 #[test]
 fn whitespace_is_tolerated() {
     assert_eq!(part_one("  SHOVEL is between A and B\r\n\r\nA is at -1,0\r\nB is at 3,+4\r\n"), Ok("1,2".to_string()));
+}
+
+#[test]
+fn a_long_chain_is_brought_up_to_date() {
+    // N0 is one step from N1, N1 from N2, …, and the last one is placed only at the end: reading
+    // N0 then walks a chain of 3000 stale rows.
+    let name = |mut i: usize| {
+        let mut text = String::from("N");
+        loop {
+            text.push((b'A' + (i % 26) as u8) as char);
+            i /= 26;
+            if i == 0 {
+                return text;
+            }
+        }
+    };
+    let mut input = String::new();
+    for i in 0..3000 {
+        input.push_str(&format!("{} is +1,-2 from {}\n", name(i), name(i + 1)));
+    }
+    input.push_str(&format!("{} is at 0,0\n", name(3000)));
+    assert_eq!(find(&input, &name(0)), Ok("3000,-6000".to_string()));
+    assert_eq!(find(&input, &name(2999)), Ok("1,-2".to_string()));
 }
