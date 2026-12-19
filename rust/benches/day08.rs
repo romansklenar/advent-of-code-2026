@@ -2,91 +2,37 @@
 //! The solution file is compiled in as a module (see `benches/day01.rs`).
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use std::hint::black_box;
 
 advent_of_code::include_solution!(day08 = "../src/bin/08.rs");
 
-/// Same seed, but the password starts at letter 1 000 000: shows how the versions scale.
-fn far_input(input: &str) -> String {
-    let seed = day08::parse(input).unwrap().seed;
-    let seed = std::str::from_utf8(seed).unwrap();
-    format!("Seed: {seed}\nPassword start: 1000000\nPassword length: 16")
-}
-
-fn bench_inputs(c: &mut Criterion, group_name: &str, input: &str) {
-    // All versions must agree before comparing their speed.
-    let expected = day08::part_one_naive(input);
-    assert!(expected.is_some());
-    assert_eq!(day08::part_one(input), expected);
-    assert_eq!(
-        day08::part_one_with(input, day08::extend_prealloc),
-        expected
-    );
-    assert_eq!(day08::part_one_with(input, day08::extend_within), expected);
-
-    let mut group = c.benchmark_group(group_name);
-    advent_of_code::bench_fns!(group, input, day08::parse, day08::part_one_naive,);
-    group.bench_function("part_one_prealloc", |b| {
-        b.iter(|| day08::part_one_with(black_box(input), day08::extend_prealloc))
-    });
-    group.bench_function("part_one_within", |b| {
-        b.iter(|| day08::part_one_with(black_box(input), day08::extend_within))
-    });
-    advent_of_code::bench_fns!(group, input, day08::part_one);
-    group.finish();
-}
-
 fn bench_day08(c: &mut Criterion) {
     let input = advent_of_code::bench_input(8, None);
-    bench_inputs(c, "day08", &input);
-    bench_inputs(c, "day08_far", &far_input(&input));
-
-    // The backward mapping alone, for one letter far away (the string is never built).
-    let seed = day08::parse(&input).unwrap().seed;
-    let mut group = c.benchmark_group("day08_letter_at");
-    for pos in [1_238u64, 1_000_000, 1_000_000_000_000_000_000] {
-        group.bench_function(format!("pos_{pos}"), |b| {
-            b.iter(|| day08::letter_at(black_box(seed), black_box(pos)))
-        });
-    }
-    group.finish();
-}
-
-/// Part two: the password 10^14 letters further. The naive version still builds ~28 MB, so it
-/// gets a smaller sample.
-fn bench_part_two(c: &mut Criterion) {
-    let input = advent_of_code::bench_input(8, None);
+    // Both versions must agree before comparing their speed (`assert!`, so a failure does not
+    // print an answer).
+    let expected = day08::part_one_naive(&input);
+    assert!(
+        expected.is_some() && day08::part_one(&input) == expected,
+        "part_one"
+    );
     let expected = day08::part_two_naive(&input);
-    assert!(expected.is_some());
-    assert_eq!(day08::part_two(&input), expected);
-    let per_letter = day08::shifted_password(&input, day08::OFFSET, day08::password);
-    assert_eq!(per_letter, expected);
+    assert!(
+        expected.is_some() && day08::part_two(&input) == expected,
+        "part_two"
+    );
 
-    let mut group = c.benchmark_group("day08_part2");
-    group.bench_function("part_two_per_letter", |b| {
-        b.iter(|| day08::shifted_password(black_box(&input), day08::OFFSET, day08::password))
-    });
-    advent_of_code::bench_fns!(group, &input, day08::part_two);
+    let mut group = c.benchmark_group("day08");
+    advent_of_code::bench_fns!(
+        group,
+        &input,
+        day08::part_one_naive,
+        day08::part_one,
+        day08::part_two
+    );
+    // The naive part two still builds about 28 MB, so it gets a smaller sample.
     group.sample_size(10);
     advent_of_code::bench_fns!(group, &input, day08::part_two_naive);
     group.finish();
-
-    // A long password (10 000 letters at 10^14): how both readers scale with the length.
-    let seed = day08::parse(&input).unwrap().seed;
-    let begin = day08::OFFSET + 1_238;
-    assert_eq!(
-        day08::password(seed, begin, 10_000),
-        day08::password_runs(seed, begin, 10_000)
-    );
-    let mut group = c.benchmark_group("day08_part2_long");
-    group.bench_function("per_letter", |b| {
-        b.iter(|| day08::password(black_box(seed), black_box(begin), 10_000))
-    });
-    group.bench_function("runs", |b| {
-        b.iter(|| day08::password_runs(black_box(seed), black_box(begin), 10_000))
-    });
-    group.finish();
 }
 
-criterion_group!(benches, bench_day08, bench_part_two);
+criterion_group!(benches, bench_day08);
 criterion_main!(benches);
