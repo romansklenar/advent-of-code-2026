@@ -12,7 +12,8 @@ enum Error {
     NoAnswer,
     /// A malformed input: a character that is neither a colour nor `?`.
     Input(String),
-    /// A well-formed input whose answer does not fit a `u64`.
+    /// Kept for the shared shape: every answer is at most the input's length, so it fits.
+    #[allow(dead_code)]
     Unsupported(String),
 }
 
@@ -44,21 +45,20 @@ fn barcodes(input: &str) -> Result<Vec<Vec<u8>>, Error> {
 
 /// Can a list of `period` instructions print `code`? Every residue class mod `period` must hold
 /// at most one legible colour. `?` matches anything but is not transitive, so each legible colour
-/// is compared with the first legible colour of its class, never with its neighbour.
-fn fits(code: &[u8], period: usize, first: &mut Vec<u8>) -> bool {
-    first.clear();
-    for _ in 0..period {
-        first.push(UNKNOWN);
-    }
-    for (i, &colour) in code.iter().enumerate() {
-        if colour == UNKNOWN {
-            continue;
-        }
-        let slot = i % period;
-        if first[slot] == UNKNOWN {
-            first[slot] = colour;
-        } else if first[slot] != colour {
-            return false;
+/// is compared with the first legible colour of its class, never with its neighbour. One class at
+/// a time: a period that does not fit usually fails early in the first class.
+fn fits(code: &[u8], period: usize) -> bool {
+    for offset in 0..period {
+        let mut first = UNKNOWN;
+        for &colour in code.iter().skip(offset).step_by(period) {
+            if colour == UNKNOWN {
+                continue;
+            }
+            if first == UNKNOWN {
+                first = colour;
+            } else if colour != first {
+                return false;
+            }
         }
     }
     true
@@ -66,21 +66,18 @@ fn fits(code: &[u8], period: usize, first: &mut Vec<u8>) -> bool {
 
 /// The fewest instructions that print `code`: the smallest fitting period, at least 1.
 fn shortest(code: &[u8]) -> u64 {
-    let mut first = Vec::new();
     let mut period = 1;
-    while period < code.len() && !fits(code, period, &mut first) {
+    while period < code.len() && !fits(code, period) {
         period += 1;
     }
     period as u64
 }
 
 fn part_one(input: &str) -> Result<u64, Error> {
+    // Each period is at most its barcode's length, so the sum cannot overflow.
     let mut total: u64 = 0;
     for code in barcodes(input)? {
-        total = match total.checked_add(shortest(&code)) {
-            Some(t) => t,
-            None => return Err(Error::Unsupported("the total overflows u64".to_string())),
-        };
+        total += shortest(&code);
     }
     Ok(total)
 }
@@ -88,10 +85,9 @@ fn part_one(input: &str) -> Result<u64, Error> {
 fn part_two(input: &str) -> Result<u64, Error> {
     let mut code = Vec::new();
     for line in barcodes(input)? {
-        for b in line {
-            code.push(b);
-        }
+        code.extend(line);
     }
+    // No barcode at all: nothing to print, so no shortest list (unlike part one's empty sum).
     if code.is_empty() {
         return Err(Error::NoAnswer);
     }
