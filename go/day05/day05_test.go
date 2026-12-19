@@ -167,8 +167,7 @@ func TestBestMatchesNaiveOnRandomInputs(t *testing.T) {
 	}
 }
 
-// randomCanonicalButton draws a button inside the best variant's contract (randomButton before
-// the shared contract).
+// randomCanonicalButton draws a button inside the best variant's contract.
 func randomCanonicalButton(rng *rand.Rand) string {
 	operand := func() string { return strconv.Itoa(rng.IntN([]int{10, 100, 10000}[rng.IntN(3)])) }
 	switch rng.IntN(6) {

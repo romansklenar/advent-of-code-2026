@@ -16,8 +16,9 @@ string can never be built. The answer is a string.
 
 Input policy: a length of 0 is the empty password `""` (since 2026-12-19, the shared rule that an
 empty result is not "no answer"; it was `aoc.ErrNoAnswer` before). No password
-(`aoc.ErrNoAnswer`) for a one-letter seed when the window reaches past its second letter: step 1 doubles the letter, step 2 would copy a third
-letter that does not exist, so the string stops growing (from two letters on, every step reads only
+(`aoc.ErrNoAnswer`) for a one-letter seed when the window reaches past its second letter: step 1
+doubles the letter, step 2 would copy a third letter that does not exist, so the string stops
+growing (from two letters on, every step reads only
 letters that already exist; Rust also answers `None` here). Malformed (`aoc.ErrInput`): a missing,
 duplicate or unknown label, an empty seed or one with a non-letter, a start below 1, a length
 below 0, a number that does not fit an `int`. Well-formed but beyond what the solution represents
@@ -43,27 +44,25 @@ a handful of jumps to the seed, O(log log p) jumps per letter.
   31). This is the reference of the same-algorithm benchmark (`../../docs/algorithms.md`): it
   needs no float, integer square root or 128-bit type, which not every port has.
 - **Part two naive** (`PartTwoNaive`): growing the string is impossible at 10¹⁴ (≈ 100 TB), so the
-  reference is the same back-mapping with the step found by walking the steps one by one
+  oracle is the same back-mapping with the step found by walking the steps one by one
   (`letterAtLinear`): O(√p) per jump, ≈ 1.4 · 10⁷ steps for the first jump of each letter. It
-  runs on the real input (≈ 0.12 s), so it can still be the reference that tests and benchmarks
-  compare with.
+  still runs on the real input (≈ 0.12 s).
 
 The two back-mappings are checked against the built string for every position below 5,000 of four
 seeds (`TestLetterAtMatchesGrowing`); this is the test that validates the index maths. Above that,
 `TestBinarySearchAtBlockBoundaries` compares the binary search with the linear walk at the first
 position of a block ±1 for steps of 10⁶ to 1.4 · 10⁷.
 
-**Until 2026-12-19** `letterAt` used the closed form instead, the largest N with
-`N(N−1)/2 ≤ p − s`: `N = ⌊(1 + √(8q + 1)) / 2⌋` via `math.Sqrt` on a `float64`, corrected by ±1
-with exact integer comparisons (a `float64` has 53 bits of mantissa, positions up to 2⁶⁰ do not fit
-exactly). For the shared benchmark it gave way to the binary search: slower by its log factor, but
-still a few microseconds.
+**Until 2026-12-19** `letterAt` used the closed form instead (a `float64` square root corrected by
+±1, since positions up to 2⁶⁰ do not fit 53 bits of mantissa exactly); it is now the best variant.
+For the shared benchmark it gave way to the binary search: slower by its log factor, but still a
+few microseconds.
 
 ## Best variant
 
 `PartOneBest` / `PartTwoBest` in [`day08/best.go`](../day08/best.go) are the port's fastest
 solution, for the "best per language" benchmark: the code from before the shared reference, with
-the closed form above (`bestLetterAt`) instead of the binary search. Parsing and the limits are the
+the closed form (`bestLetterAt`) instead of the binary search. Parsing and the limits are the
 reference's; the one contract difference is the rule of that time that an empty password has no
 answer (`aoc.ErrNoAnswer`, where the reference returns `""`). Tests run it with the other versions
 on the examples, edge cases and random inputs, compare `bestLetterAt` with the binary search near
@@ -87,11 +86,15 @@ agents running, so **provisional**):
 | closed form with a float square root (until 2026-12-19) | 0.29–0.31 µs | 0.50–0.52 µs | 16 B | 1 |
 | **reference: integer binary search** | **2.1 µs** | **3.5 µs** | 16 B | 1 |
 
-The last two rows were measured together, old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: the closed form took 0.27–0.28 µs / 0.48–0.49 µs in the same runs. The binary search is about 7× slower, 31 halvings per jump instead of one square root, and still a few microseconds.
+The reference row comes from old and new test binaries run alternately on 2026-12-19 (`-bench
+/optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so
+**provisional**; the closed form took 0.27–0.28 µs / 0.48–0.49 µs in the same runs (the table's
+closed-form row is an earlier run). The binary search is about 7× slower, 31 halvings per jump
+instead of one square root, and still a few microseconds.
 
-Re-measured after a simplification pass (the bound check moved into `params.window`, one
-`strings.TrimSpace` per line instead of trimming the input first), load average ≈ 6–7: part one
-0.81–0.83 µs naive, 0.28 µs optimised; part two 118 ms naive, 0.50 µs optimised: the same, allowing for the lower load.
+Re-measured after a simplification pass of the parser, load average ≈ 6–7: part one 0.81–0.83 µs
+naive, 0.28 µs closed form; part two 118 ms naive, 0.50 µs closed form: the same, allowing for the
+lower load.
 
 The one allocation is the password. For comparison (their docs, also measured on a busy machine,
 before the shared reference): Rust 0.42 µs / 0.34–0.44 µs, Ruby + YJIT 1.30 µs / 1.05–1.53 µs.
@@ -104,11 +107,10 @@ microsecond, and the shared reference maps letter by letter, so we did not port 
 
 ## Profiling
 
-*This profile was taken of the closed-form version, which is now the best variant (`bestLetterAt` in `best.go`), not the reference.*
+`make profile DAY=08`, taken of the closed form (now `bestLetterAt` in `best.go`), before the
+`/simplify` pass:
 
-`make profile DAY=08` (profiled with the closed form, before the `/simplify` pass):
-
-- **CPU:** `letterAt` and `letterAtLinear` take ≈ 23 % each; the linear walk takes as much time as
+- **CPU:** the closed form and `letterAtLinear` take ≈ 23 % each; the linear walk takes as much time as
   the closed form although its benchmark runs ≈ 250,000× fewer iterations. Then the runtime
   (`runtime.kevent`, `runtime.madvise`: ≈ 20 %, garbage collection after the naive part one's
   growing buffer) and parsing (`parse`, `strings.TrimSpace`, the map of seen labels: ≈ 10 %).
@@ -118,7 +120,7 @@ microsecond, and the shared reference maps letter by letter, so we did not port 
 
 ## Tests
 
-`go test ./day08 -v`: the example (both parts, both versions), the statement's string after step
+`go test ./day08 -v`: the example (both parts, every version), the statement's string after step
 11, the back-mappings against the built string and at block boundaries, labels in another order
 with `\r\n` and blank lines, a password inside the seed, length 0 (the empty password), a
 one-letter seed (`ErrNoAnswer` past its second letter), ten malformed inputs (`ErrInput`),
@@ -129,8 +131,8 @@ random seeds and windows where the optimised part one must agree with the naive 
 30th for part two, with a password of 1–3 letters, since the naive part two takes ≈ 8 ms per
 letter), and the accepted answers on the real input (skipped without it).
 
-Breaking the closed form on purpose (before the `/simplify` pass): an off-by-one in the jump of
-`letterAt` fails the example and the back-mapping tests (some positions then never reach the seed,
+Breaking the closed form on purpose (before the `/simplify` pass, now `bestLetterAt`): an
+off-by-one in its jump fails the example and the back-mapping tests (some positions then never reach the seed,
 so the run also hits the test timeout); an off-by-one in `solve` fails five tests.
 
 Integer range: positions are `int` (64-bit). We accept positions up to 2⁶⁰: then the step N stays

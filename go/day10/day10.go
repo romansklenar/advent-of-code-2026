@@ -193,7 +193,7 @@ func naiveSingle(g grid) (int, error) {
 }
 
 // naiveStates caps naiveBroadcast's search. The example needs 64,290 states per region at most,
-// the random tests 76,433; the real input's second region has millions.
+// the random tests 76,433; the real input needs far more.
 const naiveStates = 1 << 20
 
 // naiveBroadcast is a BFS over the joint positions: one broadcast moves every robot that can. It
@@ -245,7 +245,7 @@ func naiveBroadcast(g grid) (int, error) {
 	return 0, aoc.ErrNoAnswer
 }
 
-// --- optimised ------------------------------------------------------------------------------
+// --- reference ------------------------------------------------------------------------------
 
 // compartment is the part of a region one robot can reach, renumbered 0..n-1 in BFS order from the
 // robot (so the robot starts at 0). next[c][d] is where a move in direction d leads (c if blocked).
@@ -270,7 +270,8 @@ func solve(input string, moves func([]compartment) (int, error)) (int, error) {
 }
 
 // compartments flood-fills from every robot once (O(cells)) and refuses a compartment that holds
-// a second robot (errShared). Every cell gets a local number, so the rest never looks at the grid again.
+// a second robot (errShared). Every cell gets a local number, so the rest never looks at the grid
+// again.
 func compartments(g grid) ([]compartment, error) {
 	local := slices.Repeat([]int32{-1}, len(g.cells))
 	var comps []compartment

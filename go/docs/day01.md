@@ -34,14 +34,16 @@ wins, which reads like a sort key `(count, id)`.
 
 ## Best variant
 
-The code is unchanged since before the shared reference: the reference algorithm was already Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+The code is unchanged since before the shared reference: the reference algorithm was already
+Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language"
+benchmark uses the `optimised` sub-benchmarks.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (2,018 lines, 500 distinct IDs), `go test -bench -benchmem`,
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem`,
 load average ≈ 7 (other sessions running, so provisional):
 
 | Version | Time | Memory | Allocations |

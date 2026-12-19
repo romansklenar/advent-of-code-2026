@@ -11,8 +11,7 @@ import (
 )
 
 // PartOne sums the shortest periods of the barcodes, one per line (0 for no barcode: an empty
-// sum). It walks the lines without a slice of them and checks each period class by class (see
-// period). Each period is at most its barcode's length, so the sum cannot overflow.
+// sum). Each period is at most its barcode's length, so the sum cannot overflow.
 func PartOne(input string) (int, error) {
 	total := 0
 	for line := range strings.SplitSeq(input, "\n") {
@@ -28,7 +27,7 @@ func PartOne(input string) (int, error) {
 	return total, nil
 }
 
-// PartTwo is the shortest period of all lines joined into one barcode, checked class by class.
+// PartTwo is the shortest period of all lines joined into one barcode.
 func PartTwo(input string) (int, error) {
 	var joined strings.Builder
 	joined.Grow(len(input))
@@ -46,9 +45,8 @@ func PartTwo(input string) (int, error) {
 }
 
 // period is the smallest p for which every residue class mod p holds at most one known colour.
-// It walks one class at a time (offset, offset+p, offset+2p, …) and stops at the first
-// conflict, which a wrong p usually hits after a few steps of the first classes; no scratch
-// memory and no modulo. Worst case still O(n · answer), like the naive version.
+// It checks one class at a time, because a wrong p usually conflicts within the first few
+// elements of the first classes. Worst case still O(n · answer), like the naive version.
 func period(b string) int {
 	for p := 1; p < len(b); p++ {
 		if fitsByClass(b, p) {

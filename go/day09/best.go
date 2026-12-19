@@ -23,9 +23,8 @@ func PartOneBest(input string) (int, error) { return bestSolve(input, false) }
 // PartTwoBest sums the print times of the single closed loop through every trace.
 func PartTwoBest(input string) (int, error) { return bestSolve(input, true) }
 
-// bestParse reads the rows (the parser from before the shared contract). Blank lines and whitespace around the board and around each row, and
-// \r\n, are tolerated; a blank line inside the board is a row of the wrong length. An empty board
-// has no answer.
+// bestParse reads the rows with the contract from before the shared one: as rows, except that
+// an empty board has no answer.
 func bestParse(input string) (*board, error) {
 	var lines []string
 	for line := range strings.Lines(strings.TrimSpace(input)) {

@@ -216,7 +216,7 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 			searched, bestSearched, answered)
 	}
 	t.Logf("%d of 400 boards needed a search (best: %d), %d had a unique loop", searched, bestSearched, answered)
-	// Random tiles, mostly contradictory: both versions must fail the same way.
+	// Random tiles, mostly contradictory: every version must fail the same way.
 	for range 300 {
 		h, w := 1+rng.IntN(5), 1+rng.IntN(5)
 		var sb strings.Builder

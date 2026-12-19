@@ -49,25 +49,23 @@ preimage of 2026 lies in `|x| ≤ 2026 + Σ|X|`: the answer is finite.
     it. Nothing is sorted or merged.
 
   The answer is the sum of the deltas at `≤ 2026`. A guard adds at most two deltas (none when
-  `K = 0`), so the list grows linearly: on our input **184 deltas** at the end (2 + 2 · 91; two of
-  the 93 guards cut where the count is 0), about 1 per instruction throughout (46 after 40
-  lines, 124 after 100), but only 39 distinct positions. No compaction is needed. That gives
-  O(n · m) with m ≤ 184, about 40 µs after parsing. Every position, `K` and the final sum are
+  `K = 0`), so the list grows linearly: on our input about one delta per instruction throughout, with far
+  fewer distinct positions. No compaction is needed. That gives O(n · m) for m deltas (at most
+  two per guard), about 40 µs after parsing. Every position, `K` and the final sum are
   overflow-checked (`aoc.Add`/`aoc.Sub`, failing with `aoc.ErrOverflow`); `−K` cannot overflow,
   as `K` counts inputs (0 ≤ K ≤ 2 · bound + 1). Idea seen in community solutions, see
   [community.md](community.md); the design and code here are our own.
 
   *Before* (until this change): a sorted list of `span{lo, hi, count}` from −∞ to +∞
   (`math.MinInt`/`MaxInt` as sentinels), each span cut at the guard and moved, then an `overlay`
-  that sorted the span ends of both halves and merged equal neighbours (at most 132 spans, 37 at
-  the end). Same idea, but the sort and the sentinels cost 60 more lines and 8× the time (see
+  that sorted the span ends of both halves and merged equal neighbours. Same idea, but the sort and the sentinels cost 60 more lines and 8× the time (see
   Measurements). The window replaces the sentinels; its price is that an input whose window
   `bound` overflows `int` now fails with `aoc.ErrOverflow` (see Tests).
 
   This differs from the Rust and Ruby solutions. They go *backwards* from {2026}: the preimage of a
   set of intervals is again a set of intervals, and they sum the lengths at the end. That set
-  ends up as 74,860 intervals (Rust docs). Going forwards with counts never has to list the
-  preimages, only how many land on each value, so the list stays about 400× shorter.
+  ends up with tens of thousands of intervals (Rust docs). Going forwards with counts never has
+  to list the preimages, only how many land on each value, so the list stays far shorter.
 
 ### Rejected attempts
 
@@ -75,8 +73,8 @@ Both were measured on the real input with a throwaway test before the span versi
 
 - **Forward pieces of inputs.** Split the integer line into intervals of `x` on which the program
   so far is `acc = ±x + c`, and split again at every guard. Each final piece holds at most one
-  preimage, so there are at least as many pieces as preimages, far too many to list. Measured: 28 pieces after
-  10 instructions, 4,236 after 50, 1.3 million after 77 of 185, even with neighbours merged.
+  preimage, so there are at least as many pieces as preimages, far too many to list. Measured: 28 pieces
+  after 10 instructions, 4,236 after 50, 1.3 million after 77, even with neighbours merged.
   Stopped there.
 - **Backward sets of points.** Start from {2026} and undo each instruction (≤ 2 preimages per
   value). 1,024 points 35 lines from the end, 5.7 million after 85 lines, 10.5 million after 90
@@ -85,14 +83,16 @@ Both were measured on the real input with a throwaway test before the span versi
 
 ## Best variant
 
-The code is unchanged since before the shared reference: the reference algorithm was already Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `simulation` (part one) and `optimised` (part two) sub-benchmarks.
+The code is unchanged since before the shared reference: the reference algorithm was already
+Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language"
+benchmark uses the `simulation` (part one) and `optimised` (part two) sub-benchmarks.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (185 instructions, 93 guarded, 73 mirrors),
+Go 1.27.5, Apple M4 Pro, real input,
 `go test -bench . -benchmem -count 3`. The load average was ≈ 9–11 (other agents running), so
 these numbers are **provisional**:
 

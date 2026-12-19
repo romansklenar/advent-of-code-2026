@@ -23,9 +23,8 @@ func PartOne(input string) (int, error) { return solve(input, expansions) }
 
 // PartOneNaive is the first version of the same idea: every room at every level, the floor plans
 // measured by BFS, then a fresh scratch graph per block and a full Dijkstra from each of its four
-// middle doorways. The literal first
-// version, walking the expanded floor plan cell by cell, is bruteForce; it cannot run at the
-// puzzle's size (a side of 19^10 cells), so it serves only as the oracle in the tests.
+// middle doorways. The literal first version, walking the expanded floor plan cell by cell, is
+// bruteForce; it cannot run at the puzzle's size, so it serves only as the oracle in the tests.
 func PartOneNaive(input string) (int, error) { return naive(input, expansions) }
 
 // The four doorways of a room or block, clockwise. The opposite side is side ^ 2.
@@ -65,7 +64,7 @@ type schematic struct {
 }
 
 // parse reads `Room "X":` headers, each followed by the recursive grid and the mundane grid,
-// separated by blank lines.
+// separated by blank lines (the recursive grid may follow its header directly).
 func parse(input string) (*schematic, error) {
 	var groups [][]string // runs of non-blank lines
 	var cur []string
@@ -192,8 +191,8 @@ func wallCell(side, i, k int) (row, col int) {
 	}
 }
 
-// roomDoors measures the steps between the four doorways inside one floor plan (BFS, the naive
-// version); a walled doorway is unreachable.
+// roomDoors measures the steps between the four doorways inside one floor plan by BFS (naive and
+// best versions); a walled doorway is unreachable.
 func roomDoors(floor []string) doors {
 	k := len(floor)
 	var d doors
@@ -471,8 +470,8 @@ func (g *blockGraph) union(a, b int) { g.parent[g.find(a)] = g.find(b) }
 
 type item struct{ dist, node int }
 
-// nodeHeap is a binary min-heap by distance. container/heap would box every item in an interface
-// (one allocation per push): the optimised version then took 18.2 ms instead of 10.5 ms.
+// nodeHeap is a binary min-heap by distance. container/heap would box every item in an interface,
+// one allocation per push (about 1.8× slower, docs/day12.md).
 type nodeHeap []item
 
 func (h *nodeHeap) push(it item) {

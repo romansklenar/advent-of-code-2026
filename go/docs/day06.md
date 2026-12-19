@@ -17,8 +17,8 @@ real input and another for the example); the answer is the point `x,y` of light 
 
 Our input policy: wiring that is not exactly an n×n grid (wrong number of lights or wires, a
 light with more than four wires, a wire between non-neighbours, a light wired to itself, a
-non-numeric or negative ID, an empty list) is malformed (`aoc.ErrInput`). No middle (even n), a
-missing anchor or target light, anchors that fit no placement (lights are one unit apart), or two
+non-numeric or negative ID, a line with an empty list) is malformed (`aoc.ErrInput`). No wiring
+at all (empty input), no middle (even n), a missing anchor or target light, anchors that fit no placement (lights are one unit apart), or two
 placements that disagree: no answer (`aoc.ErrNoAnswer`).
 
 ## The Go solution
@@ -26,34 +26,22 @@ placements that disagree: no answer (`aoc.ErrNoAnswer`).
 **Embedding (part one and the first step of part two).** Both versions first check that the
 counts fit a grid: n² lights and 2n(n−1) wires. After the embedding, every wire must join two
 cells at distance 1. With the counts right and every light on its own cell, that proves the wiring
-*is* the grid.
+*is* the grid. Part one then reads the cell (n/2, n/2).
 
-- **Naive** (`embedNaive`): a `map[int]map[int]bool` of neighbour sets. Take the corner c0 (two
-  wires) with the smallest ID and a corner c1 at distance n−1 from it, then breadth-first distances
-  d0, d1 from both. The light in row r, column c is r + c steps from c0 and r + (n−1−c) from c1, so
-  r = (d0 + d1 − (n−1)) / 2 and c = (d0 − d1 + (n−1)) / 2. Maps for distances and cells.
-- **Optimised** (`embed`: `parse`, then `graph.layout`): lights numbered in order of appearance (one `map[int]int` from ID
-  to index, pre-sized to the line count), neighbours in a fixed `[4]int` array per light instead
-  of a slice. Lay the grid out row by row: row 0 starts at a corner and keeps taking the first unplaced
-  neighbour with at most three wires (the edge), each later light is the first unplaced
-  neighbour of the light above it. In a grid that neighbour is the only one (the row above is
-  fully placed); the code does not check that, because the final check that every wire joins
-  adjacent cells rejects any wiring where taking the first one mattered. O(lights + wires), 16 allocations.
+- **Naive** (`embedNaive`): maps of neighbour sets; breadth-first distances from two corners on
+  one side give each light's row and column.
+- **Reference** (`embed`): lights numbered in order of appearance, at most four neighbours each in
+  a fixed array; lay the grid out row by row from a corner (`graph.layout`). The layout does not
+  check that each choice was forced: the final wire check rejects any wiring where it mattered.
+  O(lights + wires).
 
-Both are `embedder` functions (`input → embedding`), and the parts take one as a parameter:
-`PartOne` is `middle(input, embed)`, `PartOneNaive` is `middle(input, embedNaive)`, and likewise
-`locate` for part two, so the two versions of a part differ in nothing else. Both verify the
-wires with one `adjacent(cell, cell)`.
-
-Part one reads the cell (n/2, n/2).
+The two versions of a part differ only in the embedder they pass to `middle` / `locate`.
 
 **Placement (part two): the 8 orientations.** Lights are one unit apart, so the grid lands on the
-plane by one of the 8 turns and flips of the square and a shift. `place` tries each orientation
-(`orient`: bit 2 swaps the axes, bits 0 and 1 negate x and y): the shift that takes anchor 1 to its
-point must take anchors 2 and 3 to theirs as well. The target lands where every fitting
-orientation puts it; none, or two that disagree (anchors in a line), is no answer. All in `int`,
-the products of the old version are gone. `PartTwo` passes the statement's anchors and target
-2026; the tests call the unexported `locate` (with `embed` or `embedNaive`) with the example's.
+plane by one of the 8 turns and flips of the square and a shift. `place` keeps the orientations
+whose shift takes all three anchors to their points; the target lands where every fitting
+orientation puts it, and none, or two that disagree (anchors in a line), is no answer. `PartTwo`
+passes the statement's anchors and target 2026; the tests call `locate` with the example's.
 
 **Before the shared reference (until 2026-12-19)** the placement was a similarity: grid cells as
 Gaussian integers, a complex factor z from two anchors (rotation by any angle and a scale), the
@@ -61,8 +49,7 @@ third anchor to pick the handedness, the target required to divide exactly. More
 puzzle (which only turns and flips the grid) and it multiplied three coordinate differences. For
 the same-algorithm benchmark (`../../docs/algorithms.md`) every port now tries the 8 orientations,
 which fit `int64` without care and are simpler; Ruby and Rattle already did. A scaled or tilted
-placement is now no answer. The embedding (the row-by-row layout with the full grid check) was
-already the reference and did not change.
+placement is now no answer. The embedding was already the reference and did not change.
 
 ## Best variant
 
@@ -89,8 +76,9 @@ so these hold for the 8 orientations too):
 | **optimised:** row walk, `[4]int` neighbours, pre-sized | **190–310 µs** | **280 µs** | 254 kB | 16 (part two 18) |
 | rejected: a slice indexed by ID instead of the ID map | 150 µs | – | 277 kB | 24 |
 
-With the 8 orientations (2026-12-19), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one 174–182 µs, part two
-176–186 µs, against 177–181 µs and 175–181 µs for the similarity in the same runs: no difference,
+With the 8 orientations, old and new test binaries run alternately on 2026-12-19 (`-bench
+/optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so
+**provisional**: part one 174–182 µs, part two 176–186 µs, against 177–181 µs and 175–181 µs for the similarity in the same runs: no difference,
 the embedding is all the work.
 
 The rejected row is about 20 % faster, but an ID of 10¹² would allocate a terabyte; the map keeps
@@ -116,12 +104,11 @@ parses bytes by hand into an array indexed by ID; most of our remaining time is 
 without light 2026 the real part two has no answer), every example light placed by the example's
 anchors, shifted / mirrored / turned placements (a quarter and a half turn, turned and mirrored),
 anchors that fit no placement (too far apart, on one point, a scaled grid), miss or repeat a light,
-collinear anchors (an ambiguous target vs. a target on their line), even grids without a middle, wires listed twice and
-`\r\n`, empty input, ten malformed wirings (wrong counts, a diagonal, two swapped lights, words,
-empty list, self-wire, no dash, negative IDs) plus one with the right counts but a wire moved,
+collinear anchors (an ambiguous target vs. a target on their line), even grids without a middle,
+wires listed twice and `\r\n`, empty input, ten malformed wirings (wrong counts, a diagonal, two
+swapped lights, words, empty list, self-wire, no dash, negative IDs) plus one with the right counts but a wire moved,
 100 random shuffled grids where the optimised versions must agree with the naive ones
 (`rand.NewPCG(2026, 6)`), random odd grids with a known middle and a known (turned) placement of
-every light, and the accepted answers on the real input (skipped without it). Both versions share
-`place`; they differ in the embedding.
+every light, and the accepted answers on the real input (skipped without it).
 
 Integer range: placement only negates, swaps and adds coordinates, far inside `int` (64-bit).

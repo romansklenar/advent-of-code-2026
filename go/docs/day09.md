@@ -33,21 +33,18 @@ row.
 Ruby and Rattle ports, the reference of the same-algorithm benchmark (`../../docs/algorithms.md`).
 
 - The board is framed by a ring of obstructions, and every edge between two neighbouring cells has
-  a state: unknown, on or off (`edge`, two per cell: to the right and down). Edges towards
-  obstructions are off; the edges of a known trace are on (its two directions) or off (the others).
-- **Degree-2 propagation** (a LIFO work queue of cells): a trace has exactly two edges on, so a cell
+  a state: unknown, on or off. Edges towards obstructions are off; the edges of a known trace are
+  on (its two directions) or off (the others).
+- **Degree-2 propagation** (a work queue of cells): a trace has exactly two edges on, so a cell
   with two edges on turns its unknown edges off, and a cell with only two edges left that are not
-  off turns them on; more than two on, or fewer than two possible, is a contradiction. Changing an
-  edge queues its two cells. This is the whole of "deduce" in part one: it reproduces all three
-  examples and the accepted answer, and a cell's shape is known when both its edges on are known.
-- **Part two** adds the loop rule (in the method `edgeBoard.set`): every path of on-edges knows its
-  far end (`end`, kept at the two ends, `degree` per cell). An edge that would close a loop is
-  allowed only if the loop holds every trace; when a new edge joins two paths and their far ends
-  are neighbours, the edge between them is turned off unless closing it would complete the loop.
-  Where propagation stalls, a **depth-first search** over copies of the board (an explicit stack)
-  branches on one unknown edge, preferably at the end of a path with only two ways on (`choose`),
-  off and on; it stops at the second loop, since only a unique one is an answer. On the real input
-  propagation alone fixes every edge and the search never starts.
+  off turns them on; more than two on, or fewer than two possible, is a contradiction. This is the
+  whole of "deduce" in part one: it reproduces all three examples and the accepted answer.
+- **Part two** adds the loop rule: every path of on-edges knows its far end. An edge that would
+  close a loop is allowed only if the loop holds every trace; when a new edge joins two paths whose
+  far ends are neighbours, the edge between them is turned off unless closing it would complete
+  the loop. Where propagation stalls, a **depth-first search** over copies of the board branches
+  on one unknown edge and stops at the second loop, since only a unique one is an answer. On the
+  real input propagation alone fixes every edge and the search never starts.
 - **Naive** (`PartOneNaive`, `PartTwoNaive`): the first Go version reasons about **cells**: each
   cell holds the shapes it may still be as a 6-bit mask, the edge rule against each neighbour is
   applied by sweeping the whole board until nothing changes, and part two walks all chains of
@@ -70,19 +67,17 @@ the worst case: Hamiltonian cycles are NP-complete in general).
 
 `PartOneBest` / `PartTwoBest` in [`day09/best.go`](../day09/best.go) are the port's fastest
 solution, for the "best per language" benchmark: the mask design described above as it was before
-the shared reference (padded grid, LIFO queue, the `allow` and `mustGo` tables as `bestAllow` and
-`bestMustGo`, chains joined incrementally, guessing on copies where propagation stalls). It shares
-the naive versions' `board`, `with`, `opposite` and `printTime`, and has its own parser
+the shared reference. It shares the naive versions' `board` and helpers, and has its own parser
 (`bestParse`) with the contract of that time: an empty input has no answer in part one too
 (`aoc.ErrNoAnswer`, where the reference sums to 0); everything else is the same. Tests run it with
 the other versions on the examples, edge cases and the random boards (it needs its search fallback
 on as many of them as the reference), and check it against `data/answers.txt`; the benchmarks race
 naive, reference (`optimised`) and `best`.
 
-One trap when restoring it: `bestTables` builds the two tables with its own copy of `with`. Package
-variables are initialised before any `init` function, and `best.go`'s `init` would also run before
-`day09.go`'s (files go in name order), so tables built from the shared `with` came out empty and
-both parts went wrong; the agreement checks caught it at once.
+One trap when restoring it: package variables are initialised before any `init` function, so
+tables built at that time from the shared `with` (filled by `day09.go`'s `init`) came out empty and
+both parts went wrong; the agreement checks caught it at once, and `bestTables` now builds its own
+copy of `with`.
 
 Measured on 2026-12-19 (`-count 3`, load average 3–8, so **provisional**): part one 0.50–0.51 ms
 against the reference's 1.5–1.9 ms, part two 0.72–0.74 ms against 1.6 ms, about 3× and 2× faster
@@ -109,7 +104,12 @@ reference:
 | rejected (ablation): part two without the short-loop rule | | 256 ms | 810 MB | 33,685 |
 | **reference: edge states, degree-2 propagation** | **1.44–1.47 ms** | **1.68–1.72 ms** | 1.08 MB / 1.08 MB | 13 / 13 |
 
-Measured on 2026-12-19 at a load average of about 3.5 (the mask design took 0.49–0.63 ms / 0.69–0.84 ms in an alternating run just before, at a higher load). The edge states are about 3× slower and allocate more (an edge array of two bytes per cell, `end` as an `int` per cell, and a queue sized for every push it can ever receive, so it never grows; before that bound the growing queue had cost 2.8 MB per call). The mask version owed its speed to the branch-free tables; the shared reference values the plainer representation, and both parts stay below 2 ms.
+The reference row was measured on 2026-12-19 at a load average of about 3.5 (the mask design took
+0.49–0.63 ms / 0.69–0.84 ms in an alternating run just before, at a higher load). The edge states
+are about 3× slower and allocate more (an edge array, a path end per cell, and a queue sized for
+every push it can ever receive; before that bound the growing queue had cost 2.8 MB per call). The
+mask version owed its speed to the branch-free tables; the shared reference values the plainer
+representation, and both parts stay below 2 ms.
 
 The simplification pass (load average ≈ 10–17, old and new run alternately) is within noise:
 part one 487–498 µs before, 492–514 µs after; part two 679–693 µs before, 703–728 µs after
@@ -120,8 +120,8 @@ in part one and silently accepted blank lines inside the board, so parsing stays
 - The frame alone changed nothing measurable: the bounds tests were predictable branches. The
   `allow` table halved part one: the profile had put half of the time on the two `if`s of the edge
   rule, which depend on the data and are mispredicted.
-- The last step stopped building the `[][4]int32` neighbour table for the optimised version
-  (it now lives in `linkNeighbours`, used by the naive one only); memory fell by 320 kB.
+- The last step stopped building the neighbour table for the optimised version (only the naive
+  one still builds it); memory fell by 320 kB.
 - The short-loop rule is what makes propagation finish: without it (closed short loops are still
   rejected, so the answer stays right) the search clones the state thousands of times.
 - An earlier naive part two removed one closing edge and then propagated from scratch (a walk's
@@ -136,23 +136,19 @@ below about a millisecond).
 
 ## Profiling
 
-*This profile was taken of the mask version, which is now the best variant (`best.go`), not the reference.*
-
-`make profile DAY=09` (all four benchmarks together; profiled with the mask design before the
-`/simplify` pass, so the shares describe the earlier code):
+`make profile DAY=09`, taken of the mask design (now `best.go`) before the `/simplify` pass:
 
 - **CPU:** the naive `board.prune` dominates (≈ 37 %, called from the sweeps); the optimised
-  `solver.run` with its branch-free `solver.prune` is ≈ 23 % plus `push`/`set` ≈ 11 %. Runtime
-  (`runtime.kevent`, preemption) ≈ 15 %, garbage collection after the per-call allocations.
-- **Heap** (`-sample_index alloc_space`): `newSolver` 67 % (the padded masks, queue, `queued`, and
-  for part two `conn`, `end` and `size`: two `int32` per cell), `parse` 18 %, the naive
-  `linkNeighbours` 12 %.
+  solver's branch-free prune and queue ≈ 34 %. Runtime (`runtime.kevent`, preemption) ≈ 15 %,
+  garbage collection after the per-call allocations.
+- **Heap** (`-sample_index alloc_space`): the optimised solver's padded arrays 67 %, `parse` 18 %,
+  the naive `linkNeighbours` 12 %.
 
 ## Tests
 
 `go test ./day09 -v`:
 
-- the three examples, both parts, both versions; the examples with `\r\n` and blank lines;
+- the three examples, both parts, every version; the examples with `\r\n` and blank lines;
 - empty boards: 4 × 4 in part one (only the corners follow), 2 × 2 in part two (one loop), 4 × 4
   in part two (several loops: `ErrNoAnswer`), 3 × 3 (odd: `ErrNoAnswer`), only obstructions;
 - two separate loops are not one (`ErrNoAnswer` in part two, both counted in part one);

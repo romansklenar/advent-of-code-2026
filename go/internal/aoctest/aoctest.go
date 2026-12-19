@@ -31,7 +31,7 @@ func V[T any](name string, solve func(string) (T, error)) Version[T] {
 	return Version[T]{Name: name, Solve: solve}
 }
 
-// Versions lists a part's implementations, the reference (naive) one first.
+// Versions lists a part's implementations, the naive one (the oracle) first.
 type Versions[T comparable] []Version[T]
 
 // One is a part with a single version (or a single version picked out for a check).
@@ -84,8 +84,9 @@ func (vs Versions[T]) ExpectErr(t testing.TB, input string, target error) {
 	}
 }
 
-// Agree checks that every version gives what the first (reference) one gives: the same answer,
-// or an error of the same kind. Errors outside the aoc kinds always fail.
+// Agree checks that every version gives what the first one that does not abstain (normally the
+// naive one) gives: the same answer, or an error of the same kind. Errors outside the aoc kinds
+// always fail.
 func (vs Versions[T]) Agree(t testing.TB, input string) {
 	t.Helper()
 	ref := -1

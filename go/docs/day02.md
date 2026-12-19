@@ -49,14 +49,14 @@ A table `step[a][b] = (b − a + 5) mod 6 + 1` gives the distance from colour `a
     36 − 3 = 33. The 300 random programs over random colour subsets (some all red, some without
     red) agree with the naive simulation.
 
-  The first optimised version walked the blocks instead (at most six jumps, with a helper
-  `farthest` that searched back from the robot's colour); the formula replaces that loop and the
-  helper (`day02.go` 171 → 159 lines) at the same speed, see below. The Rust solution uses the
-  same formula.
+  The first optimised version walked the blocks (at most six jumps); the formula replaced that
+  loop at the same speed (see below). The Rust solution uses the same formula.
 
 ## Best variant
 
-The shared reference changed only the input contract (whitespace skipped anywhere, the empty program 0), not the algorithm or its cost, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+The shared reference changed only the input contract, not the algorithm or its cost, so **best =
+reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the
+`optimised` sub-benchmarks.
 
 ## Measurements
 
@@ -87,18 +87,16 @@ The first optimised version reused the naive parser (`[]byte` copy of the progra
 time. For comparison: Rust 0.85 µs / 0.84 µs, Ruby + YJIT 9.9 µs / 1.45 µs (final versions, their
 docs).
 
-After the shared contract (whitespace skipped anywhere, the empty program 0), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one 0.66 µs (0.55–0.62 µs before), part two 0.91–0.92 µs (0.88–0.96 µs before), still
-0 B and 0 allocations: the table lookup now also marks whitespace, so the loop has one more
+After the shared contract, old and new test binaries run alternately on 2026-12-19 (`-bench
+/optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so
+**provisional**: part one 0.66 µs (0.55–0.62 µs before), part two 0.91–0.92 µs (0.88–0.96 µs
+before), still 0 B and 0 allocations: the table lookup now also marks whitespace, so the loop has one more
 compare per byte.
 
 ## Profiling
 
-Profiles of the optimised benchmarks (`go test ./day02 -bench /optimised -cpuprofile …
--memprofile …`, the same as `make profile DAY=02` but written to a temporary directory, since
-other agents profile in the same tree): `PartOne` and `PartTwo` themselves hold 93 % of the CPU
-samples, `farthest` (the block walk's helper, since replaced by the closed form) 1 %; the rest is
-runtime. The heap profile shows only the profiler's own
-buffers: the solution allocates nothing.
+`make profile DAY=02` (optimised benchmarks): `PartOne` and `PartTwo` themselves hold 93 % of the
+CPU samples, the rest is runtime; the heap profile shows only the profiler's own buffers.
 
 ## Tests
 

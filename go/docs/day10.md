@@ -24,8 +24,8 @@ robots never meet. Part one is then a sum of distances, and in part two the robo
 through the shared moves. A compartment with two robots would need collision rules that the
 statement leaves open for broadcasts, and a general assignment in part one that no port has
 proved, so both parts refuse it as unsupported (`aoc.ErrUnsupported`, the shared decision of
-2026-12-19; it was `aoc.ErrInput` before) rather than guess. Other input policy: an unknown tile is `aoc.ErrInput`; no regions at all, or a robot
-whose compartment has no shelter, or (part two) robots that can never all stand on shelters at
+2026-12-19; it was `aoc.ErrInput` before) rather than guess. Other input policy: an unknown tile
+is `aoc.ErrInput`; no regions at all, or a robot whose compartment has no shelter, or (part two) robots that can never all stand on shelters at
 once is `aoc.ErrNoAnswer`; a region without robots needs 0 moves; cells beyond the grid edge or a
 short row count as walls; a product beyond `int` is an error (`aoc.ErrOverflow`).
 
@@ -39,11 +39,9 @@ ones.
 - **Naive** (`PartOneNaive`): a grid BFS (with a `map` of distances) from every robot, once to check
   that it reaches no other robot and once to find the nearest shelter. The first shelter in BFS
   order is the nearest.
-- **Optimised** (`PartOne`): `compartments` flood-fills from every robot once, numbering the cells
-  of each compartment `0..n−1` in BFS order (the robot is 0). It records the distance of the first
-  shelter, and for part two the transition table `next[cell][direction]`. One pass over the
-  grid, slices instead of maps. Part one is the sum of the recorded distances. Same O(cells)
-  complexity as the naive version, but no repeated BFS and no maps.
+- **Reference** (`PartOne`): one flood fill from every robot (`compartments`) records the distance
+  of the first shelter and, for part two, a transition table per compartment; part one is the sum
+  of the distances. Same O(cells) as the naive version, but no repeated BFS and no maps.
 
 **Part two.** A state is the tuple of robot positions. One broadcast is a deterministic step of
 every robot's compartment, so this is a shortest word that drives all the small automata into
@@ -51,33 +49,23 @@ their shelter sets at once.
 
 - **Naive** (`PartTwoNaive`): a BFS over the tuples of grid indices, each state a string key in a
   `map`. Correct, but the region with a dozen robots is far out of reach (see Measurements). It is
-  the reference on the example and on random small regions. It refuses a region once it has seen
-  more than 2²⁰ states (`naiveStates`, an error wrapping `aoc.ErrUnsupported`): the example and
-  the random tests stay well below that, our input does not, so the naive version gives up on it
-  after about half a second instead of running for many minutes.
-- **Optimised** (`PartTwo`, `broadcastMoves`): **A\*** over packed states, in three named pieces:
-  `packLayout` (the bit fields), `heuristicTerms` (the sub-problem tables) and `search` (the A\*
-  loop).
-  - A state is one `uint64`: each robot's local cell number in its own bit field (as many bits
-    as its compartment needs, `layout.pack`/`unpack`). The start is 0 for every robot. A move is a
-    lookup in `next` per robot. States wider than 64 bits are refused with an error. Packing the
-    joint state into one integer is plain arithmetic, so the shared reference allows it.
-  - **Heuristic:** the maximum of exact distances of sub-problems. For every robot alone, and
-    for every pair of robots whose joint table has at most 4,096 entries (`pairLimit`), a backward
-    BFS over the (pair of) compartments gives the exact number of broadcasts until they stand on
-    shelters together (`pairDistances`, with each compartment's predecessor lists built once; −1
-    means never, and such states are pruned). A sub-problem
-    can never need more broadcasts than the whole, and one broadcast changes each sub-problem's
-    distance by at most 1. So the heuristic is admissible and consistent: the first goal state
-    taken from the queue is optimal, and A\* also terminates (with `ErrNoAnswer`) when no solution
-    exists. For a single robot the heuristic is exact.
-  - **Goal test:** a robot's own term is 0 exactly when it stands on a shelter, so h = 0 means
-    every robot is home. An entry sits in bucket f = g + h, so after the stale-entry check the
-    goal test is f = g; h is not computed again for the popped state. (Checked with a temporary
-    assertion h = f − g on every pop over all tests before it was relied on.)
-  - **Queue:** f = g + h is a small integer, so a bucket queue (a slice of stacks indexed by f)
-    replaces a heap. Within a bucket it is LIFO, so deeper states go first.
-  - **Costs:** the best g of every state reached so far in Go's built-in `map[uint64]int32`.
+  the oracle on the example and on random small regions. It refuses a region once it has seen more
+  than 2²⁰ states (`naiveStates`, `aoc.ErrUnsupported`), so it gives up on our input after about
+  half a second instead of running for many minutes.
+- **Reference** (`PartTwo`): **A\*** over the joint state packed into one `uint64` (each robot's
+  local cell in its own bit field; wider states are unsupported). Packing is plain arithmetic, so
+  the shared reference allows it.
+  - **Heuristic:** the maximum of exact distances of sub-problems: every robot alone, and every
+    pair of robots whose joint table has at most 4,096 entries (`pairLimit`), each from a backward
+    BFS; a sub-problem that can never finish prunes the state. A sub-problem can never need more
+    broadcasts than the whole, and one broadcast changes its distance by at most 1, so the
+    heuristic is admissible and consistent: the first goal state taken from the queue is optimal,
+    and A\* also terminates (with `ErrNoAnswer`) when no solution exists.
+  - **Goal test:** h = 0 exactly when every robot is home, so the goal test is f = g on the popped
+    entry, without computing h again. (Checked with a temporary assertion h = f − g on every pop
+    over all tests before it was relied on.)
+  - **Queue:** f is a small integer, so a bucket queue (LIFO within a bucket: deeper states first)
+    replaces a heap; the best g of every state is in Go's built-in map.
 
 This is the reference of the same-algorithm benchmark (`../../docs/algorithms.md`): A\* with LIFO
 buckets, the heuristic max(single robot, pair tables of size product ≤ 4,096), the default map.
@@ -114,11 +102,10 @@ For the "best per language" benchmark (`../../docs/algorithms.md` covers only th
 - **Part one:** best = reference (`PartOne`); its code did not change for the shared reference.
 - **Part two** (`PartTwoBest` in [`day10/best.go`](../day10/best.go)): the optimised part two from
   before 2026-12-19, restored as it was beside the reference: the same compartments, heuristic and
-  A\*, plus the two extras the reference dropped: identical compartments searched as one
-  (`bestDistinct`) and the costs of states of at most 22 bits in a dense `[]int32` indexed by the
-  state (`bestCosts`, sized by our input rather than by the puzzle), wider states in the map. Same
-  input contract as the reference (a shared compartment is `aoc.ErrUnsupported` in both, as the
-  helpers are shared). The tests run it in every part-two check, with `TestAcceptedAnswers/part2-best`.
+  A\*, plus the two extras the reference dropped: identical compartments searched as one and the
+  costs of states of at most 22 bits in a dense array (sized by our input rather than by the
+  puzzle). Same input contract as the reference, as the helpers are shared. The tests run it in
+  every part-two check, with `TestAcceptedAnswers/part2-best`.
 
 Go 1.27.5, Apple M4 Pro, real input, `-count 3`, load average 2.8–3.9 (other agents running), so
 **provisional**: reference 22.2 ms, 19 MB, 14,799 allocs; **best 7.8–7.9 ms**, 38 MB, 13,672 allocs
@@ -143,14 +130,19 @@ so **provisional**:
 | *example:* part two naive | 8.7–19 ms | 11 MB | 271,909 |
 | *example:* part two optimised | 0.26–1.0 ms | 4.7 MB | 1,156–2,945 |
 
-The two part-two rows were measured together, old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: the dense array and `distinct` took 8.0–8.3 ms in the same runs. The built-in map is about 2.7× slower, as the dense array's measurement had predicted for the region with large compartments; memory halves because no 4–16 MB arrays are zeroed. Part one is unchanged (0.12–0.16 ms).
+The reference row comes from old and new test binaries run alternately on 2026-12-19 (`-bench
+/optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so
+**provisional**; the dense array and `distinct` took 8.0–8.3 ms in the same runs. The built-in map
+is about 2.7× slower, as the dense array's measurement had predicted for the region with large
+compartments; memory halves because no 4–16 MB arrays are zeroed. Part one is unchanged
+(0.12–0.16 ms).
 
 The *example* rows are the same benchmarks run without the real input, as in CI (e.g. `AOC_DATA`
 pointing to a directory that holds only `examples/`).
 
-An earlier clean-up (`broadcastMoves` split into `packLayout`, `heuristicTerms` and `search`;
-successors into their own slice; predecessor lists built once per compartment instead of once per
-pair; the goal test f = g) halved the allocations at the same speed.
+An earlier clean-up (the search split into named pieces, predecessor lists built once per
+compartment instead of once per pair, the goal test f = g) halved the allocations at the same
+speed.
 
 Before the cap, the naive part two on the many-robot region alone was killed by `timeout 900`
 after 15 minutes (the string-keyed map had grown so large that the kernel was busy managing
@@ -180,7 +172,7 @@ naive versions' grid moves), the A\* loop with its `estimate`, `compartments` an
   compartments (part one 4, part two 2: they move as one), two robots that need opposite moves
   (part one 2, part two `ErrNoAnswer`), a region without robots (0), a grid without a wall border;
 - `ErrNoAnswer`: empty input, no shelter, a shelter only in another compartment; `ErrInput`: an
-  unknown tile; `ErrUnsupported`: two robots in one compartment (both parts, both versions);
+  unknown tile; `ErrUnsupported`: two robots in one compartment (both parts, every version);
 - `\r\n` and surrounding blank lines; a product over `int` (`aoc.ErrOverflow`);
 - 300 random inputs (`rand.NewPCG(2026, 10)`): 1–3 regions of 1–4 compartments. Each is a random
   maze (DFS spanning tree plus a few extra openings, so cycles occur) with one robot and usually
@@ -189,17 +181,17 @@ naive versions' grid moves), the A\* loop with its `estimate`, `compartments` an
   `ErrNoAnswer`);
 - 60 random regions of nine 2 × 2-room compartments (`rand.NewPCG(2026, 11)`): wide states and
   searches that exhaust the map without a solution, compared with the naive BFS too. Both random
-  tests also assert that the naive part two never refuses their inputs (it would
-  abstain, and the comparison would check nothing);
+  tests also assert that the naive part two never refuses their inputs (it would abstain, and the
+  comparison would check nothing);
 - the accepted answers on the real input (skipped without it).
 
 Breaking the optimised version on purpose (pair distances growing by 2 per step instead of 1)
 turned every test red.
 
-Benchmarks: `BenchmarkPartOne` and `BenchmarkPartTwo`, both versions each, on the real input (or the
-example without it). The naive part two refuses the real input (`naiveStates`), so it abstains
-there: `Bench` skips its sub-benchmark and leaves it out of the agreement check. On the example (CI)
-both versions run and must agree. `make bench-check` for day 10 takes about 1.7 s with the cap.
+Benchmarks: `BenchmarkPartOne` (naive, reference) and `BenchmarkPartTwo` (naive, reference, best)
+on the real input (or the example without it). The naive part two refuses the real input
+(`naiveStates`), so it abstains there: `Bench` skips its sub-benchmark and leaves it out of the
+agreement check. On the example (CI) every version runs and must agree. `make bench-check` for day 10 takes about 1.7 s with the cap.
 
 **Integer range.** Distances and region results are small. Only the product of the region results
 is large, and it is computed with `aoc.Mul` and an overflow check (`aoc.ErrOverflow`).

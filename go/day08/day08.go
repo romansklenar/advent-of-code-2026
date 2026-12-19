@@ -51,7 +51,7 @@ func PartOneNaive(input string) (string, error) {
 }
 
 // PartTwoNaive maps every password letter back to the seed like PartTwo, but finds the step that
-// wrote a position by walking the steps one by one (O(√p) per hop instead of a square root).
+// wrote a position by walking the steps one by one (O(√p) per hop instead of a binary search).
 func PartTwoNaive(input string) (string, error) { return solve(input, partTwoShift, letterAtLinear) }
 
 type params struct {

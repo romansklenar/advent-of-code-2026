@@ -38,7 +38,7 @@ This page keeps what is specific to Go.
 ## 2. Writing it from scratch again paid off
 
 - **Different algorithms again.** Day 11 counts forwards (Rust and Ruby go backwards over
-  74,860 intervals). Day 7 had to become a full linear system, because simple propagation finds
+  tens of thousands of intervals). Day 7 had to become a full linear system, because simple propagation finds
   one target but not the other on the real input. Day 12 found a narrower but checked model.
   Each independent solution also checks the others.
 - **The rules for agents worked**: an own naive version matching `data/answers.txt` first,
@@ -103,8 +103,9 @@ This page keeps what is specific to Go.
   day 5's overflow checks and digit buffers make the reference part two 2.4× slower than the old
   unchecked arithmetic on the same search. A third version needed one harness change: only the
   naive (first) version may abstain, not "every version but the last" (2026-12-19). Copying old
-  code into a second file has a trap: `best.go` sorts before `day09.go`, so its `init()` ran
-  before the tables it read were filled (day 9; fixed by building them in a variable initialiser).
+  code into a second file has a trap: package variables are initialised before any `init()`, so
+  day 9's best tables, built from a table that `day09.go`'s `init()` fills, came out empty (fixed
+  by building their own copy).
 - **Re-measure after every change that touches a measured day.** Adopting community ideas on
   days 2, 3 and 11 made the benchmark table stale within an hour; it was re-measured and the
   docs updated in the same commit series.

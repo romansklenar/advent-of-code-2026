@@ -25,8 +25,7 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
   four corners. O(H·W·min(H, W)).
 - **Part one, optimised** (`PartOne`): two trees in the same row, `s` apart, are the top side of a
   square exactly when the row `s` lower has trees in the same two columns. O(Σ k²) over the rows
-  with k trees each. This is the `dr = 0` case of part two's
-  search below, so both call the same helper, `squares(maxDrop)`: `PartOne` with `maxDrop = 0`,
+  with k trees each. This is the `dr = 0` case of part two's search below, so both call the same helper, `squares(maxDrop)`: `PartOne` with `maxDrop = 0`,
   `PartTwo` with the map height.
 - **Part two, naive** (`PartTwoNaive`): every ordered pair of trees `p → q` as a side, the other
   two corners are `p` and `q` moved by the side turned by 90° (`(dc, −dr)`), looked up in a
@@ -42,15 +41,16 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
 
 ## Best variant
 
-The code is unchanged since before the shared reference: the reference algorithm was already Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+The code is unchanged since before the shared reference: the reference algorithm was already
+Go's own, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language"
+benchmark uses the `optimised` sub-benchmarks.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem
--count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem -count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:
 
 | Version | Part one | Part two | Allocations |
 |---|---|---|---|
@@ -114,7 +114,7 @@ density) where the optimised versions must agree with the naive ones, and the ac
 the real input (skipped without it). Ending the column slice one cell early (`before[r·W+last]`
 instead of `+ 1`) turns the tests red.
 
-Integer range: the number of squares is below T² ≤ (H·W)², about 4 × 10⁸ for our map, so `int`
-(64-bit) is far from its limit. The prefix count is `int32` and holds tree counts up to T; `parse` refuses a map
-with more than 2³¹ − 1 trees (`aoc.ErrUnsupported`). That guard is not tested: such a map would
+Integer range: the number of squares is below T² ≤ (H·W)², so `int` (64-bit) is far from its
+limit for any map that fits in memory. The prefix count is `int32` and holds tree counts up to T;
+`parse` refuses a map with more than 2³¹ − 1 trees (`aoc.ErrUnsupported`). That guard is not tested: such a map would
 need gigabytes of input.

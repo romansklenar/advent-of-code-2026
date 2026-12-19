@@ -27,7 +27,7 @@ func PartOneNaive(input string) (string, error) { return naive(input, "SHOVEL") 
 // PartTwoNaive is PartOneNaive for X.
 func PartTwoNaive(input string) (string, error) { return naive(input, "X") }
 
-// An instruction is one linear equation per axis: Σ coef·location = rhs. "Z is between X and Y" is
+// equation is one instruction as a linear equation per axis: Σ coef·location = rhs. "Z is between X and Y" is
 // 2Z − X − Y = 0, "Y is dx,dy from X" is Y − X = (dx, dy), "X is at x,y" is X = (x, y). A name may
 // be described several times (each line is one more equation) and may refer to itself.
 type equation struct {
@@ -136,12 +136,9 @@ func pair(s string) (x, y int, ok bool) {
 }
 
 // naive is Gauss–Jordan elimination with math/big rationals over rows keyed by name: exact, so it
-// stays as the test oracle for the int64 reference (which reports an overflow instead). Each
-// equation is first reduced by the pivot rows found so far; if nothing is left it must read 0 = 0
-// (otherwise the instructions contradict each other), else one of its names becomes a new pivot
-// and is eliminated from every other pivot row. At the end each pivot row reads
-// pivot + Σ c·free = rhs, so a name is determined exactly when it is a pivot whose row has no free
-// names left. (Every solution of the system then gives it the same value.)
+// stays as the test oracle for the int64 reference (which reports an overflow instead). At the
+// end each pivot row reads pivot + Σ c·free = rhs, so a name is determined exactly when it is a
+// pivot whose row has no free names left.
 func naive(input, target string) (string, error) {
 	eqs, err := parse(input)
 	if err != nil {
@@ -215,18 +212,10 @@ func point(x, y *big.Rat) (string, error) {
 }
 
 // locate is the reference: elimination with lazy back-substitution (the scheme of the Ruby port,
-// shared by every port). Names are interned to columns; each pivot row is a short list of
-// (column, fraction) terms in insertion order, so the work never depends on map order.
-//
-//   - Forward: every new equation has all existing pivots substituted (substitutePivots), then
-//     a name with coefficient ±1 becomes its pivot if there is one (dividing by ±1 keeps integers
-//     integers), and the row is scaled so that coefficient is 1. Earlier rows are not touched.
-//   - An equation that reduces to 0 = 0 adds nothing; 0 = something else is a contradiction.
-//   - At the end only the target's row is brought up to date. A row mentions only names that
-//     were free when it was added; those that became pivots later are substituted from their own
-//     rows, which are first brought up to date in place, so every row is updated at most once.
-//
-// The fractions are checked int64 pairs: an overflow is aoc.ErrOverflow (unsupported).
+// shared by every port). Each new equation has the existing pivots substituted and gets a pivot;
+// earlier rows are not touched. Only the target's row is brought up to date at the end (see
+// substitutePivots). Terms stay in insertion order, so the work never depends on map order. The
+// fractions are checked int64 pairs: an overflow is aoc.ErrOverflow.
 func locate(input, target string) (string, error) {
 	eqs, err := parse(input)
 	if err != nil {

@@ -32,7 +32,7 @@ func PartTwo(input string) (string, error) {
 }
 
 // PartOneNaive is the first straightforward version: map-based graph, grid coordinates from
-// breadth-first distances to two adjacent corners.
+// breadth-first distances to two corners on one side.
 func PartOneNaive(input string) (int, error) { return middle(input, embedNaive) }
 
 // PartTwoNaive is part two on the naive embedding.

@@ -32,26 +32,19 @@ Repeated names on one line merge (`A between A and B` is A − B = 0). A name is
 on which names were chosen as pivots).
 
 - **Reference** (`locate`): the lazy scheme of the Ruby port, the reference of the same-algorithm
-  benchmark (`../../docs/algorithms.md`), with checked `int64` fractions. Names are interned to
-  columns; a row is a short slice of (column, fraction) terms in insertion order (so the work never
-  depends on map order) plus the right-hand side (x, y).
-  - **Forward:** every new equation has all existing pivots substituted (`substitutePivots`). If
-    nothing is left it must read 0 = 0 (otherwise: contradiction); else a name with coefficient
-    ±1 becomes its pivot if there is one (dividing by ±1 keeps integers integers, `makePivot`) and
-    the row is scaled to coefficient 1. Earlier rows are **not** touched.
-  - **Lazy back-substitution:** only the target's row is brought up to date at the end. A row
-    mentions only names that were free when it was added; those that became pivots later are
-    substituted from their own rows, which are first brought up to date **in place** (an explicit
-    stack, no recursion), so every row is updated at most once and the next reader finds it done.
-    This is what makes the scheme linear on an adversarial chain (the Ruby port measured it;
-    `TestLongChainStaysLinear` runs a 15,000-name chain here).
-  - Fractions are pairs of `int` reduced by gcd, with cross-cancelling before multiplying; every
-    product and difference goes through `aoc.Mul`/`aoc.Sub`, and an overflow (or the coordinate
-    `math.MinInt`, which has no positive counterpart) is `aoc.ErrOverflow`.
-- **Naive** (`naive`): textbook Gauss–Jordan with `math/big` rationals, rows as
-  `map[string]*big.Rat`; every new equation scans all pivot rows twice (to reduce it, and to
-  eliminate its pivot from them). Exact, so it stays as the test oracle: on inputs whose fractions
-  leave `int64` it answers where the reference reports the overflow (`TestHugeIntermediateValues`).
+  benchmark (`../../docs/algorithms.md`), with checked `int64` fractions.
+  - **Forward:** every new equation has all existing pivots substituted; if nothing is left it
+    must read 0 = 0 (otherwise: contradiction), else it gets a pivot, preferably a name with
+    coefficient ±1 so that integers stay integers. Earlier rows are **not** touched.
+  - **Lazy back-substitution:** only the target's row is brought up to date at the end, updating
+    the rows it depends on in place first, so every row is updated at most once. This makes the
+    scheme linear on an adversarial chain (the Ruby port measured it; `TestLongChainStaysLinear`
+    runs a 15,000-name chain here).
+  - An overflow of a fraction (or the coordinate `math.MinInt`, which has no positive
+    counterpart) is `aoc.ErrOverflow`.
+- **Naive** (`naive`): textbook Gauss–Jordan with `math/big` rationals; every new equation scans
+  all pivot rows twice. Exact, so it stays as the test oracle: on inputs whose fractions leave
+  `int64` it answers where the reference reports the overflow (`TestHugeIntermediateValues`).
 
 **What changed for the shared reference (2026-12-19).** Go's optimised version was an incremental
 Gauss–Jordan: a new pivot was eliminated at once from every earlier row that held it, found through
@@ -93,7 +86,11 @@ Go 1.27.5, Apple M4 Pro, real input, `go test -bench . -benchmem`:
 | incremental Gauss–Jordan, occurrence lists, `math/big` fallback (until 2026-12-19) | 405–425 µs | 405–425 µs | 472 kB | 3,897 |
 | **reference: lazy back-substitution, ±1 pivots** | **235–238 µs** | **237–256 µs** | 403 kB | 4,164 |
 
-The last two rows were measured together, old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: the incremental version took 366–396 µs in the same runs, so the lazy scheme is about a third faster on our input as well, besides being linear on the adversarial chain. A row is updated at most once, and no earlier row is touched when a pivot is added.
+The reference row comes from old and new test binaries run alternately on 2026-12-19 (`-bench
+/optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so
+**provisional**; the incremental version took 366–396 µs in the same runs (the 405–425 µs in the
+table is an earlier run), so the lazy scheme is about a third faster on our input as well, besides
+being linear on the adversarial chain.
 
 Both parts solve the same full system (the consistency check is global), so they cost the same.
 Earlier steps of the incremental version, measured under load: the parse error built only on

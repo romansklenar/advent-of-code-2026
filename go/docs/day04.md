@@ -38,27 +38,26 @@ period back accepts `r?g` with period 1. In both, `r` and `g` conflict.
   but each candidate is checked **class by class** (`offset, offset + p, offset + 2p, …`): a wrong
   `p` usually conflicts within the first few elements of the first classes, so it costs a handful
   of reads instead of `k·p`; no scratch memory, no modulo. The worst case is still O(n · answer).
-  Part two joins the lines in a `strings.Builder` (pre-grown to the input's length; `String()`
-  hands over its buffer without a copy, so still one allocation), and part one walks the lines
-  with `strings.SplitSeq` without building a slice of them (`strings.FieldsSeq` until the shared
-  contract). (An earlier `period` was generic
-  over `string | []byte` so that part two could pass a `[]byte`; the builder makes that
-  unnecessary at the same speed: 84–95 µs both ways in alternating runs, load ≈ 7.3–8.7.)
+  Part two joins the lines into one string (one allocation); part one allocates nothing. (An
+  earlier `period` generic over `string | []byte` was no faster: 84–95 µs both ways in
+  alternating runs, load ≈ 7.3–8.7.)
 
 For part one the barcodes are short, so both versions cost the same; the optimised one only drops
 the allocations. Part two (one long barcode) is where the class-by-class check matters.
 
 ## Best variant
 
-The shared reference changed only the input contract (lines instead of whitespace-separated fields, no barcode is an empty sum in part one), not the algorithm, so **best = reference** (`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised` sub-benchmarks.
+The shared reference changed only the input contract, not the algorithm, so **best = reference**
+(`PartOne`/`PartTwo`; no `best.go`). The "best per language" benchmark uses the `optimised`
+sub-benchmarks.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem -count 3`, load average ≈ 20–27 (other agents running in parallel), so
-**provisional**:
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem -count 3`, load average ≈ 20–27
+(other agents running in parallel), so **provisional**:
 
 | Version | Part one | Part two | Memory (one / two) | Allocations |
 |---|---|---|---|---|
@@ -79,8 +78,9 @@ Steps and rejected attempts:
   O(n log n) guaranteed. With the class-by-class check already at ≈ 0.1 ms, of which the search
   is only about a quarter (see below), it would not pay off.
 
-After the shared contract (lines instead of `strings.Fields`), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one
-71–79 µs (93–96 µs with `strings.FieldsSeq`), part two 98–107 µs (86–92 µs before), allocations
+After the shared contract (lines instead of `strings.Fields`), old and new test binaries run
+alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4
+while other agents worked, so **provisional**: part one 71–79 µs (93–96 µs with `strings.FieldsSeq`), part two 98–107 µs (86–92 µs before), allocations
 unchanged. Splitting on `\n` and trimming each line is cheaper than `FieldsSeq`'s whitespace
 scan for the many short barcodes of part one; part two pays the trim on every line before joining.
 
@@ -89,14 +89,10 @@ For comparison: Rust ≈ 44–56 µs / 24.7 µs, Ruby + YJIT 1.20 ms / 0.30 ms (
 
 ## Profiling
 
-Profiles of the optimised benchmarks (`go test ./day04 -bench /optimised -cpuprofile …
--memprofile …`, the same as `make profile DAY=04` but written to a temporary directory, since other
-agents profile in the same tree): flat, `strings.FieldsSeq` (splitting into lines) holds about
-33 % of the CPU samples, `validate` 12 % and the period search (`fitsByClass`, then
-still generic, both instantiations) about 25 %; the rest is the loops around them and the runtime. (Cumulatively
-`FieldsSeq` shows 73 %, because the loop body runs inside its iterator.) The heap profile: 99 %
-of the allocated bytes are part two's joined barcode. So splitting and checking the input cost
-more than the search itself.
+`make profile DAY=04` (optimised benchmarks, before the line-based parsing of the shared
+contract): splitting and validating the input took about 45 % of the CPU samples, the period
+search about 25 %; 99 % of the allocated bytes are part two's joined barcode. So reading the input
+costs more than the search itself.
 
 ## Tests
 

@@ -38,33 +38,21 @@ general rules need them (`aoc.Mul`/`aoc.Add` in every press).
 
 ## The Go solution
 
-Both versions parse the buttons once into a `button` struct: the kind, the operand A and for `[A]`
-the shift 10^digits (checked), for `[A->B]` the two digit strings, and the operand as written (for
-the naive string versions).
-
 - **Reference part one** (`PartOne`): level-by-level expansion with the built-in set
-  (`map[int]struct{}`), so a value reached by several sequences is expanded only once, and the
-  presses are checked integer arithmetic (`press`): append = `v·shift + A`, multiply and divide;
-  `[oct]` writes the octal digits into a stack buffer (`strconv.AppendInt`) and reads them back as
-  a decimal number, `[A->B]` writes the decimal digits into a stack buffer, replaces left to right
-  into a second one and reads the result back, both with overflow checks and without allocating.
+  (`map[int]struct{}`), so a value reached by several sequences is expanded only once; every press
+  is checked integer arithmetic (`press`, no allocation).
 - **Reference part two** (`PartTwo`): breadth-first search over the at most 10,000 values with
   `[10000]bool` as the visited set (the puzzle bounds the domain, so the dense array is part of the
-  shared reference) and the same `press`; the sum is taken as values leave the queue. O(V·b) for V
-  reachable values and b buttons.
+  shared reference) and the same `press`. O(V·b) for V reachable values and b buttons.
 - **Naive part one** (`PartOneNaive`): recursion over every sequence of up to three presses
-  (1 + b + b² + b³ calls for b buttons) on the display as a **string**: appending is concatenation
-  of the operand as written, `[A->B]` is `strings.ReplaceAll` (which also replaces left to right
-  without overlaps), `[oct]` is `strconv.FormatInt(v, 8)`; leading zeros are trimmed and
-  `strconv.Atoi` reports a value beyond `int64`. It tries the same presses as the reference (every
-  value reachable in at most two presses, with every button), so both report an overflow on the
-  same inputs.
-- **Naive part two**: breadth-first search over displays as strings with a `map[int]bool`.
+  (1 + b + b² + b³ calls for b buttons) on the display as a **string** (`pressString`: concatenation,
+  `strings.ReplaceAll`, `strconv.FormatInt(v, 8)`). It tries the same presses as the reference, so
+  both report an overflow on the same inputs.
+- **Naive part two** (`PartTwoNaive`): breadth-first search over displays as strings with a
+  `map[int]bool`.
 
-What changed for the shared contract: the general `[A->B]` (the old arithmetic digit-by-digit
-replacement handled one digit only), leading-zero operands with their own shift, and overflow
-checks in every press. The search itself (levels with a set, BFS over 10,000 with a `bool` array)
-was already the reference.
+For the shared contract only the presses changed (general `[A->B]`, leading-zero operands with
+their own shift, overflow checks); the searches were already the reference.
 
 ## Best variant
 
@@ -73,8 +61,8 @@ the shared reference, restored for the "best per language" benchmark. The same s
 reference (levels with a set; BFS over 10,000 values with a `bool` array), but with the narrower
 contract of that time: canonical operands of one to four digits, single-digit `[A->B]`, at least
 one button (none is `aoc.ErrNoAnswer`); anything else is `aoc.ErrInput`. Within those bounds part
-one stays below 10¹³, so every press is unchecked arithmetic, and `[A->B]` rewrites the digits
-arithmetically instead of through two stack buffers. The tests run it on the examples, the
+one stays below 10¹³, so every press is unchecked arithmetic, and `[A->B]` rewrites one digit
+arithmetically. The tests run it on the examples, the
 whitespace and malformed-input cases, its own contract's edge cases, random buttons inside that
 contract (against naive and reference) and `TestAcceptedAnswers` (`part1-best`, `part2-best`).
 
@@ -96,19 +84,17 @@ agents running in parallel), so **provisional** (the version before the shared c
 | naive: strings + map | 20.7 µs, 198 allocs | 2.78 ms, 1.44 MB, 74,003 allocs |
 | **optimised:** arithmetic, dedup per level / bool array | **5.5 µs**, 28 allocs | **0.32 ms**, 84 kB, 6 allocs |
 
-Later the `button` struct lost two fields that only repeated the operand as text for the naive
-versions (64 → 32 bytes per button): the slice of buttons grows with one allocation fewer and
-the hot `press` loop reads less memory. Alternating runs of the old and new code (load ≈ 6.6–7.0):
-optimised part one 4.85 → 4.48 µs (27 allocs), part two 293 → 256 µs (83 kB, 5 allocs); naive
-18.1 → 18.3 µs and 2.53 → 2.61 ms (it now formats the operands with `strconv.Itoa` per press).
+Later the old `button` struct shrank from 64 to 32 bytes (the code now in `best.go`): one
+allocation fewer and less memory read in the hot `press` loop. Alternating runs of the old and new
+code (load ≈ 6.6–7.0): optimised part one 4.85 → 4.48 µs (27 allocs), part two 293 → 256 µs (83 kB,
+5 allocs).
 
 After the shared contract (general `[A->B]`, leading-zero operands, overflow checks in every press),
 measured on 2026-12-19 at a load average of about 3.5: part one 5.2–5.3 µs (28 allocations), part
 two 0.70–0.71 ms (84 kB, 6 allocations); the version before took 4.3–4.4 µs and 0.25 ms in an
-alternating run at a higher load. Part two is about 2.8× slower: a replacement now writes the
-decimal digits into a buffer and reads them back (`strconv.AppendInt`, a byte comparison per
-position, a checked digit reader) instead of rewriting one digit arithmetically. A first version
-of the digit reader used `aoc.Mul`/`aoc.Add` per digit (a division per check) and let the queue
+alternating run at a higher load. Part two is about 2.8× slower: a replacement now goes through
+the decimal digits and a checked digit reader instead of rewriting one digit arithmetically. A
+first version of the digit reader used `aoc.Mul`/`aoc.Add` per digit (a division per check) and let the queue
 grow from one element: 0.83 ms and 262 kB; a bound check against `math.MaxInt` and the queue
 pre-sized to 10,000 again gave the numbers above.
 
@@ -147,17 +133,15 @@ both simpler and not slower, so both parts keep their own search.
 
 `make profile DAY=05`:
 
-- **CPU** (before the shared contract): a third of the samples are the runtime (`runtime.kevent`,
-  `madvise`: garbage collection of the naive versions' strings and maps). Of our code, `PartTwo` +
-  `press` lead (every reachable value times every button), then the naive `pressString` with
-  `strconv.Atoi` and `mapassign_fast64`.
-- **Heap** (`alloc_space`): `PartOne`'s set and level slices are the largest allocator per byte
-  because it runs most often; the naive part two allocates a string per press (`FormatInt`,
-  concatenation) and its map; the optimised part two only its 80 kB queue.
+- **CPU** (before the shared contract, so the code now in `best.go`): a third of the samples are
+  the runtime (garbage collection of the naive versions' strings and maps); of our code, part two's
+  `press` leads, then the naive `pressString` and `mapassign_fast64`.
+- **Heap** (`alloc_space`): part one's set and level slices; the naive part two allocates a string
+  per press and its map; the optimised part two only its 80 kB queue.
 
 ## Tests
 
-`go test ./day05 -v`: the example (both parts, both versions), single buttons with hand-computed
+`go test ./day05 -v`: the example (both parts, every version), single buttons with hand-computed
 sums (appending to 0, `[0]`, multiplying 0, backspace on one digit, `[0->8]` on 0, a multi-digit
 operand, a part-two press that would need a fifth digit), every button value quoted in the
 statement and our own rules (leading zeros, multi-digit replacements) through both `press` and

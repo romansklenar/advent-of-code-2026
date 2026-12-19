@@ -140,7 +140,7 @@ func TestNaiveRefusesToGrowHugeStrings(t *testing.T) {
 	input := passwordInput("ab", start, 2)
 	aoctest.One("naive", PartOneNaive).ExpectErr(t, input, aoc.ErrUnsupported)
 	// The optimised and best versions answer (the naive one abstains); the linear walk is the
-	// reference.
+	// oracle.
 	want := string([]byte{letterAtLinear("ab", start-1), letterAtLinear("ab", start)})
 	partOneAll.Expect(t, input, want)
 }

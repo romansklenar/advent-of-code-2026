@@ -20,7 +20,7 @@ var (
 )
 
 // atDepth lists every version with n expansions instead of the puzzle's eight, the brute force
-// (walking the expanded floor plan) first as the reference. Only small n fit the brute force.
+// (walking the expanded floor plan) first as the oracle. Only small n fit the brute force.
 func atDepth(n int) aoctest.Versions[int] {
 	return aoctest.Versions[int]{
 		aoctest.V("brute force", func(in string) (int, error) { return bruteForce(in, n) }),

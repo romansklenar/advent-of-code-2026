@@ -331,7 +331,7 @@ func parseEdges(input string, singleLoop bool) (b *edgeBoard, ok bool, err error
 	return b, true, nil
 }
 
-// rows reads the board's rows (both versions). Blank lines and whitespace around the board and
+// rows reads the board's rows (reference and naive). Blank lines and whitespace around the board and
 // around each row, and \r\n, are tolerated; a blank line inside the board is a row of the wrong
 // length. Tiles other than # . | - F 7 L J are malformed. No board at all is no rows.
 func rows(input string) ([]string, error) {

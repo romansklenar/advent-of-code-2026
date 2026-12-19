@@ -66,21 +66,20 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
       Its sub-benchmark keeps the name `optimised` (the cross-language scripts look for it).
     - **Best** (`PartOneBest`/`PartTwoBest` in `dayNN/best.go`): the port's fastest solution, for
       the "best per language" benchmark: the optimised code from before the reference rewrite
-      (commit `90e72ff`), restored with its helpers prefixed `best`; it shares only what is
-      unchanged or harmless (day 8's and day 10's parsing and helpers, so day 10's shared
-      compartment is now `aoc.ErrUnsupported` there too; day 9 builds its tables without `init()`). The cross-cutting
-      restrictions of `docs/algorithms.md` (no dense arrays sized by our input, no `math/big`, …)
-      do not apply to it, and it may keep the narrower input contract it had then (each day's doc
-      says which). Where best would equal the reference (days 1–4, 6, 7 and 11, day 10 part one) there
-      is no best code for that part and the day's doc says best = reference; the old code of days 6
-      and 7 was measured and was not faster.
+      (commit `90e72ff`), with its own helpers prefixed `best` and the day's unchanged helpers
+      shared. The cross-cutting restrictions of `../docs/algorithms.md` (no dense arrays sized by
+      our input, no `math/big`, …) do not apply to it, and it may keep the narrower input contract
+      it had then (each day's doc says which). Where best would equal the reference (days 1–4, 6,
+      7 and 11, day 10 part one) there is no best code for that part and the day's doc says best =
+      reference; the old code of days 6 and 7 was measured and was not faster.
     - **Naive** (`PartOneNaive`/`PartTwoNaive`): the first straightforward version, the oracle that
       tests and benchmarks compare the others with. Parts that already run well under a
       millisecond are not micro-optimised. Exception: day 11 part one is a plain simulation with no
       naive twin.
   - Helpers stay unexported; a day needs nothing outside its package except `internal/aoc`.
 - `dayNN/dayNN_test.go`: the examples, edge cases, a seeded random naive == optimised check,
-  `TestAcceptedAnswers` and one `Benchmark` per part (day 12 adds `BenchmarkNoExpansion` for its brute-force oracle). The versions of a part are listed once,
+  `TestAcceptedAnswers` and one `Benchmark` per part (day 12 adds `BenchmarkNoExpansion` for its
+  brute-force oracle). The versions of a part are listed once,
   `partOne := aoctest.NaiveAndOptimised(PartOneNaive, PartOne)` (plus
   `partOneAll := partOne.With("best", PartOneBest)` where a day has a best variant), then
   `partOne.Expect(t, input, want)`, `partOne.ExpectErr(t, input, aoc.ErrNoAnswer)`,
@@ -100,15 +99,13 @@ learnt: [`docs/lessons.md`](docs/lessons.md).
 - `internal/aoctest`: the shared assertions above (the first of several versions, the naive one,
   abstains instead of failing when it returns `aoc.ErrUnsupported`, so a naive search that
   refuses the real input does not need special cases), `With` to add a version (best),
-  `aoctest.One` for a single version, `RealInput`, `AnswerNamed` for best's accepted-answer
-  subtest, and
-  `aoctest.Answer`, which checks one part as
+  `aoctest.One` for a single version, `RealInput`, and `aoctest.Answer`, which checks one part as
   the subtest `TestAcceptedAnswers/partP` and skips it when its input or accepted answer is
-  missing (CI has no inputs).
+  missing (CI has no inputs), and `AnswerNamed` for best.
 - `cmd/solve`: the one registry of days (a line per day); `-part P` solves one part only.
 - `cmd/cold`: runs a command repeatedly and prints its median whole-process time.
-- `docs/dayNN.md`: the task in our own words (never the puzzle text), the approach, optimisations
-  with measurements (rejected ones too), tests and profiling. `docs/lessons.md`: what Go taught us.
+- `docs/dayNN.md`: the task in our own words (never the puzzle text), the approach, the best
+  variant, optimisations with measurements (rejected ones too), tests and profiling. `docs/lessons.md`: what Go taught us.
 
 Adding a day touches only `dayNN/`, `docs/dayNN.md` and its line in `cmd/solve`.
 
