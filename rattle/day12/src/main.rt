@@ -1,0 +1,486 @@
+#![dialect(Rust)]
+
+//! Day 12: Unfathomable Workshop. Rooms expand recursively into an astronomically large maze;
+//! part one asks for the fewest steps from its left column to its right column.
+//!
+//! Each mundane room is an n x n tile with one door in the middle of each side. A block of level
+//! k is an n x n grid of level k-1 blocks (level 0: a tile). If every block keeps the property of
+//! a tile, namely that only the middle port of each side leads anywhere else, a block of any level
+//! is described by a 4 x 4 matrix of distances between its four middle ports, computed from the
+//! matrices one level down. The solution checks that property at every level and refuses the
+//! input otherwise.
+
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+use std::collections::HashMap;
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer: no path from the left column to the right one.
+    NoAnswer,
+    /// A malformed input: an unknown room name, a missing room or a bad diagram.
+    Input(String),
+    /// A well-formed input beyond the documented limits (see the module comment).
+    Unsupported(String),
+}
+
+/// The room the workshop starts with, deployed in recursive mode.
+const START: char = 'T';
+/// The number of recursive expansions in part one.
+const EXPANSIONS: usize = 8;
+/// An unreachable port.
+const INF: u64 = u64::MAX;
+
+/// Sides, in the order used for the 4 x 4 port matrices.
+const UP: usize = 0;
+const LEFT: usize = 1;
+const RIGHT: usize = 2;
+const DOWN: usize = 3;
+
+struct Room {
+    name: char,
+    /// The recursive diagram: room names, `n` rows of `n` characters.
+    grid: Vec<Vec<char>>,
+    /// The mundane diagram: `#` and `.`, `n` rows of `n` characters.
+    tile: Vec<Vec<u8>>,
+}
+
+struct Schematic {
+    n: usize,
+    rooms: Vec<Room>,
+    index: HashMap<char, usize>,
+}
+
+/// The room name of a header line such as `Room "T":`.
+fn header(line: &str) -> Option<char> {
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() == 9 && line.starts_with("Room \"") && line.ends_with("\":") {
+        Some(chars[6])
+    } else {
+        None
+    }
+}
+
+fn parse(input: &str) -> Result<Schematic, Error> {
+    let mut names: Vec<char> = Vec::new();
+    let mut bodies: Vec<Vec<String>> = Vec::new();
+    for line in input.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(name) = header(line) {
+            names.push(name);
+            bodies.push(Vec::new());
+        } else if let Some(body) = bodies.last_mut() {
+            body.push(line.to_string());
+        } else {
+            return Err(Error::Input(format!("text before the first room: {line:?}")));
+        }
+    }
+    if names.is_empty() {
+        return Err(Error::Input("no rooms".to_string()));
+    }
+    let n = bodies[0].len() / 2;
+    if n < 3 || n % 2 == 0 {
+        return Err(Error::Unsupported(format!(
+            "rooms must have an odd size of at least 3, not {n}"
+        )));
+    }
+    let mut rooms = Vec::new();
+    let mut index = HashMap::new();
+    for i in 0..names.len() {
+        let name = names[i];
+        let body = &bodies[i];
+        if body.len() != 2 * n {
+            return Err(Error::Input(format!("room {name:?} is not two {n} x {n} diagrams")));
+        }
+        let mut grid = Vec::new();
+        let mut tile = Vec::new();
+        for (row, line) in body.iter().enumerate() {
+            let chars: Vec<char> = line.chars().collect();
+            if chars.len() != n {
+                return Err(Error::Input(format!("room {name:?}: row {line:?} is not {n} wide")));
+            }
+            if row < n {
+                grid.push(chars);
+            } else {
+                let mut cells = Vec::new();
+                for c in chars {
+                    match c {
+                        '#' => cells.push(b'#'),
+                        '.' => cells.push(b'.'),
+                        _ => return Err(Error::Input(format!("room {name:?}: bad cell {c:?}"))),
+                    }
+                }
+                tile.push(cells);
+            }
+        }
+        if index.insert(name, rooms.len()).is_some() {
+            return Err(Error::Input(format!("room {name:?} appears twice")));
+        }
+        rooms.push(Room { name, grid, tile });
+    }
+    for room in &rooms {
+        for row in &room.grid {
+            for c in row {
+                if !index.contains_key(c) {
+                    return Err(Error::Input(format!("room {:?} names unknown room {c:?}", room.name)));
+                }
+            }
+        }
+    }
+    Ok(Schematic { n, rooms, index })
+}
+
+/// The cell of the door on `side` of an n x n tile.
+fn door(n: usize, side: usize) -> (usize, usize) {
+    let mid = n / 2;
+    match side {
+        UP => (0, mid),
+        LEFT => (mid, 0),
+        RIGHT => (mid, n - 1),
+        _ => (n - 1, mid),
+    }
+}
+
+/// Port distances of a mundane tile, after checking that its only border openings are the four
+/// middle doors.
+fn tile_matrix(room: &Room, n: usize) -> Result<[[u64; 4]; 4], Error> {
+    let t = &room.tile;
+    for i in 0..n {
+        for &(r, c) in &[(0, i), (n - 1, i), (i, 0), (i, n - 1)] {
+            let is_door = i == n / 2;
+            let open = t[r][c] == b'.';
+            if open != is_door {
+                return Err(Error::Unsupported(format!(
+                    "room {:?}: the only border openings must be the middle of each side",
+                    room.name
+                )));
+            }
+        }
+    }
+    let mut m = [[INF; 4]; 4];
+    for from in 0..4 {
+        let mut dist = vec![vec![INF; n]; n];
+        let mut queue = std::collections::VecDeque::new();
+        let (r0, c0) = door(n, from);
+        dist[r0][c0] = 0;
+        queue.push_back((r0, c0));
+        while let Some((r, c)) = queue.pop_front() {
+            let d = dist[r][c];
+            let mut next = Vec::new();
+            if r > 0 {
+                next.push((r - 1, c));
+            }
+            if r + 1 < n {
+                next.push((r + 1, c));
+            }
+            if c > 0 {
+                next.push((r, c - 1));
+            }
+            if c + 1 < n {
+                next.push((r, c + 1));
+            }
+            for (nr, nc) in next {
+                if t[nr][nc] == b'.' && dist[nr][nc] == INF {
+                    dist[nr][nc] = d + 1;
+                    queue.push_back((nr, nc));
+                }
+            }
+        }
+        for to in 0..4 {
+            let (r, c) = door(n, to);
+            m[from][to] = dist[r][c];
+        }
+    }
+    Ok(m)
+}
+
+fn find(parent: &mut Vec<usize>, x: usize) -> usize {
+    let mut root = x;
+    while parent[root] != root {
+        root = parent[root];
+    }
+    let mut y = x;
+    while parent[y] != root {
+        let next = parent[y];
+        parent[y] = root;
+        y = next;
+    }
+    root
+}
+
+/// Port distances of a block made of an n x n grid of child blocks with the given matrices.
+/// Node `(r * n + c) * 4 + side` is the port on `side` of the child at row `r`, column `c`.
+fn block_matrix(name: char, children: &[Vec<[[u64; 4]; 4]>], n: usize) -> Result<[[u64; 4]; 4], Error> {
+    let nodes = n * n * 4;
+    let mut adj: Vec<Vec<(usize, u64)>> = vec![Vec::new(); nodes];
+    let mut parent: Vec<usize> = (0..nodes).collect();
+    let mut edge = |adj: &mut Vec<Vec<(usize, u64)>>, a: usize, b: usize, w: u64| {
+        adj[a].push((b, w));
+        adj[b].push((a, w));
+        let ra = find(&mut parent, a);
+        let rb = find(&mut parent, b);
+        parent[ra] = rb;
+    };
+    for r in 0..n {
+        for c in 0..n {
+            let base = (r * n + c) * 4;
+            let m = &children[r][c];
+            for a in 0..4 {
+                for b in (a + 1)..4 {
+                    if m[a][b] != INF {
+                        edge(&mut adj, base + a, base + b, m[a][b]);
+                    }
+                }
+            }
+            if c + 1 < n {
+                edge(&mut adj, base + RIGHT, (r * n + c + 1) * 4 + LEFT, 1);
+            }
+            if r + 1 < n {
+                edge(&mut adj, base + DOWN, ((r + 1) * n + c) * 4 + UP, 1);
+            }
+        }
+    }
+    // The ports on the border of this block, and the four middle ones.
+    let mid = n / 2;
+    let mut border = Vec::new();
+    for i in 0..n {
+        border.push((i * 4 + UP, i == mid));
+        border.push(((i * n) * 4 + LEFT, i == mid));
+        border.push(((i * n + n - 1) * 4 + RIGHT, i == mid));
+        border.push((((n - 1) * n + i) * 4 + DOWN, i == mid));
+    }
+    let mut roots = Vec::new();
+    for &(node, _) in &border {
+        roots.push(find(&mut parent, node));
+    }
+    for i in 0..border.len() {
+        if border[i].1 {
+            continue;
+        }
+        for j in 0..border.len() {
+            if i != j && roots[i] == roots[j] {
+                return Err(Error::Unsupported(format!(
+                    "a block of room {name:?} links a border port other than a side's middle"
+                )));
+            }
+        }
+    }
+    let ports = [
+        mid * 4 + UP,
+        (mid * n) * 4 + LEFT,
+        (mid * n + n - 1) * 4 + RIGHT,
+        ((n - 1) * n + mid) * 4 + DOWN,
+    ];
+    let mut m = [[INF; 4]; 4];
+    for from in 0..4 {
+        let mut dist = vec![INF; nodes];
+        let mut heap = BinaryHeap::new();
+        dist[ports[from]] = 0;
+        heap.push(Reverse((0u64, ports[from])));
+        while let Some(Reverse((d, node))) = heap.pop() {
+            if d > dist[node] {
+                continue;
+            }
+            for &(next, w) in &adj[node] {
+                let nd = match d.checked_add(w) {
+                    Some(v) => v,
+                    None => return Err(Error::Unsupported("a distance overflows u64".to_string())),
+                };
+                if nd < dist[next] {
+                    dist[next] = nd;
+                    heap.push(Reverse((nd, next)));
+                }
+            }
+        }
+        for to in 0..4 {
+            m[from][to] = dist[ports[to]];
+        }
+    }
+    Ok(m)
+}
+
+/// The fewest steps across the workshop after `expansions` recursive expansions.
+fn fewest_steps(input: &str, expansions: usize) -> Result<u64, Error> {
+    let s = parse(input)?;
+    let n = s.n;
+    let start = match s.index.get(&START) {
+        Some(&i) => i,
+        None => return Err(Error::Input(format!("no room {START:?}"))),
+    };
+    // The final map is a block of level `expansions + 1`. Which rooms occur at each level?
+    let top = expansions + 1;
+    let mut needed: Vec<Vec<bool>> = vec![vec![false; s.rooms.len()]; top + 1];
+    needed[top][start] = true;
+    let mut level = top;
+    while level > 0 {
+        for i in 0..s.rooms.len() {
+            if needed[level][i] {
+                for row in &s.rooms[i].grid {
+                    for c in row {
+                        needed[level - 1][s.index[c]] = true;
+                    }
+                }
+            }
+        }
+        level -= 1;
+    }
+    // Port matrices, bottom up.
+    let mut matrices: Vec<[[u64; 4]; 4]> = vec![[[INF; 4]; 4]; s.rooms.len()];
+    for i in 0..s.rooms.len() {
+        if needed[0][i] {
+            matrices[i] = tile_matrix(&s.rooms[i], n)?;
+        }
+    }
+    for level in 1..=top {
+        let mut next = vec![[[INF; 4]; 4]; s.rooms.len()];
+        for i in 0..s.rooms.len() {
+            if !needed[level][i] {
+                continue;
+            }
+            let mut children = Vec::new();
+            for row in &s.rooms[i].grid {
+                let mut line = Vec::new();
+                for c in row {
+                    line.push(matrices[s.index[c]]);
+                }
+                children.push(line);
+            }
+            next[i] = block_matrix(s.rooms[i].name, &children, n)?;
+        }
+        matrices = next;
+    }
+    match matrices[start][LEFT][RIGHT] {
+        INF => Err(Error::NoAnswer),
+        steps => Ok(steps),
+    }
+}
+
+fn part_one(input: &str) -> Result<u64, Error> {
+    fewest_steps(input, EXPANSIONS)
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    match part_one(&input) {
+        Ok(value) => println!("12 1 {value}"),
+        Err(error) => {
+            eprintln!("12 1 error: {error:?}");
+            std::process::exit(1);
+        }
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "Room \"T\":
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+Room \"t\":
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+Room \"9\":
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+Room \"2\":
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##
+";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(19472200));
+}
+
+#[test]
+fn example_without_expansions() {
+    // Room T's diagram deployed directly: the 25 x 25 map of the puzzle.
+    assert_eq!(fewest_steps(EXAMPLE, 0), Ok(40));
+}
+
+#[cfg(test)]
+const CORRIDOR: &str = "Room \"T\":\nXXX\nTTT\nXXX\n#.#\n...\n#.#\n\nRoom \"X\":\nXXX\nXXX\nXXX\n#.#\n.#.\n#.#\n";
+
+#[test]
+fn a_straight_corridor() {
+    // Only the middle row of each block is open, a straight line 3^(k+2) cells wide.
+    assert_eq!(fewest_steps(CORRIDOR, 0), Ok(8));
+    assert_eq!(fewest_steps(CORRIDOR, 2), Ok(80));
+}
+
+#[test]
+fn a_block_open_beyond_its_middle_ports_is_refused() {
+    // Every tile is a cross: the block's border ports all connect to each other.
+    let open = "Room \"T\":\nTTT\nTTT\nTTT\n#.#\n...\n#.#\n";
+    assert!(matches!(fewest_steps(open, 0), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn no_way_across() {
+    let closed = "Room \"T\":\nTTT\nTTT\nTTT\n#.#\n.#.\n#.#\n";
+    assert_eq!(fewest_steps(closed, 1), Err(Error::NoAnswer));
+}
+
+#[test]
+fn malformed_and_unsupported_input() {
+    assert!(matches!(part_one(""), Err(Error::Input(_))));
+    assert!(matches!(part_one("Room \"T\":\nTTx\nTTT\nTTT\n#.#\n...\n#.#\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("Room \"t\":\nttt\nttt\nttt\n#.#\n...\n#.#\n"), Err(Error::Input(_))));
+    // An off-centre door.
+    assert!(matches!(part_one("Room \"T\":\nTTT\nTTT\nTTT\n#.#\n..#\n#..\n"), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    let crlf = CORRIDOR.replace('\n', "\r\n");
+    assert_eq!(fewest_steps(&format!("\r\n{crlf}\r\n\r\n"), 0), Ok(8));
+}
