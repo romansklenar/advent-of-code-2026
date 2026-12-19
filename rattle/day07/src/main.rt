@@ -2,9 +2,9 @@
 
 //! Day 7: Lava Flows. Named 2D locations are given absolutely, as an offset from another location,
 //! or as the midpoint of two others. Part one: where is `SHOVEL`? Part two: where is `X`?
-//! Every statement is a linear relation, so each one can be solved for any single unknown
-//! location once the others are known (also backwards: an offset from a known location, or the
-//! far end of a midpoint). Repeating that until nothing changes resolves the wanted location.
+//! Every statement is a linear equation over the locations, so the statements are reduced one by
+//! one into a sparse Gauss-Jordan system over exact fractions; a location is determined when its
+//! pivot row has no other unknown left.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -61,12 +61,13 @@ impl Frac {
         Ok(Frac { num, den })
     }
 
-    fn add(self, other: Frac) -> Result<Frac, Error> {
+    /// `self - other`.
+    fn sub(self, other: Frac) -> Result<Frac, Error> {
         let g = gcd(self.den, other.den);
         let left = self.num.checked_mul(other.den / g).ok_or_else(overflow)?;
         let right = other.num.checked_mul(self.den / g).ok_or_else(overflow)?;
         let den = (self.den / g).checked_mul(other.den).ok_or_else(overflow)?;
-        Frac::new(left.checked_add(right).ok_or_else(overflow)?, den)
+        Frac::new(left.checked_sub(right).ok_or_else(overflow)?, den)
     }
 
     fn mul(self, other: Frac) -> Result<Frac, Error> {
@@ -77,50 +78,87 @@ impl Frac {
         let den = (self.den / g2).checked_mul(other.den / g1).ok_or_else(overflow)?;
         Frac::new(num, den)
     }
-
-    fn scale(self, factor: i64) -> Result<Frac, Error> {
-        Frac::new(self.num.checked_mul(factor).ok_or_else(overflow)?, self.den)
-    }
-
-    fn halve(self) -> Result<Frac, Error> {
-        Frac::new(self.num, self.den.checked_mul(2).ok_or_else(overflow)?)
-    }
 }
 
 type Point = (Frac, Frac);
 
-fn add(a: Point, b: Point) -> Result<Point, Error> {
-    Ok((a.0.add(b.0)?, a.1.add(b.1)?))
+/// One linear equation: the sum of `coefficient * location` over `terms` equals `rhs`. The terms
+/// are sorted by location and have no zero coefficient. x and y share the coefficients, so the
+/// right-hand side is a point.
+struct Row {
+    terms: Vec<(usize, Frac)>,
+    rhs: Point,
 }
 
-/// `a - b`.
-fn sub(a: Point, b: Point) -> Result<Point, Error> {
-    Ok((a.0.add(b.0.scale(-1)?)?, a.1.add(b.1.scale(-1)?)?))
+impl Row {
+    fn coefficient(&self, location: usize) -> Option<Frac> {
+        self.terms.iter().find(|t| t.0 == location).map(|t| t.1)
+    }
+
+    /// `self - factor * other`, merging the two sorted term lists.
+    fn subtract(&self, factor: Frac, other: &Row) -> Result<Row, Error> {
+        let zero = Frac::int(0);
+        let mut terms = Vec::with_capacity(self.terms.len() + other.terms.len());
+        let (mut i, mut j) = (0, 0);
+        loop {
+            let (location, value) = match (self.terms.get(i), other.terms.get(j)) {
+                (Some(&(a, va)), Some(&(b, _))) if a < b => {
+                    i += 1;
+                    (a, va)
+                }
+                (Some(&(a, va)), Some(&(b, vb))) if a == b => {
+                    i += 1;
+                    j += 1;
+                    (a, va.sub(vb.mul(factor)?)?)
+                }
+                (_, Some(&(b, vb))) => {
+                    j += 1;
+                    (b, zero.sub(vb.mul(factor)?)?)
+                }
+                (Some(&(a, va)), None) => {
+                    i += 1;
+                    (a, va)
+                }
+                (None, None) => break,
+            };
+            if value != zero {
+                terms.push((location, value));
+            }
+        }
+        let (x, y) = other.rhs;
+        let rhs = (self.rhs.0.sub(x.mul(factor)?)?, self.rhs.1.sub(y.mul(factor)?)?);
+        Ok(Row { terms, rhs })
+    }
+
+    /// The row divided by `c`.
+    fn divide(&self, c: Frac) -> Result<Row, Error> {
+        let inverse = Frac::new(c.den, c.num)?;
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for &(location, value) in &self.terms {
+            terms.push((location, value.mul(inverse)?));
+        }
+        Ok(Row { terms, rhs: (self.rhs.0.mul(inverse)?, self.rhs.1.mul(inverse)?) })
+    }
 }
 
-fn midpoint(a: Point, b: Point) -> Result<Point, Error> {
-    let sum = add(a, b)?;
-    Ok((sum.0.halve()?, sum.1.halve()?))
-}
-
-/// The far end `b` of a midpoint `m` of `a` and `b`: `2m - a`.
-fn far_end(m: Point, a: Point) -> Result<Point, Error> {
-    sub((m.0.scale(2)?, m.1.scale(2)?), a)
-}
-
-/// One statement, with locations as indices.
-enum Statement {
-    At(usize, Point),
-    /// `Offset(z, base, d)`: `z = base + d`.
-    Offset(usize, usize, Point),
-    /// `Between(z, a, b)`: `z` is the midpoint of `a` and `b`.
-    Between(usize, usize, usize),
+/// An equation from integer terms: sorted by location, repeated locations merged ("A is between
+/// A and B" is `A - B = 0`), zero coefficients dropped.
+fn equation(mut terms: Vec<(usize, i64)>, rhs: (i64, i64)) -> Row {
+    terms.sort();
+    let mut merged: Vec<(usize, Frac)> = Vec::new();
+    for (location, c) in terms {
+        match merged.last_mut() {
+            Some(last) if last.0 == location => last.1 = Frac::int(last.1.num + c),
+            _ => merged.push((location, Frac::int(c))),
+        }
+    }
+    merged.retain(|t| t.1.num != 0);
+    Row { terms: merged, rhs: (Frac::int(rhs.0), Frac::int(rhs.1)) }
 }
 
 /// A signed integer with an optional leading `+` or `-`.
 fn parse_signed(text: &str) -> Result<i64, Error> {
-    let bytes = text.as_bytes();
-    let (negative, digits) = match bytes.first() {
+    let (negative, digits) = match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
         Some(b'+') => (false, &text[1..]),
         _ => (false, text),
@@ -128,18 +166,16 @@ fn parse_signed(text: &str) -> Result<i64, Error> {
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(Error::Input(format!("not an integer: {text:?}")));
     }
-    match digits.parse::<i64>() {
-        Ok(value) => Ok(if negative { -value } else { value }),
-        Err(_) => Err(Error::Input(format!("integer out of range: {text:?}"))),
-    }
+    let value = digits.parse::<i64>().map_err(|_| Error::Input(format!("integer out of range: {text:?}")))?;
+    Ok(if negative { -value } else { value })
 }
 
-fn parse_point(text: &str) -> Result<Point, Error> {
+fn parse_point(text: &str) -> Result<(i64, i64), Error> {
     let parts: Vec<&str> = text.split(',').collect();
     if parts.len() != 2 {
         return Err(Error::Input(format!("not a coordinate pair: {text:?}")));
     }
-    Ok((Frac::int(parse_signed(parts[0])?), Frac::int(parse_signed(parts[1])?)))
+    Ok((parse_signed(parts[0])?, parse_signed(parts[1])?))
 }
 
 fn location(names: &mut HashMap<String, usize>, name: &str) -> Result<usize, Error> {
@@ -154,9 +190,10 @@ fn location(names: &mut HashMap<String, usize>, name: &str) -> Result<usize, Err
     Ok(i)
 }
 
-fn parse(input: &str) -> Result<(HashMap<String, usize>, Vec<Statement>), Error> {
+/// The location names (numbered in order of appearance) and one equation per statement.
+fn parse(input: &str) -> Result<(HashMap<String, usize>, Vec<Row>), Error> {
     let mut names: HashMap<String, usize> = HashMap::new();
-    let mut statements = Vec::new();
+    let mut equations = Vec::new();
     for line in input.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         if words.is_empty() {
@@ -168,190 +205,67 @@ fn parse(input: &str) -> Result<(HashMap<String, usize>, Vec<Statement>), Error>
         }
         let z = location(&mut names, words[0])?;
         if words.len() == 4 && words[2] == "at" {
-            statements.push(Statement::At(z, parse_point(words[3])?));
+            equations.push(equation(vec![(z, 1)], parse_point(words[3])?));
         } else if words.len() == 5 && words[3] == "from" {
             let base = location(&mut names, words[4])?;
-            statements.push(Statement::Offset(z, base, parse_point(words[2])?));
+            equations.push(equation(vec![(z, 1), (base, -1)], parse_point(words[2])?));
         } else if words.len() == 6 && words[2] == "between" && words[4] == "and" {
             let a = location(&mut names, words[3])?;
             let b = location(&mut names, words[5])?;
-            statements.push(Statement::Between(z, a, b));
+            equations.push(equation(vec![(z, 2), (a, -1), (b, -1)], (0, 0)));
         } else {
             return Err(bad());
         }
     }
-    Ok((names, statements))
+    Ok((names, equations))
 }
 
-/// Records `value` for location `i`. Returns whether it was new; a different known value is a
-/// contradiction.
-fn learn(known: &mut [Option<Point>], i: usize, value: Point) -> Result<bool, Error> {
-    match known[i] {
-        Some(old) if old == value => Ok(false),
-        Some(_) => Err(Error::Input("the statements contradict each other".to_string())),
-        None => {
-            known[i] = Some(value);
-            Ok(true)
-        }
-    }
-}
-
-/// Every location the statements determine, by repeated deduction until a fixpoint.
-fn resolve(count: usize, statements: &[Statement]) -> Result<Vec<Option<Point>>, Error> {
-    let mut known: Vec<Option<Point>> = vec![None; count];
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for statement in statements {
-            match *statement {
-                Statement::At(z, p) => changed |= learn(&mut known, z, p)?,
-                Statement::Offset(z, base, d) => match (known[z], known[base]) {
-                    (_, Some(b)) => changed |= learn(&mut known, z, add(b, d)?)?,
-                    (Some(zv), None) => changed |= learn(&mut known, base, sub(zv, d)?)?,
-                    (None, None) => {}
-                },
-                Statement::Between(z, a, b) => match (known[z], known[a], known[b]) {
-                    (_, Some(av), Some(bv)) => changed |= learn(&mut known, z, midpoint(av, bv)?)?,
-                    (Some(zv), Some(av), None) => changed |= learn(&mut known, b, far_end(zv, av)?)?,
-                    (Some(zv), None, Some(bv)) => changed |= learn(&mut known, a, far_end(zv, bv)?)?,
-                    _ => {}
-                },
+/// Incremental sparse Gauss-Jordan elimination. Every pivot row has coefficient 1 at its pivot and
+/// no other pivot, so a new equation needs reducing only by the pivots among its own terms; its new
+/// pivot (a ±1 coefficient where there is one) is then removed from the older rows. Returns the
+/// rows and, per location, its pivot row. An equation that reduces to `0 = c` with `c != 0` is a
+/// contradiction, wherever it is.
+fn eliminate(equations: Vec<Row>, count: usize) -> Result<(Vec<Row>, Vec<Option<usize>>), Error> {
+    let zero = Frac::int(0);
+    let (one, minus_one) = (Frac::int(1), Frac::int(-1));
+    let mut rows: Vec<Row> = Vec::new();
+    let mut pivot_of: Vec<Option<usize>> = vec![None; count];
+    for mut row in equations {
+        let own: Vec<usize> = row.terms.iter().map(|t| t.0).collect();
+        for location in own {
+            if let (Some(p), Some(f)) = (pivot_of[location], row.coefficient(location)) {
+                row = row.subtract(f, &rows[p])?;
             }
         }
-    }
-    Ok(known)
-}
-
-/// A statement as a linear equation: `(location, coefficient)` terms and the right-hand side.
-fn equation(statement: &Statement) -> (Vec<(usize, i64)>, Point) {
-    let zero = (Frac::int(0), Frac::int(0));
-    match *statement {
-        Statement::At(z, p) => (vec![(z, 1)], p),
-        Statement::Offset(z, base, d) => (vec![(z, 1), (base, -1)], d),
-        Statement::Between(z, a, b) => (vec![(z, 2), (a, -1), (b, -1)], zero),
-    }
-}
-
-/// Solves for location `wanted` when deduction alone cannot (the statements around it form a
-/// cycle): the statements that still have unknowns, restricted to the unknowns connected to
-/// `wanted`, become a linear system, reduced by Gauss-Jordan elimination over exact fractions.
-fn eliminate(statements: &[Statement], known: &[Option<Point>], wanted: usize) -> Result<Option<Point>, Error> {
-    // The unknowns connected to `wanted` through statements, numbered as columns.
-    let mut column: Vec<Option<usize>> = vec![None; known.len()];
-    let mut unknowns: Vec<usize> = vec![wanted];
-    column[wanted] = Some(0);
-    let mut rows_used = vec![false; statements.len()];
-    let mut rows: Vec<(Vec<Frac>, Point)> = Vec::new();
-    let mut grew = true;
-    while grew {
-        grew = false;
-        for (s, statement) in statements.iter().enumerate() {
-            if rows_used[s] {
-                continue;
+        if row.terms.is_empty() {
+            if row.rhs != (zero, zero) {
+                return Err(Error::Input("the statements contradict each other".to_string()));
             }
-            let (terms, _) = equation(statement);
-            let touches = terms.iter().any(|&(v, _)| column[v].is_some());
-            if !touches {
-                continue;
-            }
-            rows_used[s] = true;
-            grew = true;
-            for &(v, _) in &terms {
-                if known[v].is_none() && column[v].is_none() {
-                    column[v] = Some(unknowns.len());
-                    unknowns.push(v);
-                }
-            }
-        }
-    }
-    let width = unknowns.len();
-    for (s, statement) in statements.iter().enumerate() {
-        if !rows_used[s] {
             continue;
         }
-        let (terms, rhs) = equation(statement);
-        let mut coefficients = vec![Frac::int(0); width];
-        let mut rhs = rhs;
-        for &(v, c) in &terms {
-            match (column[v], known[v]) {
-                (Some(col), _) => coefficients[col] = coefficients[col].add(Frac::int(c))?,
-                (None, Some(value)) => rhs = sub(rhs, (value.0.scale(c)?, value.1.scale(c)?))?,
-                (None, None) => {} // cannot happen: every unknown term was given a column
+        let (pivot, c) = *row.terms.iter().find(|t| t.1 == one || t.1 == minus_one).unwrap_or(&row.terms[0]);
+        let row = row.divide(c)?;
+        for other in rows.iter_mut() {
+            if let Some(f) = other.coefficient(pivot) {
+                *other = other.subtract(f, &row)?;
             }
         }
-        rows.push((coefficients, rhs));
+        pivot_of[pivot] = Some(rows.len());
+        rows.push(row);
     }
-    // Gauss-Jordan elimination to reduced row echelon form.
-    let zero = Frac::int(0);
-    let mut pivot_row = 0;
-    let mut pivot_of_column: Vec<Option<usize>> = vec![None; width];
-    for col in 0..width {
-        let mut found = None;
-        for r in pivot_row..rows.len() {
-            if rows[r].0[col] != zero {
-                found = Some(r);
-                break;
-            }
-        }
-        let r = match found {
-            Some(r) => r,
-            None => continue,
-        };
-        rows.swap(pivot_row, r);
-        let p = rows[pivot_row].0[col];
-        let inverse = Frac::new(p.den, p.num)?;
-        for k in 0..width {
-            rows[pivot_row].0[k] = rows[pivot_row].0[k].mul(inverse)?;
-        }
-        let (x, y) = rows[pivot_row].1;
-        rows[pivot_row].1 = (x.mul(inverse)?, y.mul(inverse)?);
-        for other in 0..rows.len() {
-            let factor = rows[other].0[col];
-            if other == pivot_row || factor == zero {
-                continue;
-            }
-            for k in 0..width {
-                let term = rows[pivot_row].0[k].mul(factor)?;
-                rows[other].0[k] = rows[other].0[k].add(term.scale(-1)?)?;
-            }
-            let (px, py) = rows[pivot_row].1;
-            let term = (px.mul(factor)?, py.mul(factor)?);
-            rows[other].1 = sub(rows[other].1, term)?;
-        }
-        pivot_of_column[col] = Some(pivot_row);
-        pivot_row += 1;
-    }
-    for r in pivot_row..rows.len() {
-        if rows[r].1 != (zero, zero) {
-            return Err(Error::Input("the statements contradict each other".to_string()));
-        }
-    }
-    // `wanted` is column 0; it is determined if its row involves no free column.
-    match pivot_of_column[0] {
-        Some(r) => {
-            for col in 1..width {
-                if pivot_of_column[col].is_none() && rows[r].0[col] != zero {
-                    return Ok(None);
-                }
-            }
-            Ok(Some(rows[r].1))
-        }
-        None => Ok(None),
-    }
+    Ok((rows, pivot_of))
 }
 
 fn find(input: &str, wanted: &str) -> Result<String, Error> {
-    let (names, statements) = parse(input)?;
-    let known = resolve(names.len(), &statements)?;
-    let point = match names.get(wanted) {
-        Some(&i) if known[i].is_some() => known[i],
-        Some(&i) => eliminate(&statements, &known, i)?,
-        None => None,
-    };
-    match point {
-        Some((x, y)) if x.den == 1 && y.den == 1 => Ok(format!("{},{}", x.num, y.num)),
-        Some(_) => Err(Error::Unsupported(format!("{wanted} is not at integer coordinates"))),
-        None => Err(Error::NoAnswer),
+    let (names, equations) = parse(input)?;
+    let (rows, pivot_of) = eliminate(equations, names.len())?;
+    let row = names.get(wanted).and_then(|&i| pivot_of[i]).map(|r| &rows[r]);
+    match row {
+        Some(row) if row.terms.len() == 1 => match row.rhs {
+            (x, y) if x.den == 1 && y.den == 1 => Ok(format!("{},{}", x.num, y.num)),
+            _ => Err(Error::Unsupported(format!("{wanted} is not at integer coordinates"))),
+        },
+        _ => Err(Error::NoAnswer),
     }
 }
 
@@ -430,11 +344,14 @@ fn example_part_two() {
 }
 
 #[test]
-fn cycle_is_solved_by_elimination() {
+fn cycles_are_solved() {
     assert_eq!(find(EXAMPLE_2, "P"), Ok("10,5".to_string()));
     assert_eq!(find(EXAMPLE_2, "Q"), Ok("10,6".to_string()));
     // Two unknowns tied by one statement stay undetermined.
     assert_eq!(find("A is between B and C\nB is at 0,0\n", "A"), Err(Error::NoAnswer));
+    // Repeated names merge: 2A - 2B = 0 has no unit coefficient; 2A - A - B = 0 is A - B = 0.
+    assert_eq!(find("A is between B and B\nB is at 3,4\n", "A"), Ok("3,4".to_string()));
+    assert_eq!(find("A is between A and B\nB is at 3,4\n", "A"), Ok("3,4".to_string()));
 }
 
 #[test]
@@ -446,6 +363,8 @@ fn half_integer_location() {
 fn contradictions_and_malformed_input() {
     assert!(matches!(part_one("A is at 1,2\nA is at 1,3\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("A is at 1,2\nB is +1,+1 from A\nB is at 0,0\n"), Err(Error::Input(_))));
+    // A contradiction far from the wanted location still counts: B - C and C - B cannot both be 1,0.
+    assert!(matches!(part_one("SHOVEL is at 1,1\nB is +1,+0 from C\nC is +1,+0 from B\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("A is at 1,x\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("A is near B\n"), Err(Error::Input(_))));
     assert!(matches!(part_one("a is at 1,2\n"), Err(Error::Input(_))));
