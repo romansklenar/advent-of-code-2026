@@ -1,0 +1,50 @@
+#![dialect(Rattle)]
+
+//! The proved core: the letter at a position of the grown string, found without building it.
+//! `specs/Lib.antt` grows the string step by step, as the puzzle describes.
+
+ghost { from native.List use get_or };
+
+/// The length after `n` steps: the seed plus 1 + 2 + … + n letters.
+#[total]
+fn length_after(seed_len: u64, n: u64) -> u64
+    requires { seed_len ≤ 2 ^ 32 × n ≤ 2 ^ 31 }
+    ensures { result ≡ seed_len + specs.tri n }
+{
+    seed_len + n * (n + 1) / 2
+}
+
+/// The letter at 1-based position `p` of the grown string, or `None` outside what this handles:
+/// an empty seed or one longer than 2^32 letters, `p` outside 1..=2^60, or a one-letter seed with
+/// `p > 2` (it grows to two letters only; step 2 would read past the end).
+#[total]
+pub fn letter_at(seed: &[u8], p: u64) -> Option<u8>
+    ensures {
+        (letter : ℕ) (n : ℕ) → result ≡ Some letter → p ≤ length (specs.grow n seed.now) →
+        letter ≡ get_or (specs.grow n seed.now) (p - 1) 0
+    }
+{
+    let seed_len = seed.len() as u64;
+    if seed_len == 0 || seed_len > 1 << 32 || p == 0 || p > 1 << 60 || (seed_len == 1 && p > 2) {
+        return None;
+    }
+    let mut at = p;
+    while at > seed_len {
+        // The step `n` whose appended block holds `at`: length_after(n - 1) < at <= length_after(n).
+        let mut lo: u64 = 1;
+        let mut hi: u64 = 1 << 31;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if length_after(seed_len, mid) >= at {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        let n = lo;
+        // The k-th letter of block n (k from 1) is a copy of position 2n - k.
+        let k = at - length_after(seed_len, n - 1);
+        at = 2 * n - k;
+    }
+    Some(seed[(at - 1) as usize])
+}

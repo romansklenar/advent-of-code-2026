@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.day08.crate.given use grow-letter_at-given
+from Rattle.day08.specs use grow, tri
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, length, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+-- What the search has kept so far: in every grown string that reaches `p`, `at` is reached too
+-- and holds the same letter.
+abbrev Tracks : List ℕ → ℕ → ℕ → Type 0
+Tracks seed p at =
+  (m : ℕ) → p ≤ length (grow m seed) →
+  (at ≤ length (grow m seed)) × (get_or (grow m seed) (at - 1) 0 ≡ get_or (grow m seed) (p - 1) 0)
+
+abbrev Bounds : List ℕ → ℕ → ℕ → Type 0
+Bounds seed seed_len at =
+  (seed_len ≡ length seed) × (1 ≤ seed_len) × (seed_len ≤ 2 ^ 32) × (1 ≤ at) × (at ≤ 2 ^ 60)
+  × ((2 ≤ seed_len) ⊎ (at ≤ 2))
+
+abbrev pub grow-letter_at {𝓁} : grow-letter_at-given {𝓁, _}
+grow-letter_at = record {
+  loop-at = λ now. Bounds now.seed.now now.seed_len now.at × Tracks now.seed.now now.p now.at;
+  loop-at-measure = λ now. now.at;
+  -- The step that appended `at` lies in lo..=hi.
+  loop-lo = λ now.
+    Bounds now.seed.now now.seed_len now.at × Tracks now.seed.now now.p now.at
+    × (now.seed_len < now.at) × (1 ≤ now.lo) × (now.lo ≤ now.hi) × (now.hi ≤ 2 ^ 31)
+    × (now.seed_len + tri (now.lo - 1) < now.at) × (now.at ≤ now.seed_len + tri now.hi);
+  loop-lo-measure = λ now. now.hi - now.lo;
+}

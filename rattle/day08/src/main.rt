@@ -7,6 +7,9 @@
 
 use std::io::Read;
 
+/// Proved: the letter at a position, against the string grown step by step (`specs/Lib.antt`).
+mod grow;
+
 #[derive(Debug, PartialEq)]
 enum Error {
     /// A well-formed input without an answer: a one-letter seed grows to two letters only, and
@@ -80,37 +83,6 @@ fn parse(input: &str) -> Result<Params, Error> {
     }
 }
 
-/// The length of the string after `n` steps: `seed + n (n + 1) / 2` (no overflow for
-/// `n <= 2^31`).
-fn length_after(seed_len: u64, n: u64) -> u64 {
-    seed_len + n * (n + 1) / 2
-}
-
-/// The letter at 1-based position `p` of the grown string, for `1 <= p <= MAX_POSITION`. A
-/// one-letter seed grows to two letters only, so then `p <= 2`.
-fn letter_at(seed: &[u8], p: u64) -> u8 {
-    let seed_len = seed.len() as u64;
-    let mut p = p;
-    while p > seed_len {
-        // The smallest step n whose appended block reaches p; length_after(.., 2^31) > 2^60.
-        let mut lo: u64 = 1;
-        let mut hi: u64 = 1 << 31;
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if length_after(seed_len, mid) >= p {
-                hi = mid;
-            } else {
-                lo = mid + 1;
-            }
-        }
-        let n = lo;
-        // The k-th letter of block n (k from 1) copies position 2n - k.
-        let k = p - length_after(seed_len, n - 1);
-        p = 2 * n - k;
-    }
-    seed[(p - 1) as usize]
-}
-
 fn password(params: &Params, shift: u64) -> Result<String, Error> {
     // The window [first, first + length) must end by MAX_POSITION; written without an addition
     // that could overflow.
@@ -124,7 +96,9 @@ fn password(params: &Params, shift: u64) -> Result<String, Error> {
     }
     let mut word = String::new();
     for i in 0..params.length {
-        word.push(letter_at(&params.seed, first + i) as char);
+        let letter = grow::letter_at(&params.seed, first + i)
+            .ok_or_else(|| Error::Unsupported("a position outside what the solution handles".to_string()))?;
+        word.push(letter as char);
     }
     Ok(word)
 }
@@ -195,7 +169,7 @@ fn mapping_matches_a_simulation() {
             step += 1;
         }
         for (i, &letter) in s.iter().enumerate() {
-            assert_eq!(letter_at(seed.as_bytes(), i as u64 + 1), letter);
+            assert_eq!(grow::letter_at(seed.as_bytes(), i as u64 + 1), Some(letter));
         }
     }
 }
@@ -204,7 +178,7 @@ fn mapping_matches_a_simulation() {
 fn the_example_string_after_eleven_steps() {
     let expected = "abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc";
     for (i, letter) in expected.bytes().enumerate() {
-        assert_eq!(letter_at(b"abcde", i as u64 + 1), letter);
+        assert_eq!(grow::letter_at(b"abcde", i as u64 + 1), Some(letter));
     }
 }
 

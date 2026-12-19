@@ -45,6 +45,33 @@ below (median of 3 runs on an Apple M4 Pro, load average about 4).
 One test checks the mapping against a direct simulation of the first 600 letters for three seeds.
 Another checks it against the example's string after eleven steps.
 
+## Proved correct (both parts' letters)
+
+The letter at a position is plain Rattle with contracts, in [`day08/src/grow.rt`](../day08/src/grow.rt)
+(`letter_at`); parsing and the window checks stay in the Rust dialect, which asks it for each letter.
+
+- **The spec grows the string literally** ([`specs/Lib.antt`](../day08/specs/Lib.antt)): `grow n seed`
+  is the string after n steps, and step N appends, reversed, the N letters that start at the N-th.
+  It is **checked against the puzzle's example**: the seed `abcde` after eleven steps evaluates to
+  the string the puzzle shows (`example-abcde`, proved by computation).
+- **The code never builds it**: a binary search finds the step whose block holds the position, and
+  the position jumps to the letter that the block copied, until it lands in the seed.
+- **The contract**: every letter that `letter_at` returns is the letter at that position of every
+  grown string long enough to have it. It returns `None` only outside what it handles (an empty
+  seed or one over 2^32 letters, a position outside 1..=2^60, a one-letter seed past position 2),
+  which the dialect turns into `Unsupported`; it is `#[total]`.
+- **The proof**: loop invariants in [`proofs/Invariants.antt`](../day08/proofs/Invariants.antt) (the
+  outer loop: the tracked position holds the same letter as the asked one in every long-enough
+  string; the binary search: the step lies in `lo..=hi`) and lemmas in
+  [`proofs/Grow.antt`](../day08/proofs/Grow.antt): a later string starts with an earlier one, the
+  length is the seed plus 1 + 2 + … + n, the letters of a block are a reversed copy, and one jump
+  keeps the invariant. Two goals are answered by hand; the default tactic does the rest, including
+  the binary search and every overflow check.
+- **Checked against itself**: copying the block without reversing it, or a binary search that
+  overshoots (`hi = mid - 1`), makes the build fail.
+
+Not covered: parsing and the window checks in the dialect.
+
 ## Rattle notes
 
 - The code uses only `u64` arithmetic, `str::find`, slicing by byte index, `bytes().all(..)`,

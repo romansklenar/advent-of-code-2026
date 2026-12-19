@@ -1,0 +1,133 @@
+-- Facts about the spec's `grow`, for the proof of `letter_at`.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, drop, length, min, take, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌++◌, ◌≡◌, ◌≤◌, ◌⊎◌, inl, inr, refl
+from native.List use get_elem?, get_elem?-eq-get_or, get_or, elements, lengths
+from RattleGenerated.Prelude use None, Option, Some
+from std.List use reverse
+from std.Path use ap, sym, ◌∙◌
+from Rattle.day08.specs use grow, tri
+
+-- One step only appends: the letters already there stay.
+pub grow-step-prefix : (s : List ℕ) (n i d : ℕ) → i < length (grow n s) →
+  get_or (grow (suc n) s) i d ≡ get_or (grow n s) i d
+grow-step-prefix s n i d h = grind (elements, lengths)
+
+pub grow-step-longer : (s : List ℕ) (n : ℕ) → length (grow n s) ≤ length (grow (suc n) s)
+grow-step-longer s n = grind (lengths)
+
+-- So a later string starts with an earlier one.
+pub grow-longer : (s : List ℕ) (m n : ℕ) → n ≤ m → length (grow n s) ≤ length (grow m s)
+grow-longer s zero n le = let e : n ≡ zero = omega in rw e omega
+grow-longer s (suc m) n le =
+  let cases : (n ≤ m) ⊎ (n ≡ suc m) = omega in
+  elim cases [
+    inl lt ↦ let ih = grow-longer s m n lt in let st = grow-step-longer s m in omega (ih, st)
+  | inr e ↦ rw e omega
+  ]
+
+pub grow-prefix : (s : List ℕ) (m n i d : ℕ) → n ≤ m → i < length (grow n s) →
+  get_or (grow m s) i d ≡ get_or (grow n s) i d
+grow-prefix s zero n i d le h = let e : n ≡ zero = omega in rw e refl
+grow-prefix s (suc m) n i d le h =
+  let cases : (n ≤ m) ⊎ (n ≡ suc m) = omega in
+  elim cases [
+    inl lt ↦
+      let longer = grow-longer s m n lt in
+      grow-step-prefix s m i d (omega (h, longer)) ∙ grow-prefix s m n i d lt h
+  | inr e ↦ rw e refl
+  ]
+
+-- n steps add at least 2n - 1 letters.
+pub tri-lower : (n : ℕ) → n + n ≤ tri n + 1
+tri-lower zero = omega
+tri-lower (suc zero) = omega
+tri-lower (suc (suc n)) = let ih = tri-lower (suc n) in grind (ih)
+
+-- With a seed of two letters or more, every step appends all its letters.
+pub grow-length : (s : List ℕ) (n : ℕ) → 2 ≤ length s → length (grow n s) ≡ length s + tri n
+grow-length s zero h = grind
+grow-length s (suc n) h =
+  let ih = grow-length s n h in
+  let lo = tri-lower n in
+  grind (lengths, ih, lo)
+
+-- A one-letter seed grows normally for its first step.
+pub grow-length-one : (s : List ℕ) (n : ℕ) → 1 ≤ length s → n ≤ 1 → length (grow n s) ≡ length s + tri n
+grow-length-one s zero h le = grind
+grow-length-one s (suc zero) h le = grind (lengths)
+grow-length-one s (suc (suc n)) h le = absurd omega
+
+-- The k-th letter of the block that step `suc n` appends (at position `at`, from 1) is a copy of
+-- position 2 (suc n) - k of the string before that step.
+pub grow-block : (s : List ℕ) (n at d : ℕ) →
+  length (grow n s) < at → at ≤ length (grow (suc n) s) → n + suc n ≤ length (grow n s) →
+  get_or (grow (suc n) s) (at - 1) d
+    ≡ get_or (grow n s) (suc n + suc n - (at - length (grow n s)) - 1) d
+grow-block s n at d after inside room = grind (elements, lengths)
+
+-- The lengths that the search relies on: the formula holds for a seed of two letters or more,
+-- and for a one-letter seed's first step.
+pub grow-length-either : (seed : List ℕ) (s k : ℕ) → s ≡ length seed → 1 ≤ s → (2 ≤ s) ⊎ (k ≤ 1) →
+  length (grow k seed) ≡ s + tri k
+grow-length-either seed s k seq s1 either =
+  elim either [
+    inl two ↦ omega (grow-length seed k (omega (two, seq)), seq)
+  | inr small ↦ omega (grow-length-one seed k (omega (s1, seq)) small, seq)
+  ]
+
+-- One jump of `letter_at`'s outer loop keeps what it tracks: `at` lies in the block of step
+-- `lo`, and the jump goes to the position that the block copied.
+pub step-tracks : (seed : List ℕ) (s p at lo : ℕ) →
+  s ≡ length seed → 1 ≤ s → (2 ≤ s) ⊎ (at ≤ 2) → 1 ≤ lo →
+  s + tri (lo - 1) < at → at ≤ s + tri lo →
+  ((m : ℕ) → p ≤ length (grow m seed) →
+     (at ≤ length (grow m seed)) × (get_or (grow m seed) (at - 1) 0 ≡ get_or (grow m seed) (p - 1) 0)) →
+  (m : ℕ) → p ≤ length (grow m seed) →
+     (2 * lo - (at - (s + tri (lo - 1))) ≤ length (grow m seed))
+     × (get_or (grow m seed) (2 * lo - (at - (s + tri (lo - 1))) - 1) 0 ≡ get_or (grow m seed) (p - 1) 0)
+step-tracks seed s p at zero seq s1 big lo1 below above tracks m reach = absurd omega
+step-tracks seed s p at (suc n) seq s1 big lo1 below above tracks m reach =
+  let e : suc n - 1 ≡ n = omega in
+  let tri-e : tri (suc n - 1) ≡ tri n = ap tri e in
+  let lower = tri-lower n in
+  -- A one-letter seed only ever jumps out of step 1.
+  let small : (2 ≤ s) ⊎ (suc n ≤ 1) =
+    elim big [ inl two ↦ inl two | inr low ↦ inr (omega (below, tri-e, lower, low, s1)) ] in
+  let small-n : (2 ≤ s) ⊎ (n ≤ 1) = elim small [ inl two ↦ inl two | inr low ↦ inr (omega low) ] in
+  let len-n = grow-length-either seed s n seq s1 small-n in
+  let len-sn = grow-length-either seed s (suc n) seq s1 small in
+  let room : n + suc n ≤ length (grow n seed) =
+    elim small [ inl two ↦ omega (len-n, lower, two) | inr low ↦ omega (len-n, low, s1) ] in
+  let old = tracks m reach in
+  let cases : (suc n ≤ m) ⊎ (m ≤ n) = omega in
+  elim cases [
+    inr early ↦ absurd (omega (old.0, grow-longer seed n m early, len-n, below, tri-e))
+  | inl late ↦
+      let p1 = grow-prefix seed m (suc n) (at - 1) 0 late (omega (above, len-sn, below, tri-e)) in
+      let blk = grow-block seed n at 0 (omega (below, tri-e, len-n)) (omega (above, len-sn)) room in
+      let idx : suc n + suc n - (at - length (grow n seed)) - 1
+                  ≡ 2 * suc n - (at - (s + tri (suc n - 1))) - 1 = omega (len-n, tri-e, below) in
+      let p2 = grow-prefix seed m n (2 * suc n - (at - (s + tri (suc n - 1))) - 1) 0 (omega late)
+                 (omega (len-n, tri-e, below, room)) in
+      ( omega (grow-longer seed m n (omega late), len-n, tri-e, below, room)
+      , p2 ∙ ap (λ i. get_or (grow n seed) i 0) (sym idx) ∙ sym blk ∙ sym p1 ∙ old.1 )
+  ]
+
+pub tri-pred : (lo : ℕ) → 1 ≤ lo → tri lo ≡ tri (lo - 1) + lo
+tri-pred zero h = absurd omega
+tri-pred (suc n) h = let e : suc n - 1 ≡ n = omega in grind (ap tri e)
+
+-- When the search lands inside the seed, the seed's letter there is the letter at `p`.
+pub final-letter : (seed : List ℕ) (s p at value : ℕ) → s ≡ length seed → 1 ≤ at → at ≤ s →
+  get_elem? seed (at - 1) ≡ Some value →
+  ((m : ℕ) → p ≤ length (grow m seed) →
+     (at ≤ length (grow m seed)) × (get_or (grow m seed) (at - 1) 0 ≡ get_or (grow m seed) (p - 1) 0)) →
+  (letter n : ℕ) → Some value ≡ Some letter → p ≤ length (grow n seed) →
+  letter ≡ get_or (grow n seed) (p - 1) 0
+final-letter seed s p at value seq a1 inside elem tracks letter n same reach =
+  let t = tracks n reach in
+  let pre = grow-prefix seed n zero (at - 1) 0 omega (omega (a1, inside, seq)) in
+  let g = get_elem?-eq-get_or seed 0 {n = at - 1} (omega (a1, inside, seq)) in
+  let found : value ≡ get_or seed (at - 1) 0 = grind (elem, g) in
+  grind (same, found, pre, t.1)

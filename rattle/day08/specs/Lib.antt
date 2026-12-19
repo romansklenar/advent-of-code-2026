@@ -1,0 +1,25 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], drop, length, refl, take, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+from std.List use reverse
+
+-- The puzzle, literally: step N appends, in reverse order, the N letters that start at the N-th
+-- letter (positions N … 2N - 1 counted from 1, so `drop (N - 1)` then `take N`).
+abbrev pub grow : ℕ → List ℕ → List ℕ
+grow zero seed = seed
+grow (suc n) seed = grow n seed ++ reverse (take (suc n) (drop n (grow n seed)))
+
+-- 1 + 2 + … + n, how many letters n steps add.
+abbrev pub tri : ℕ → ℕ
+tri zero = 0
+tri (suc n) = tri n + suc n
+
+-- The spec on the puzzle's own example: the seed "abcde" after eleven steps (letters as bytes),
+-- computed, not proved by hand.
+example-abcde : grow 11 [ 97, 98, 99, 100, 101 ] ≡ [
+    97, 98, 99, 100, 101, 97, 99, 98, 101, 100, 99, 99, 97, 101, 100, 101, 98, 99, 97, 101, 99,
+    100, 101, 98, 99, 97, 97, 99, 99, 100, 101, 98, 99, 100, 101, 97, 99, 99, 100, 101, 98, 98,
+    101, 100, 101, 97, 99, 99, 100, 101, 97, 99, 98, 101, 100, 101, 97, 99, 99, 100, 99, 101, 97,
+    99, 98, 101, 100, 101, 97, 99, 99 ]
+example-abcde = refl

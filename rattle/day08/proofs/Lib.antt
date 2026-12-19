@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Grow
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌≡◌, ◌≤◌, refl
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.day08.specs use tri
+from Rattle.day08.crate.needs use grow-letter_at-loop-at-preserved-goal, grow-letter_at-returns-goal
+from Rattle.day08.crate.proofs.Grow use final-letter, step-tracks, tri-lower, tri-pred
+from RattleGenerated.Prelude use ◌-◌, ◌<◌, ◌^◌, ◌⊎◌, inl, inr
+
+-- 1 + 2 + … + n = n (n + 1) / 2, in the form without division first.
+pub tri-double : (n : ℕ) → tri n * 2 ≡ n * (n + 1)
+tri-double zero = refl
+tri-double (suc n) = grind (tri-double n)
+
+pub tri-formula : (n : ℕ) → tri n ≡ n * (n + 1) / 2
+tri-formula n = grind (tri-double n)
+
+pub ruleset default_tactic = (auto, tri-formula)
+
+-- One jump of the outer loop: the binary search ended with lo = hi, so `at` lies in the block of
+-- step lo, and `step-tracks` carries what the loop tracks to the copied position.
+pub grow-letter_at-loop-at-preserved {𝓁} : grow-letter_at-loop-at-preserved-goal {𝓁}
+grow-letter_at-loop-at-preserved known =
+  let inv = known.loop-lo.invariant in
+  let bnd = inv.0 in
+  let lohi : known.loop-lo.lo ≡ known.loop-lo.hi = omega (inv.4, known.loop-lo-test.is) in
+  let above : known.loop-at.at ≤ known.seed_len.result + tri known.loop-lo.lo = rw lohi inv.7 in
+  let step = step-tracks known.args.seed.now known.seed_len.result known.args.p known.loop-at.at
+    known.loop-lo.lo bnd.0 bnd.1 bnd.5 inv.3 inv.6 above inv.1 in
+  let jump : known.at.result ≡ 2 * known.loop-lo.lo
+               - (known.loop-at.at - (known.seed_len.result + tri (known.loop-lo.lo - 1))) =
+    omega (known.at.is, known.k.is, known.length_after-2.ensures.value) in
+  let pred = tri-pred known.loop-lo.lo inv.3 in
+  let lower = tri-lower (known.loop-lo.lo - 1) in
+  ( ( bnd.0, bnd.1, bnd.2
+    , omega (jump, pred, inv.6, above)
+    , omega (jump, inv.4, inv.5)
+    , elim bnd.5 [ inl two ↦ inl two | inr low ↦ inr (omega (jump, pred, inv.6, above, low, lower, bnd.1)) ] )
+  , rw jump step )
+
+-- The search ends inside the seed, whose letter there is the answer.
+pub grow-letter_at-returns {𝓁} : grow-letter_at-returns-goal {𝓁}
+grow-letter_at-returns known =
+  let inv = known.loop-at.invariant in
+  let bnd = inv.0 in
+  final-letter known.args.seed.now known.seed_len.result known.args.p known.loop-at.at
+    known.element-seed.value bnd.0 bnd.3 (omega known.loop-at-test.is) known.element-seed.is inv.1
