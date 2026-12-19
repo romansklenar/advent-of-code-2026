@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "limits"
+
 module AdventOfCode
   # Day 8: Word Pass. A short seed grows step by step: step n appends, reversed, the n letters
   # that start at the n-th letter. The password is a window of the grown text (start counted
@@ -21,8 +23,8 @@ module AdventOfCode
     def part_two(input) = password(parse(input, shift: PART_TWO_SHIFT))
 
     # Independent cross-checks: part one builds the text; part two (where the text would be
-    # 100 TB) traces each letter too, but finds its block by binary search over the triangular
-    # numbers instead of the square root (docs/day08.md).
+    # 100 TB) traces each letter too, but finds its block by an integer square root instead of
+    # the binary search (docs/day08.md).
     def part_one_naive(input)
       window = parse(input)
       grown(window.seed, window.start + window.width)&.slice(window.start, window.width)
@@ -31,14 +33,17 @@ module AdventOfCode
     def part_two_naive(input)
       window = parse(input, shift: PART_TWO_SHIFT)
       positions = window.start...(window.start + window.width)
-      positions.map { |position| letter_by_search(window.seed, position) }.join if traceable?(window)
+      positions.map { |position| letter_by_root(window.seed, position) }.join if traceable?(window)
     end
 
-    # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF.
+    # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF. The
+    # window must end within 64 bits, as in the other ports (Unsupported otherwise).
     def parse(input, shift: 0)
       match = INPUT.match(input) or raise ArgumentError, "expected seed, password start (from 1) and length"
       seed, start, length = match.captures
-      Window.new(seed, Integer(start, 10) - 1 + shift, Integer(length, 10))
+      window = Window.new(seed, Integer(start, 10) - 1 + shift, Integer(length, 10))
+      Int64.check(window.start + window.width)
+      window
     end
 
     # Every letter of the window traced back to the seed on its own.
@@ -65,18 +70,22 @@ module AdventOfCode
     end
 
     # Block k starts after 1 + 2 + ... + k = triangle(k) appended letters, so the q-th appended
-    # letter lies in the largest block k with triangle(k) <= q. That is (2k + 1)**2 <= 8q + 1,
-    # which an integer square root solves exactly (and without allocating, unlike a [k, j] pair).
-    def block_of(appended) = (Integer.sqrt((8 * appended) + 1) - 1) / 2
+    # letter lies in the largest block k with triangle(k) <= q: a binary search over k, the
+    # shared reference (no square root, which not every port has exactly). The block number has
+    # at most about half the bits of `appended` (k * k / 2 <= appended), which keeps every
+    # triangle(k) the search tries within 64 bits.
+    def block_of(appended)
+      (0..(1 << ((appended.bit_length / 2) + 1))).bsearch { |block| triangle(block + 1) > appended }
+    end
+
     def triangle(block) = block * (block + 1) / 2
 
-    # `letter_at` with the block found by binary search instead of the square root. The block
-    # number has at most about half the bits of `appended` (k * k / 2 <= appended), which keeps
-    # every triangle(k) the search tries within 64 bits.
-    def letter_by_search(seed, position)
+    # `letter_at` with the block from an integer square root: triangle(k) <= q is
+    # (2k + 1)**2 <= 8q + 1, which `Integer.sqrt` solves exactly.
+    def letter_by_root(seed, position)
       while position >= seed.size
         appended = position - seed.size
-        block = (0..(1 << ((appended.bit_length / 2) + 1))).bsearch { |k| triangle(k + 1) > appended }
+        block = (Integer.sqrt((8 * appended) + 1) - 1) / 2
         position = (2 * block) - (appended - triangle(block))
       end
       seed[position]

@@ -23,7 +23,7 @@ class Day08Test < AdventOfCode::DayTest
   def test_tracing_matches_every_letter_and_window_of_the_example
     GROWN_EXAMPLE.each_char.with_index do |letter, position|
       assert_equal letter, solution.letter_at("abcde", position), position
-      assert_equal letter, solution.letter_by_search("abcde", position), position
+      assert_equal letter, solution.letter_by_root("abcde", position), position
     end
     (0..GROWN_EXAMPLE.size).each do |from|
       (0..(GROWN_EXAMPLE.size - from)).each do |length|
@@ -78,9 +78,18 @@ class Day08Test < AdventOfCode::DayTest
 
         assert_equal grown[from, length], traced(seed, from, length), [seed, from, length]
         assert_equal grown[from], solution.letter_at(seed, from), [seed, from]
-        assert_equal grown[from], solution.letter_by_search(seed, from), [seed, from]
+        assert_equal grown[from], solution.letter_by_root(seed, from), [seed, from]
       end
     end
+  end
+
+  def test_a_window_beyond_64_bits_is_unsupported
+    input = "Seed: ab\nPassword start: 9223372036854775800\nPassword length: 8\n"
+
+    # Only the optimised part one: the naive one would grow the text that far.
+    assert_equal 8, solution.part_one(input).size
+    assert_raises(AdventOfCode::Unsupported) { solution.part_one(input.sub("length: 8", "length: 9")) }
+    assert_part_raises 2, input, AdventOfCode::Unsupported
   end
 
   def test_optimised_matches_naive_on_random_inputs
