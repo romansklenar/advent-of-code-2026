@@ -12,7 +12,10 @@ red one. The input is a program of colour letters; each instruction sends the ro
 waypoint of that colour ahead, so a move is 1 to 6 waypoints long (6 for its own colour). Part one:
 the total distance of the program as written. Part two: the same letters reordered greedily, each
 move taking the remaining colour that gives the longest move; the total distance of that order.
-Whitespace is ignored; any other character is malformed input (`Error::Input`). An empty program
+ASCII whitespace (space, tab, line feed, form feed, carriage return) is ignored, also inside the
+program; any other character, other Unicode spaces included, is malformed input (`Error::Input`).
+This is the contract chosen for every port ([`docs/algorithms.md`](../../docs/algorithms.md)); the
+Rattle port used to ignore every Unicode space (`char::is_whitespace`). An empty program
 travels 0 in both parts: a distance is a sum over the moves, and a sum over nothing is 0.
 
 ## The Rattle solution
@@ -63,12 +66,16 @@ by waypoint ends, for the parsed program. Parsing is not proved (the dialect's i
 
 ## Rattle notes
 
-- Only arrays, `Vec`, `chars`, `is_whitespace`, `position`, `find` and `map_or`; no collections.
+- Only arrays, `Vec`, `chars`, `matches!` over the five ASCII whitespace characters, `position`,
+  `find` and `map_or`; no collections.
 - The colour lookup is `iter().position` over a `&[u8]` byte-string constant (`b"roygbv"`),
   comparing with `colour as char`.
 - `Error::NoAnswer` is never built (an empty program travels 0) and carries `#[allow(dead_code)]`.
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
   proves it safe (no undefined behaviour), the Rust-dialect part with no contract and no proof by
   hand, and part one correct as above; the binary that runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+  The ASCII-only parser (a change in the dialect code only; `travel.rt`, its spec and proofs are
+  unchanged) builds without proofs (`scripts/local.sh`), its tests pass with the Rattle compiler
+  and both answers match; its proved build (`scripts/check.sh`) is still to run.
 - Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
   provisional, not a benchmark.

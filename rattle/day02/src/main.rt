@@ -22,11 +22,13 @@ enum Error {
 
 const COLOURS: &[u8] = b"roygbv";
 
-/// The program as colour indices 0..6 (`r` = 0, ..., `v` = 5); whitespace is ignored.
+/// The program as colour indices 0..6 (`r` = 0, ..., `v` = 5). ASCII whitespace (space, tab, line
+/// feed, form feed, carriage return) is ignored; any other character, other Unicode spaces
+/// included, is malformed.
 fn parse(input: &str) -> Result<Vec<u8>, Error> {
     let mut program = Vec::new();
     for ch in input.chars() {
-        if ch.is_whitespace() {
+        if matches!(ch, ' ' | '\t' | '\n' | '\x0C' | '\r') {
             continue;
         }
         let index = COLOURS
@@ -129,6 +131,9 @@ fn malformed_input() {
 #[test]
 fn whitespace_is_tolerated() {
     assert_eq!(part_one("  obb\r\nvb\r\n"), Ok(16));
+    assert_eq!(part_one("\tob b\x0Cvb"), Ok(16));
+    // Only ASCII whitespace: a no-break space is not ignored.
+    assert!(matches!(part_one("obb\u{a0}vb"), Err(Error::Input(_))));
 }
 
 /// Part two by simulation, the reference for the closed form: at every step take the remaining
