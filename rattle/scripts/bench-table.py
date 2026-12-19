@@ -38,7 +38,7 @@ for line in (logs / "rust.log").read_text().splitlines():
         func = name.split("/")[1].replace(" ", "")
         if func in ("part_one", "part_two"):
             put(day, 1 if func == "part_one" else 2, "Rust", us(t.group(1), t.group(2)))
-        elif func in ("best::part_one_best", "best::part_two_best"):
+        elif func in ("part_one_best", "part_two_best", "best::part_one_best", "best::part_two_best"):
             put(day, 1 if "one" in func else 2, "Rust", us(t.group(1), t.group(2)), best)
         name = None
 
@@ -127,6 +127,8 @@ print()
 # Cold: whole process for a whole day, median of 21 runs.
 cold = {}
 for name in ("cold.log", "ruby-cold.log"):
+    if not (logs / name).exists():
+        continue
     for line in (logs / name).read_text().splitlines():
         m = re.match(r"^day (\d\d) (\w+)\s+median ([\d.]+) ms", line)
         if m:

@@ -44,7 +44,7 @@ part against 28–29 µs for the one-pass top three (warm `dayNN --bench` on the
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the sorting version got a verdict, so
   Rattle proved it safe (no undefined behaviour) with no contract and no proof by hand. The top-three
   version builds with the Rattle compiler without proofs (`scripts/local.sh`), its tests pass there
-  and both answers match `data/answers.txt`; its proved build (`scripts/check.sh`) is still to run.
+  and both answers match `data/answers.txt`; the proved build (`scripts/check.sh`, 2026-12-19) gives a verdict, its tests pass under `rattle_test`, and every answer matches.
 - Run time on the real input: 1 ms for the whole process with the sorting version, one run on a
   32-vCPU x86-64 cloud VM. Under Rosetta (`scripts/local.sh`, three runs, load about 4.4) both
   versions take 21–22 ms, which is the start-up floor there; provisional, not a benchmark.

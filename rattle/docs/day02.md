@@ -81,6 +81,6 @@ by waypoint ends, for the parsed program. Parsing is not proved (the dialect's i
   hand, and part one correct as above; the binary that runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
   The ASCII-only parser (a change in the dialect code only; `travel.rt`, its spec and proofs are
   unchanged) builds without proofs (`scripts/local.sh`), its tests pass with the Rattle compiler
-  and both answers match; its proved build (`scripts/check.sh`) is still to run.
+  and both answers match; the proved build (`scripts/check.sh`, 2026-12-19) gives a verdict, its tests pass under `rattle_test`, and every answer matches.
 - Run time on the real input: 1 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
   provisional, not a benchmark.

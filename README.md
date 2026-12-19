@@ -62,14 +62,19 @@ The same rules applied to every port:
 ## Results
 
 Every language measured one after another on one quiet x86-64 VM (2026-12-19, load about 1); the
-tables, the method and the notes are in [`docs/benchmarks.md`](docs/benchmarks.md). Each port
-solves the puzzles with its own algorithms, so the totals compare whole solutions, not languages
-on the same code.
+tables, the method and the notes are in [`docs/benchmarks.md`](docs/benchmarks.md). Two
+comparisons: **same algorithm** (every port runs the shared reference algorithm of each day,
+[`docs/algorithms.md`](docs/algorithms.md)) and **best per language** (each port's fastest
+solution).
 
-| | Rust | Go | Rattle | Ruby (Spinel AOT) | Ruby (CRuby + YJIT) |
+| warm, all 23 parts | Rust | Go | Rattle | Ruby (Spinel AOT) | Ruby (CRuby + YJIT) |
 |---|---|---|---|---|---|
-| warm, all 23 parts | 51.3 ms | 47.3 ms | 64.6 ms | 484 ms | 607 ms |
-| cold, a typical day (one process) | 1.3–2 ms | 2–3 ms | 0.9–2 ms | – | ≈ 265 ms (with Bundler) |
+| same algorithm | 65.9 ms | 86.4 ms | 48.7 ms | 431 ms | 583 ms |
+| best per language | 46.7 ms | 46.3 ms | 48.7 ms | 404 ms | 537 ms |
+| cold, a typical day (one process) | 1.5–3.5 ms | 2.3–4 ms | 1–3 ms | – | ≈ 275 ms (with Bundler) |
+
+With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's
+default hashes with SipHash); with each language's best, Go, Rust and Rattle end up level.
 
 ## Outputs
 

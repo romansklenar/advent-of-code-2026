@@ -72,7 +72,6 @@ that floor.
 - Rattle build (compiler at commit `3237c14`, `o3 = True`): the all-pairs version got a verdict,
   so Rattle proved it safe (no undefined behaviour) with no contract and no proof by hand. The
   pruned version builds with the Rattle compiler without proofs (`scripts/local.sh`), its tests
-  pass there and both answers match `data/answers.txt`; its proved build (`scripts/check.sh`) is
-  still to run.
+  pass there and both answers match `data/answers.txt`; the proved build (`scripts/check.sh`, 2026-12-19) gives a verdict, its tests pass under `rattle_test`, and every answer matches.
 - Run time on the real input with the all-pairs version: 10 ms for the whole process, one run on a
   32-vCPU x86-64 cloud VM; provisional, not a benchmark.

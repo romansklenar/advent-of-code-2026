@@ -89,10 +89,15 @@ what is specific to Rattle.
 
 ## 5. Speed
 
-- **Warm, Rattle is the slowest of the compiled ports, usually 2–4× behind Rust** on comparable
-  parts (before the reference rewrite: 64.6 ms over all 23 parts against Rust's 51.3 ms and Go's
-  47.3 ms), but it has the fastest start-up of all: a whole day often runs in under 1 ms in its own
-  process.
+- **With the same algorithm, Rattle is the fastest port** (48.7 ms over all 23 parts, against
+  Rust's 65.9 ms and Go's 86.4 ms, on one quiet VM). The gap is largest on days with a hash map in
+  the hot path; the likely reason is Rattle's default hasher, which uses a fixed seed (`FoldState`),
+  while Rust's default is the slower, attack-resistant SipHash. Rust stays ahead on arithmetic and
+  arrays (days 2, 8, 9). Before the reference rewrite, with each port's own algorithms, Rattle was
+  the slowest compiled port (64.6 ms against 51.3 and 47.3 ms).
+- **With each language's best, Go, Rust and Rattle end up level** (46.3, 46.7 and 48.7 ms): Rust's
+  bit masks and FxHash win most single parts, Rattle wins day 10 part two. Rattle also starts
+  fastest: a whole day often runs in about 1 ms in its own process.
 - **The algorithm beats the language, again.** The review against the other ports turned day 7's
   dense elimination into a sparse one (309 → 6 ms on the VM); the reference algorithms took day 3
   from 11 to 3 ms and day 11 from 8 to 1 ms. Rattle's best variant is its reference on every day:
