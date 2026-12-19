@@ -6,6 +6,8 @@
 
 use std::io::Read;
 
+mod travel;
+
 #[derive(Debug, PartialEq)]
 enum Error {
     /// A well-formed input without an answer (no instruction at all, in part two).
@@ -19,7 +21,7 @@ enum Error {
 const COLOURS: &[u8] = b"roygbv";
 
 /// The program as colour indices 0..6 (`r` = 0, ..., `v` = 5); whitespace is ignored.
-fn parse(input: &str) -> Result<Vec<usize>, Error> {
+fn parse(input: &str) -> Result<Vec<u8>, Error> {
     let mut program = Vec::new();
     for ch in input.chars() {
         if ch.is_whitespace() {
@@ -28,7 +30,7 @@ fn parse(input: &str) -> Result<Vec<usize>, Error> {
         let mut found = false;
         for (index, &colour) in COLOURS.iter().enumerate() {
             if ch == colour as char {
-                program.push(index);
+                program.push(index as u8);
                 found = true;
                 break;
             }
@@ -40,12 +42,6 @@ fn parse(input: &str) -> Result<Vec<usize>, Error> {
     Ok(program)
 }
 
-/// The distance from a waypoint of colour `from` to the next waypoint of colour `to`: 1..=6.
-fn distance(from: usize, to: usize) -> u64 {
-    let d = (to + 6 - from) % 6;
-    if d == 0 { 6 } else { d as u64 }
-}
-
 fn add(total: u64, step: u64) -> Result<u64, Error> {
     match total.checked_add(step) {
         Some(t) => Ok(t),
@@ -53,15 +49,13 @@ fn add(total: u64, step: u64) -> Result<u64, Error> {
     }
 }
 
+/// Proved correct: `travel::total` meets the puzzle's rule as `specs/Lib.antt` states it.
 fn part_one(input: &str) -> Result<u64, Error> {
     let program = parse(input)?;
-    let mut at = 0;
-    let mut total: u64 = 0;
-    for &colour in &program {
-        total = add(total, distance(at, colour))?;
-        at = colour;
+    match travel::total(&program) {
+        Some(total) => Ok(total),
+        None => Err(Error::Unsupported("a program this long might overflow u64".to_string())),
     }
-    Ok(total)
 }
 
 fn part_two(input: &str) -> Result<u64, Error> {
@@ -71,7 +65,7 @@ fn part_two(input: &str) -> Result<u64, Error> {
     }
     let mut left = [0usize; 6];
     for &colour in &program {
-        left[colour] += 1;
+        left[colour as usize] += 1;
     }
     let mut at = 0;
     let mut total: u64 = 0;

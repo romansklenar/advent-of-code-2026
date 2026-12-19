@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.day02.crate.given use travel-total-given
+from Rattle.day02.specs use travel
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, [], length, ℕ, ◌*◌, ◌+◌, ◌^◌, ◌≡◌, ◌≤◌
+
+-- `sum` plus the distance still ahead is the whole distance, and every instruction still ahead
+-- adds at most 6, which keeps `sum` far below 2^64.
+abbrev pub travel-total {𝓁} : travel-total-given {𝓁, _}
+travel-total = record {
+  loop-colour = λ now.
+    (now.sum + travel now.at now.colour-iterator ≡ travel 0 now.program.now)
+    × (now.sum + 6 * length now.colour-iterator ≤ 6 * length now.program.now)
+    × (length now.program.now ≤ 2 ^ 40);
+}

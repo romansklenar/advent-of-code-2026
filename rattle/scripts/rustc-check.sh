@@ -24,6 +24,9 @@ fi
 status=0
 for d in "${days[@]}"; do
   src="$port/day$d/src/main.rt"
+  if [ -n "$(find "$port/day$d/src" -name '*.rt' ! -name main.rt -print -quit)" ]; then
+    echo "day $d: has plain Rattle modules (contracts), which rustc cannot read; use scripts/local.sh"; continue
+  fi
   head -1 "$src" | grep -q '^#!\[dialect(Rust)\]$' || { echo "day $d: first line is not #![dialect(Rust)]"; status=1; continue; }
   tail -n +2 "$src" > "$work/day$d.rs"
   rustc --edition 2024 -O --test -o "$work/day$d-test" "$work/day$d.rs"

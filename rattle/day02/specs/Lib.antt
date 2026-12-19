@@ -1,0 +1,18 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌,
+    ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌
+
+-- Six colours repeat along the line, so the next waypoint of colour `to`, seen from one of colour
+-- `from`, is 1 to 6 waypoints ahead: 6 when the colours are equal.
+abbrev pub distance : ℕ → ℕ → ℕ
+distance from to = cond (eqb ((to % 6 + 6 - from % 6) % 6) 0) 6 ((to % 6 + 6 - from % 6) % 6)
+
+-- The distance of a program that starts at a waypoint of colour `at`.
+abbrev pub travel : ℕ → List ℕ → ℕ
+travel _ [] = 0
+travel at (c ∷ rest) = distance at c + travel c rest
+
+-- Every move is at most six waypoints long.
+pub distance-at-most-6 : (from to : ℕ) → distance from to ≤ 6
+distance-at-most-6 from to = grind

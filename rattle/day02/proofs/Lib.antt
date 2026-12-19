@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.day02.specs use distance-at-most-6
+
+pub ruleset default_tactic = (auto, distance-at-most-6)

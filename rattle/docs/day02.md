@@ -23,6 +23,26 @@ tries distances 6, 5, …, 1 and takes the first colour `(at + d) % 6` that is s
 distance belongs to exactly one colour, so the greedy choice has no ties. Both parts are O(n) for a
 program of n letters (part two does at most six checks per step). Sums use `checked_add`.
 
+## Proved correct (part one)
+
+Part one's core is plain Rattle with contracts, in [`day02/src/travel.rt`](../day02/src/travel.rt);
+parsing and part two stay in the Rust dialect, which calls it.
+
+- [`specs/Lib.antt`](../day02/specs/Lib.antt) states the rule as the puzzle does: `distance from to`
+  is how many waypoints ahead the next one of colour `to` is (6 for the same colour), and
+  `travel at program` is the sum of the moves of a program that starts at colour `at`.
+- `distance` meets `result ≡ specs.distance from to`, and `total` meets
+  `result ≡ Some (specs.travel 0 program)` for any program of at most 2^40 instructions (and
+  `None` beyond, where the sum might not fit a `u64`). Both are `#[total]`: no panic, they end.
+- The proof is a loop invariant in [`proofs/Invariants.antt`](../day02/proofs/Invariants.antt)
+  (what is summed plus what is ahead is the whole distance; each instruction ahead adds at most 6,
+  which rules out overflow) and one lemma, `distance ≤ 6`. The default tactic does the rest.
+- Checked against itself: a wrong distance for equal colours, or a loop that forgets to move the
+  current colour, makes the build fail.
+
+So the verdict now says more than "safe": part one's answer is the spec's value for the parsed
+program. Parsing is not proved (the dialect's iterators and `char` methods have no contracts).
+
 ## Rattle notes
 
 - Only arrays, `Vec`, `chars`, `is_whitespace` and `checked_add`; no collections.
