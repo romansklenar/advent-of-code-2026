@@ -226,3 +226,12 @@ comparison of all three languages (warm and cold times, lines of code) are in
 [`go/docs/lessons.md`](../../go/docs/lessons.md); why the experiment exists and what it produced
 is in [`README.md`](../../README.md); Rust timings from the same run as Go are in
 [`docs/benchmarks.md`](../../docs/benchmarks.md).
+
+## 8. One reference algorithm per day (2026-12-19)
+
+For a benchmark that compares languages on the same algorithm, `part_one` / `part_two` of every
+day now follow [`docs/algorithms.md`](../../docs/algorithms.md): standard library only (std
+`HashMap`/`HashSet`), checked 64-bit integers with overflow as `None`, dense arrays only where the
+puzzle bounds the domain. The crates `rustc-hash`, `num-rational` and `num-traits` and the
+`advent_of_code::fx` module were removed, so the FxHash, `num-rational` and `i128` notes above are
+history; each `docs/dayNN.md` records what its day gave up and the timings before and after.

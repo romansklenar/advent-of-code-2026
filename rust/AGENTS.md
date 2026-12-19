@@ -28,16 +28,16 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      `advent_of_code::include_solution!(dayNN = "../src/bin/NN.rs")` (a `#[path]` module), so helpers it
      measures must be `pub`; `advent_of_code::bench_fns!` adds one benchmark per listed function;
    - keep the first straightforward version as `*_naive` (pub): tests and the benchmark check
-     that the optimised version gives the same result, and the benchmark compares their speed.
-     Aim for one naive and one optimised version per part; rejected attempts live in the docs,
-     not the code (days 1, 2 and 11 were trimmed on 2026-12-13). Older intermediate steps still
-     kept as measured history: day 3 `count_*_pairs`, day 7 `resolve_passes` and
-     `solve_linear_ids`, day 8 `extend_*` / `password_runs` / `part_one_with`, day 10
-     `part_two_ida`; drop them when the day is next touched. When the straightforward version is
-     already the final one, there is no separate naive (day 11 part one, a plain simulation);
-     when the naive version cannot run on the real input (day 12: the full map has a side of
-     19^10), it takes a size parameter instead (`solve_naive(input, expansions)`) and is compared
-     on small sizes;
+     that `part_one` / `part_two` give the same result, and the benchmark compares their speed.
+     One naive and one final version per part; rejected attempts live in the docs, not the code.
+     Since 2026-12-19 `part_one` / `part_two` are the shared reference algorithm of
+     `../docs/algorithms.md` (one algorithm per day for the cross-language benchmark): standard
+     library only (std `HashMap`/`HashSet`, no FxHash), checked 64-bit integers (no `i128`/`u128`,
+     overflow is `None`, never a panic), dense arrays only where the puzzle bounds the domain.
+     When the straightforward version is already the final one, there is no separate naive
+     (day 11 part one, a plain simulation); when the naive version cannot run on the real input
+     (day 12: the full map is far too large), it takes a size parameter instead
+     (`solve_naive(input, expansions)`) and is compared on small sizes;
    - quick timing: `cargo time NN`; heap profiling: `cargo solve NN --dhat` (writes `dhat-heap-NN-part1.json` and
      `dhat-heap-NN-part2.json`; the second exists, empty, even while part two returns `None`, except on
      the last day, which has only part one).
@@ -52,13 +52,13 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 
 - `part_one` / `part_two` take `&str` and return `Option<T>` for any `T: Display`: `u64` by default
   (the scaffold template), `String` when the answer is not a number (day 6 part two, days 7 and 8),
-  `i128` when it can be negative or large (day 11 part one).
+  `i64` when it can be negative (days 1 and 11). `None` covers no answer, malformed input and
+  unsupported input (e.g. an overflow) alike.
 - Multiple examples: either files `data/examples/NN-2.txt` read with `read_file_part("examples", DAY, 2)`
   (days 2, 4, 7, 9), and/or small examples inside the test module: a `const` array when several
   tests share them (day 3), otherwise an inline array in the test (e.g. days 2, 4, 7).
 - Shared helpers belong in `src/lib.rs` (next to `pub mod template;`), not in the template module.
-  Current ones: `advent_of_code::fx` (`FxHasher`, `FxHashMap`, `FxHashSet`, `FxBuildHasher`,
-  re-exported from the `rustc-hash` crate; days 5, 7 and 10, and the sparse-ID fallbacks of days 1 and 6), `advent_of_code::rng::XorShift`
+  Current ones: `advent_of_code::rng::XorShift`
   (deterministic xorshift64 for randomised tests: `next`, `below`, `shuffle`; days 1, 2, 4–12),
   `advent_of_code::bench_input(day, example_part)` (every `benches/dayNN.rs`: the real input,
   or `data/examples/NN.txt` / `NN-P.txt` when it is missing, e.g. in CI) and the macros
