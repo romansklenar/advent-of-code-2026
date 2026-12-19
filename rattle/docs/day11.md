@@ -14,25 +14,53 @@ accumulator after running the program once from 2026. Part two: how many integer
 (negative ones included) end on 2026.
 
 Edge cases: an empty program is the identity (part one gives 2026, part two counts 1). A line that
-does not match the grammar: `Error::Input`. A value or bound beyond `i64`, a count beyond `u64`, or
-more than a million intervals in part two: `Error::Unsupported`.
+does not match the grammar: `Error::Input`. In part one a value beyond `i64`, in part two a window
+bound (2026 plus the sum of every `|X|`), a moved boundary or a guard's `Y + 1` beyond `i64`:
+`Error::Unsupported`.
 
 ## The Rattle solution
 
 **Part one** runs the program with `checked_add` / `checked_sub`.
 
-**Part two** works backwards. Each line is injective on the values where its guard holds and the
-identity elsewhere, so the set of values before a line that land in a set S after it is
+**Part two** works forwards (the Go port's design): instead of following start values, it follows
+*how many* start values reach each accumulator value.
 
-- the values of S where the guard is false (the line is skipped), plus
-- the inverse image of S (S − X for an addition, X − S for a reflection), cut to where the guard
-  holds.
+- Every line changes `|acc|` by at most `|X|`, so only start values with
+  `|start| <= bound = 2026 + Σ|X|` can reach 2026; the answer is finite.
+- The count of start values reaching each value is a step function, kept as an **unsorted list of
+  deltas** `(at, count)`: from `at` upwards, `count` more start values reach each value, so the
+  count at `v` is the sum of the deltas at `<= v`. It starts as `+1` at `-bound` and `-1` at
+  `bound + 1`; the counts always sum to 0.
+- Each line moves the deltas on the side of its guard where it runs (the guard is the proved
+  `machine::holds`): an addition moves a delta to `at + X`; the mirror image `X - acc` turns the
+  step between `at - 1` and `at` into the opposite step between `X - at` and `X - at + 1`, so
+  `(X - at + 1, -count)`.
+- A guard cuts the step function at its boundary `cut` (`Y` for `<`, `Y + 1` for `>`): with `K` the
+  count just below `cut` (the sum of the deltas below it, taken before any moves), the lower side
+  gets `(cut, -K)` and the upper side `(cut, +K)`, and the one on the running side moves with the
+  line. Nothing is sorted or merged; the list grows by at most two deltas per line.
+- The answer is the sum of the deltas at `<= 2026`. Every position, `K` and the sum are checked
+  (`checked_add`/`checked_sub`); `-K` cannot overflow, as `K` counts start values.
 
-Starting from {2026} and walking the program from the last line to the first, the set stays a
-finite union of integer intervals; after each line the intervals are sorted and merged. The answer
-is the total width of the final intervals (computed as a wrapped `i64` difference reinterpreted as
-`u64`, which is exact because the interval is non-empty). A test checks the interval arithmetic
-against brute force over a range of start values on the example. Both parts take well under 10 ms.
+O(n·m) for n lines and m ≤ 2 + 2n deltas. Tests check it against brute force over the window: on
+the example and on 200 pseudo-random short programs whose constants and guards lie near 2026.
+
+**Changed for the same-algorithm benchmark** ([`docs/algorithms.md`](../../docs/algorithms.md)):
+part two used to go backwards, pulling {2026} through the program from the last line to the first
+as a union of integer intervals, sorted and merged after every line (with a limit of a million
+intervals). Its cost grows with the number of preimage intervals, which is large on the real
+input (see the Rust notes); the forward deltas' cost does not, and they are the reference every
+port implements. The window replaces the unbounded intervals; its price is that an input whose
+window bound overflows `i64` is now `Error::Unsupported`. Part one and its proof are unchanged.
+
+| Version (`scripts/local.sh 11`, load 4.1–4.9) | Run time |
+|---|---|
+| backward intervals | 24–26 ms (four runs) |
+| forward deltas | 19–20 ms in two runs, 31 and 33 ms in two others |
+
+Whole-process times on the real input (the Rattle compiler without proofs, x86-64 Docker under
+Rosetta, other sessions running); a day that does almost nothing takes about
+20 ms there.
 
 ## Proved correct (part one)
 
@@ -55,15 +83,16 @@ dialect, which builds and reads those types.
 How much this adds: here the spec is the puzzle's own definition of the machine, and the code is
 close to it, so the proof mostly rules out arithmetic slips and overflow, not a wrong algorithm.
 (Day 2 is the stronger case, where the spec walks waypoint by waypoint and the code uses a
-formula.) Part two, the clever part (intervals run backwards), has no contract.
+formula.) Part two, the clever part (the forward deltas), has no contract, though it decides
+each guard with the proved `holds`.
 
 ## Rattle notes
 
-- Only `Vec`, tuples, `sort`, `checked_*`, `wrapping_sub` and `as` casts between `i64` and `u64`.
-- `normalise` uses `last_mut` on a `Vec` of tuples; `i64::MIN` / `i64::MAX` stand for unbounded
-  guard ranges.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
-  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
-  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
-- Run time on the real input: 8 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM;
-  provisional, not a benchmark.
+- Only `Vec`, a small `Copy` struct, `iter_mut`, `checked_*` and one `as` cast from `i64` to `u64`.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the backward-interval version got a
+  verdict, so Rattle proved it safe (no undefined behaviour) and part one correct as above. The
+  forward version (`machine.rt`, its spec and proofs unchanged) builds with the Rattle compiler
+  without proofs (`scripts/local.sh`), its tests pass there and both answers match
+  `data/answers.txt`; its proved build (`scripts/check.sh`) is still to run.
+- Run time on the real input with the backward-interval version: 8 ms for the whole process, one
+  run on a 32-vCPU x86-64 cloud VM; provisional, not a benchmark.

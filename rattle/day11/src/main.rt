@@ -2,8 +2,8 @@
 
 //! Day 11: Sprawling Warehouse. A program of `acc = acc + X` / `acc = X - acc` instructions,
 //! each optionally guarded by `if acc < Y` / `if acc > Y`. Part one runs it on 2026; part two
-//! counts every integer start value that the program maps to 2026, by pulling the target set
-//! backwards through the program as a union of integer intervals.
+//! counts every integer start value that the program maps to 2026, by following forwards how many
+//! start values reach each accumulator value, as a list of the places where that count changes.
 
 use std::io::Read;
 
@@ -17,14 +17,12 @@ enum Error {
     NoAnswer,
     /// A malformed input: a line that is not an instruction.
     Input(String),
-    /// A well-formed input beyond the limits: an i64 overflow or too many intervals.
+    /// A well-formed input beyond the limits: a value or the window of start values beyond i64.
     Unsupported(String),
 }
 
 /// The item number both parts are about.
 const ITEM: i64 = 2026;
-/// Part two refuses inputs whose preimage splits into more intervals than this.
-const MAX_INTERVALS: usize = 1_000_000;
 
 fn overflow() -> Error {
     Error::Unsupported("a value overflows i64".to_string())
@@ -80,60 +78,92 @@ fn parse(input: &str) -> Result<Vec<Instr>, Error> {
 }
 
 
-/// Sorts inclusive intervals and merges overlapping or touching ones.
-fn normalise(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
-    intervals.sort();
-    let mut merged: Vec<(i64, i64)> = Vec::new();
-    for (lo, hi) in intervals {
-        if let Some(last) = merged.last_mut() {
-            // `last.1 >= lo - 1`, written so that it cannot overflow.
-            if last.1 >= lo || last.1 + 1 == lo {
-                if hi > last.1 {
-                    last.1 = hi;
+/// From accumulator value `at` upwards, `count` more start values reach each value (fewer when
+/// `count < 0`). The number of start values that reach `v` is the sum of the counts at `<= v`.
+#[derive(Clone, Copy)]
+struct Delta {
+    at: i64,
+    count: i64,
+}
+
+/// The delta after `op` runs on the values it covers: an addition moves it by `x`; the mirror
+/// image `x - acc` turns the step between `at - 1` and `at` into the opposite step between
+/// `x - at` and `x - at + 1`.
+fn moved(delta: Delta, op: Op) -> Result<Delta, Error> {
+    match op {
+        Op::Add(x) => Ok(Delta { at: delta.at.checked_add(x).ok_or_else(overflow)?, count: delta.count }),
+        Op::SubFrom(x) => {
+            let at = x.checked_sub(delta.at).and_then(|v| v.checked_add(1)).ok_or_else(overflow)?;
+            Ok(Delta { at, count: -delta.count })
+        }
+    }
+}
+
+/// Every line changes `|acc|` by at most `|X|`, so `|result| >= |start| - Σ|X|`: only start values
+/// with `|start| <= |target| + Σ|X|` can reach `target`.
+fn bound(program: &[Instr], target: i64) -> Result<i64, Error> {
+    let abs = |v: i64| if v < 0 { v.checked_neg().ok_or_else(overflow) } else { Ok(v) };
+    let mut bound = abs(target)?;
+    for instr in program {
+        let x = match instr.op {
+            Op::Add(x) | Op::SubFrom(x) => x,
+        };
+        bound = bound.checked_add(abs(x)?).ok_or_else(overflow)?;
+    }
+    Ok(bound)
+}
+
+/// Counts the start values that the program maps to `target`, forwards. The count of start
+/// values reaching each accumulator value is a step function, kept as an unsorted list of deltas.
+/// It starts as each start value in the window `-bound..=bound` reached once. Each line moves the
+/// deltas on the side of its guard where it runs and leaves the others; a guard cuts the step
+/// function at its boundary, which adds one delta on each side (so the list grows by at most two
+/// per line and needs no sorting or merging). At the end the count at `target` is the answer.
+fn count_start_values(program: &[Instr], target: i64) -> Result<i64, Error> {
+    let bound = bound(program, target)?;
+    let end = bound.checked_add(1).ok_or_else(overflow)?;
+    let mut deltas = vec![Delta { at: -bound, count: 1 }, Delta { at: end, count: -1 }];
+    for &instr in program {
+        // `cut` is the first value above the guard's boundary; `below` is the count at `cut - 1`,
+        // the count the boundary cuts off, taken before any delta moves.
+        let cut = match instr.cond {
+            Cond::Always => None,
+            Cond::Less(y) => Some(y),
+            Cond::Greater(y) => Some(y.checked_add(1).ok_or_else(overflow)?),
+        };
+        let mut below: i64 = 0;
+        for delta in deltas.iter_mut() {
+            if let Some(cut) = cut {
+                if delta.at < cut {
+                    below = below.checked_add(delta.count).ok_or_else(overflow)?;
                 }
-                continue;
+            }
+            if machine::holds(instr.cond, delta.at) {
+                *delta = moved(*delta, instr.op)?;
             }
         }
-        merged.push((lo, hi));
-    }
-    merged
-}
-
-/// Splits the values `lo..=hi` into those where `cond` holds and those where it does not.
-fn split(cond: Cond, lo: i64, hi: i64) -> (Option<(i64, i64)>, Option<(i64, i64)>) {
-    let span = |a: i64, b: i64| if a <= b { Some((a, b)) } else { None };
-    match cond {
-        Cond::Always => (span(lo, hi), None),
-        // `acc < y` holds up to y - 1 (nowhere if y is the smallest i64).
-        Cond::Less(y) => (y.checked_sub(1).and_then(|top| span(lo, hi.min(top))), span(lo.max(y), hi)),
-        // `acc > y` holds from y + 1 (nowhere if y is the largest i64).
-        Cond::Greater(y) => (y.checked_add(1).and_then(|bottom| span(lo.max(bottom), hi)), span(lo, hi.min(y))),
-    }
-}
-
-/// The set of accumulator values before `instr` that end up in `set` after it.
-fn preimage(instr: Instr, set: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, Error> {
-    let mut out = Vec::new();
-    for &(lo, hi) in set {
-        // Values where the line does not run stay as they are.
-        if let (_, Some(kept)) = split(instr.cond, lo, hi) {
-            out.push(kept);
-        }
-        // Values where it runs must land in lo..=hi.
-        let (from, to) = match instr.op {
-            Op::Add(x) => (lo.checked_sub(x), hi.checked_sub(x)),
-            Op::SubFrom(x) => (x.checked_sub(hi), x.checked_sub(lo)),
-        };
-        if let (Some(ran), _) = split(instr.cond, from.ok_or_else(overflow)?, to.ok_or_else(overflow)?) {
-            out.push(ran);
+        // The count drops by `below` at `cut` on the lower side and rises by `below` at `cut` on
+        // the upper side; the delta on the side where the line runs moves with it. `below` counts
+        // start values, at most `2 * bound + 1`, so `-below` cannot overflow.
+        if let Some(cut) = cut {
+            if below != 0 {
+                let (mut lower, mut upper) = (Delta { at: cut, count: -below }, Delta { at: cut, count: below });
+                match instr.cond {
+                    Cond::Less(_) => lower = moved(lower, instr.op)?,
+                    _ => upper = moved(upper, instr.op)?,
+                }
+                deltas.push(lower);
+                deltas.push(upper);
+            }
         }
     }
-    if out.len() > MAX_INTERVALS {
-        return Err(Error::Unsupported(format!(
-            "the preimage needs more than {MAX_INTERVALS} intervals"
-        )));
+    let mut count: i64 = 0;
+    for delta in &deltas {
+        if delta.at <= target {
+            count = count.checked_add(delta.count).ok_or_else(overflow)?;
+        }
     }
-    Ok(normalise(out))
+    Ok(count)
 }
 
 /// Proved: every value that `machine::run` returns is the program's result on unbounded integers.
@@ -142,20 +172,8 @@ fn part_one(input: &str) -> Result<i64, Error> {
 }
 
 fn part_two(input: &str) -> Result<u64, Error> {
-    let program = parse(input)?;
-    let mut set = vec![(ITEM, ITEM)];
-    for &instr in program.iter().rev() {
-        set = preimage(instr, &set)?;
-    }
-    let mut count: u64 = 0;
-    for (lo, hi) in set {
-        // hi - lo can exceed i64 but not u64: the wrapped difference is exact as a u64.
-        let width = (hi.wrapping_sub(lo) as u64).checked_add(1);
-        count = width
-            .and_then(|w| count.checked_add(w))
-            .ok_or_else(|| Error::Unsupported("the count overflows u64".to_string()))?;
-    }
-    Ok(count)
+    // A count of start values is never negative.
+    Ok(count_start_values(&parse(input)?, ITEM)? as u64)
 }
 
 fn main() {
@@ -215,7 +233,7 @@ fn example_part_two() {
 }
 
 #[test]
-fn example_preimage_matches_brute_force() {
+fn example_count_matches_brute_force() {
     let program = parse(EXAMPLE).unwrap();
     let mut count = 0;
     for x in -10_000..10_000 {
@@ -224,6 +242,37 @@ fn example_preimage_matches_brute_force() {
         }
     }
     assert_eq!(count, 40);
+}
+
+#[test]
+fn random_programs_match_brute_force() {
+    // Short programs with constants and guards near 2026, from a linear congruential generator;
+    // every start value in the window that `bound` gives is tried.
+    let mut seed: u64 = 11;
+    let mut next = |n: i64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 33) % n as u64) as i64
+    };
+    for _ in 0..200 {
+        let mut program = Vec::new();
+        for _ in 0..1 + next(8) {
+            let op = if next(2) == 0 { Op::Add(next(61) - 30) } else { Op::SubFrom(4052 + next(61) - 30) };
+            let cond = match next(3) {
+                0 => Cond::Always,
+                1 => Cond::Less(ITEM + next(61) - 30),
+                _ => Cond::Greater(ITEM + next(61) - 30),
+            };
+            program.push(Instr { op, cond });
+        }
+        let window = bound(&program, ITEM).unwrap();
+        let mut expected = 0;
+        for x in -window..=window {
+            if machine::run(&program, x) == Some(ITEM) {
+                expected += 1;
+            }
+        }
+        assert_eq!(count_start_values(&program, ITEM), Ok(expected));
+    }
 }
 
 #[test]
