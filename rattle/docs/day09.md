@@ -52,4 +52,8 @@ but the real input never reaches it. Both parts run in under 10 ms with `rustc -
 - The code uses `iter().flatten()` over `[Option<usize>; 4]`, a closure that captures `&self`,
   match guards on constants (`UP if r > 0`) and `Option::and_then` chains for the checked print
   time.
-- TODO after the Rattle build: the verdict, build and run times.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 11 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.

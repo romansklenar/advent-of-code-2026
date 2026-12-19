@@ -43,4 +43,8 @@ Two BFS passes plus the checks take O(n²) time and memory, under 10 ms with `ru
 
 - The only collection features used are `HashMap`, `VecDeque`, `sort` with `dedup`, and `iter_mut`.
 - No `abs_diff` or `try_from`: a small `gap` helper gives the distance between two indices.
-- TODO after the Rattle build: the verdict, build and run times.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 2 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.

@@ -5,8 +5,26 @@ The same puzzles as the Rust, Ruby and Go solutions next door, solved again from
 safe (and, with contracts, correct) down to the x86 executable. The shared `../data/` holds the
 inputs, examples and `answers.txt`; nothing is copied here.
 
-> Status: work in progress. Every day is first checked with plain `rustc` (see below); the Rattle
-> build and its verdicts are filled in as the compiler runs. Rattle is a research preview.
+## Status
+
+All 12 days (23 parts) build with Rattle's compiler (commit `3237c14`, `o3 = True`), and each
+program gets a **verdict**: Rattle proves it safe, with no undefined behaviour, without a single
+contract or handwritten proof, since every day is in the Rust dialect. That proves nothing about
+the answers. Every test passes under `rattle_test`, and every answer matches `data/answers.txt`.
+Rattle is a research preview, and its threat model lists what a verdict trusts.
+
+| Day | Run time | Day | Run time | Day | Run time |
+|---|---|---|---|---|---|
+| 01 | 1 ms | 05 | 2 ms | 09 | 11 ms |
+| 02 | 1 ms | 06 | 2 ms | 10 | 74 ms |
+| 03 | 10 ms | 07 | 309 ms | 11 | 7 ms |
+| 04 | 3 ms | 08 | 1 ms | 12 | 30 ms |
+
+These are whole-process times on the real input, from one run on a 32-vCPU x86-64 cloud VM, so
+they are provisional and not a benchmark.
+
+Next, for later work: contracts that prove a day's answers correct, and a measured comparison with
+the other languages.
 
 ## Why a remote machine
 

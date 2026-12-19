@@ -29,4 +29,8 @@ O(t²) for t trees; the whole process (both parts) takes under 10 ms on the real
 - `i64` coordinates (rotated corners go negative), a `Vec<bool>` indexed by `(y * width + x) as
   usize`, `bytes`, `lines`, `trim`; a small `struct` with one method.
 - The tests write the 7 × 7 full map out as a literal rather than use `str::repeat`.
-- TODO after the Rattle build: the verdict, build and run times.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 10 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.

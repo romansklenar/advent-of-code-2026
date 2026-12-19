@@ -53,4 +53,8 @@ two locations define each other. Its expected values were worked out by hand.
   accept a leading `+`.
 - The code uses `Option::ok_or_else` with a function name, `checked_neg`,
   `#[derive(Clone, Copy, PartialEq)]` on a struct, a tuple type alias and `HashMap<String, usize>`.
-- TODO after the Rattle build: the verdict, build and run times (the elimination is the hot spot).
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 309 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.

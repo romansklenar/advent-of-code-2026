@@ -59,4 +59,8 @@ robots in a region for part one, a product beyond `u64`.
   than with `[expr; 4]`, which needs `Copy`.
 - `i64` arithmetic in the Hungarian algorithm is bounded by the sum of all finite costs; the
   product uses `checked_mul`.
-- TODO after the Rattle build: the verdict, build and run times.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the program gets a verdict, so Rattle
+  proves it safe (no undefined behaviour) with no contract and no proof by hand, and the binary that
+  runs is the verdict's. Its tests pass under `rattle_test`, and both answers match `data/answers.txt`.
+- Run time on the real input: 74 ms for the whole process, one run on a 32-vCPU x86-64 cloud VM
+  (n2-standard-32); provisional, not a benchmark.
