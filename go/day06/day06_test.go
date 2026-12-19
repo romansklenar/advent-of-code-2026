@@ -48,16 +48,17 @@ func TestExampleAnchorsPlaceEveryLight(t *testing.T) {
 	}
 }
 
-func TestScaledRotatedAndFlippedGrids(t *testing.T) {
-	// In grid coordinates (column, row) light 1 is (0,1), 2 is (2,0), 3 is (0,2) and 7 is (2,2);
-	// each case maps g to z·(g − g₁) as complex numbers, mirrored ones to z·conj(g − g₁).
+func TestTurnedAndFlippedGrids(t *testing.T) {
+	// In grid coordinates (column, row) light 1 is (0,1), 2 is (2,0), 3 is (0,2) and 7 is (2,2).
 	for _, c := range []struct {
 		anchors [3]anchor
 		want    string
 	}{
-		{[3]anchor{{1, 0, 0}, {2, 4, -2}, {3, 0, 2}}, "4,2"},   // z = 2: lights two units apart
-		{[3]anchor{{1, 0, 0}, {2, -4, -2}, {3, 0, 2}}, "-4,2"}, // mirrored, z = −2
-		{[3]anchor{{1, 0, 0}, {2, 5, 0}, {3, -1, 2}}, "3,4"},   // tilted, z = 2 + i
+		{[3]anchor{{1, 0, 0}, {2, 2, -1}, {3, 0, 1}}, "2,1"},   // shifted only
+		{[3]anchor{{1, 0, 0}, {2, -2, -1}, {3, 0, 1}}, "-2,1"}, // mirrored
+		{[3]anchor{{1, 0, 0}, {2, 1, 2}, {3, -1, 0}}, "-1,2"},  // a quarter turn
+		{[3]anchor{{1, 5, 5}, {2, 3, 6}, {3, 5, 4}}, "3,4"},    // a half turn
+		{[3]anchor{{1, 0, 0}, {2, -1, 2}, {3, 1, 0}}, "1,2"},   // turned and mirrored
 	} {
 		placing(c.anchors, 7).Expect(t, aoc.Example(day, 0), c.want)
 	}
@@ -66,9 +67,9 @@ func TestScaledRotatedAndFlippedGrids(t *testing.T) {
 func TestAnchorsThatFitNoGrid(t *testing.T) {
 	example := aoc.Example(day, 0)
 	for _, anchors := range [][3]anchor{
-		{{1, 0, 0}, {2, 4, -2}, {3, 0, 3}}, // light 3 too far away
+		{{1, 0, 0}, {2, 2, -1}, {3, 0, 2}}, // light 3 too far away
 		{{1, 0, 0}, {2, 0, 0}, {3, 0, 0}},  // all on one point
-		{{1, 0, 0}, {2, 1, 0}, {3, 0, 1}},  // fits, but light 7 lands between integer points
+		{{1, 0, 0}, {2, 4, -2}, {3, 0, 2}}, // lights two units apart: a scaled grid
 		{{1, 0, 0}, {42, 1, 0}, {3, 0, 1}}, // no light 42
 		{{1, 0, 0}, {1, 1, 0}, {3, 0, 1}},  // the same light twice
 	} {
@@ -149,13 +150,13 @@ func TestRandomGridsHaveTheirMiddle(t *testing.T) {
 		labels := rng.Perm(n * n)
 		input := gridWith(n, labels, rng)
 		partOne.Expect(t, input, labels[n/2*n+n/2]+1)
-		// Pin three lights of the grid to their own (column, row) scaled by 3 and shifted.
+		// Pin three lights of the grid to their own (column, row) turned a quarter and shifted.
 		var anchors [3]anchor
 		for i, pos := range []int{0, n - 1, n * n / 3} {
-			anchors[i] = anchor{labels[pos] + 1, 3*(pos%n) + 5, 3*(pos/n) - 7}
+			anchors[i] = anchor{labels[pos] + 1, -(pos / n) + 5, pos%n - 7}
 		}
 		for pos, label := range labels {
-			want := fmt.Sprintf("%d,%d", 3*(pos%n)+5, 3*(pos/n)-7)
+			want := fmt.Sprintf("%d,%d", -(pos/n)+5, pos%n-7)
 			placing(anchors, label+1).Expect(t, input, want)
 		}
 	}

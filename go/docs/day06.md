@@ -18,8 +18,8 @@ real input and another for the example); the answer is the point `x,y` of light 
 Our input policy: wiring that is not exactly an n×n grid (wrong number of lights or wires, a
 light with more than four wires, a wire between non-neighbours, a light wired to itself, a
 non-numeric or negative ID, an empty list) is malformed (`aoc.ErrInput`). No middle (even n), a
-missing anchor or target light, anchors that fit no placement, two placements that disagree, or a
-target between integer points: no answer (`aoc.ErrNoAnswer`).
+missing anchor or target light, anchors that fit no placement (lights are one unit apart), or two
+placements that disagree: no answer (`aoc.ErrNoAnswer`).
 
 ## The Go solution
 
@@ -47,23 +47,31 @@ wires with one `adjacent(cell, cell)`.
 
 Part one reads the cell (n/2, n/2).
 
-**Placement (part two).** The squares must stay squares, so the grid lands on the plane by a
-similarity: rotation by any angle and scale together are one complex factor z, plus a shift, and
-possibly a flip first (conjugation). With grid cells as Gaussian integers g = column + i·row, anchor
-1 fixes the shift, anchor 2 fixes z = e₂ / d₂ = e₂·conj(d₂) / |d₂|² (for each handedness), anchor 3
-must then satisfy e₃·|d₂|² = e₂·conj(d₂)·d₃, and the target is p₁ + e₂·conj(d₂)·d_t / |d₂|², which
-must divide exactly. All in integers, no floats. When both handednesses fit (collinear anchors),
-they must agree on the target. Rotation by any angle is more than the statement asks for (it speaks
-of rotating and flipping the grid), at no cost. `PartTwo` passes the statement's anchors and target
+**Placement (part two): the 8 orientations.** Lights are one unit apart, so the grid lands on the
+plane by one of the 8 turns and flips of the square and a shift. `place` tries each orientation
+(`orient`: bit 2 swaps the axes, bits 0 and 1 negate x and y): the shift that takes anchor 1 to its
+point must take anchors 2 and 3 to theirs as well. The target lands where every fitting
+orientation puts it; none, or two that disagree (anchors in a line), is no answer. All in `int`,
+the products of the old version are gone. `PartTwo` passes the statement's anchors and target
 2026; the tests call the unexported `locate` (with `embed` or `embedNaive`) with the example's.
+
+**Before the shared reference (until 2026-12-19)** the placement was a similarity: grid cells as
+Gaussian integers, a complex factor z from two anchors (rotation by any angle and a scale), the
+third anchor to pick the handedness, the target required to divide exactly. More general than the
+puzzle (which only turns and flips the grid) and it multiplied three coordinate differences. For
+the same-algorithm benchmark (`../../docs/algorithms.md`) every port now tries the 8 orientations,
+which fit `int64` without care and are simpler; Ruby and Rattle already did. A scaled or tilted
+placement is now no answer. The embedding (the row-by-row layout with the full grid check) was
+already the reference and did not change.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (1,569 lines, 1,681 lights = 41²), `go test -bench . -benchmem`,
-load average ≈ 20–26 (several agents running in parallel), so **provisional**:
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench . -benchmem`, load average ≈ 20–26 (several
+agents running in parallel), so **provisional** (part two's placement is microseconds either way,
+so these hold for the 8 orientations too):
 
 | Version | Part one | Part two | Memory | Allocations |
 |---|---|---|---|---|
@@ -71,6 +79,10 @@ load average ≈ 20–26 (several agents running in parallel), so **provisional*
 | first optimised: row walk, a slice of neighbours per light | 515 µs | 484 µs | 337 kB | 5,092 |
 | **optimised:** row walk, `[4]int` neighbours, pre-sized | **190–310 µs** | **280 µs** | 254 kB | 16 |
 | rejected: a slice indexed by ID instead of the ID map | 150 µs | – | 277 kB | 24 |
+
+With the 8 orientations (2026-12-19), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one 174–182 µs, part two
+176–186 µs, against 177–181 µs and 175–181 µs for the similarity in the same runs: no difference,
+the embedding is all the work.
 
 The rejected row is about 20 % faster, but an ID of 10¹² would allocate a terabyte; the map keeps
 any ID valid (the Rust solution falls back to a hash map for sparse IDs, we stay with one
@@ -93,14 +105,14 @@ parses bytes by hand into an array indexed by ID; most of our remaining time is 
 
 `go test ./day06 -v`: the example (part one; part two with the example's anchors and light 7;
 without light 2026 the real part two has no answer), every example light placed by the example's
-anchors, scaled / mirrored / tilted placements (z = 2, −2, 2 + i), anchors that fit no placement,
-coincide, miss, repeat a light or put the target between integer points, collinear anchors (an
-ambiguous target vs. a target on their line), even grids without a middle, wires listed twice and
+anchors, shifted / mirrored / turned placements (a quarter and a half turn, turned and mirrored),
+anchors that fit no placement (too far apart, on one point, a scaled grid), miss or repeat a light,
+collinear anchors (an ambiguous target vs. a target on their line), even grids without a middle, wires listed twice and
 `\r\n`, empty input, ten malformed wirings (wrong counts, a diagonal, two swapped lights, words,
 empty list, self-wire, no dash, negative IDs) plus one with the right counts but a wire moved,
 100 random shuffled grids where the optimised versions must agree with the naive ones
-(`rand.NewPCG(2026, 6)`), random odd grids with a known middle and a known placement of every
-light, and the accepted answers on the real input (skipped without it).
+(`rand.NewPCG(2026, 6)`), random odd grids with a known middle and a known (turned) placement of
+every light, and the accepted answers on the real input (skipped without it). Both versions share
+`place`; they differ in the embedding.
 
-Integer range: placement multiplies three coordinate differences (`e₂·conj(d₂)·d_t`), so grid
-sides and anchor coordinates up to about 10⁶ fit in `int` (64-bit); the real ones are below 100.
+Integer range: placement only negates, swaps and adds coordinates, far inside `int` (64-bit).

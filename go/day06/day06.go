@@ -80,66 +80,65 @@ func locate(input string, embedWith embedder, anchors [3]anchor, target int) (st
 	return place(e, anchors, target)
 }
 
-// place maps the target light to the plane. The lights form squares, so the grid lands on the
-// plane by a similarity: a rotation by any angle and a scale (a complex factor z), possibly after
-// a flip (conjugation), then a shift. Two anchors fix z for each of the two handednesses, the
-// third anchor rules out the wrong one. The answer must be unique and on integer coordinates.
+// place maps the target light to the plane. The lights are one unit apart, so the grid lands on
+// the plane by one of the 8 turns and flips of the square (orient) and a shift: an orientation
+// fits when it moves every anchor by the same shift. The answer is the target's landing point if
+// every fitting orientation agrees on it; no fit, or two that disagree (anchors in a line), is
+// aoc.ErrNoAnswer.
 func place(e embedding, anchors [3]anchor, target int) (string, error) {
-	var g [3]complexInt
+	var from [3]point
 	for i, a := range anchors {
 		c, ok := e.cell(a.id)
 		if !ok {
 			return "", aoc.ErrNoAnswer
 		}
-		g[i] = complexInt{c.c, c.r}
+		from[i] = point{c.c, c.r}
 	}
 	t, ok := e.cell(target)
 	if !ok {
 		return "", aoc.ErrNoAnswer
 	}
-	gt := complexInt{t.c, t.r}
-	p1 := complexInt{anchors[0].x, anchors[0].y}
-	e2 := complexInt{anchors[1].x, anchors[1].y}.sub(p1)
-	e3 := complexInt{anchors[2].x, anchors[2].y}.sub(p1)
-	if e2 == (complexInt{}) {
-		return "", aoc.ErrNoAnswer // two lights on one point: not a grid of squares
-	}
-	var answers []string
-	for _, flip := range []bool{false, true} {
-		d2, d3, dt := g[1].sub(g[0]), g[2].sub(g[0]), gt.sub(g[0])
-		if flip {
-			d2, d3, dt = d2.conj(), d3.conj(), dt.conj()
+	var found *point
+	for k := range 8 {
+		first := orient(k, from[0])
+		dx, dy := anchors[0].x-first.x, anchors[0].y-first.y
+		fits := true
+		for j := 1; j < 3; j++ {
+			p := orient(k, from[j])
+			fits = fits && p.x+dx == anchors[j].x && p.y+dy == anchors[j].y
 		}
-		// z = e2 / d2 = e2 · conj(d2) / |d2|²; the third anchor must satisfy e3 = z · d3.
-		num, den := e2.mul(d2.conj()), d2.norm()
-		if den == 0 {
-			return "", aoc.ErrNoAnswer // two anchors name the same light
-		}
-		if num.mul(d3) != e3.scale(den) {
+		if !fits {
 			continue
 		}
-		p := num.mul(dt)
-		if p.re%den != 0 || p.im%den != 0 {
-			return "", aoc.ErrNoAnswer // the target falls between integer coordinates
+		p := orient(k, point{t.c, t.r})
+		at := point{p.x + dx, p.y + dy}
+		if found != nil && *found != at {
+			return "", aoc.ErrNoAnswer // two orientations fit and disagree
 		}
-		answers = append(answers, fmt.Sprintf("%d,%d", p1.re+p.re/den, p1.im+p.im/den))
+		found = &at
 	}
-	if len(answers) == 0 || (len(answers) == 2 && answers[0] != answers[1]) {
-		return "", aoc.ErrNoAnswer // no orientation fits, or two fit and disagree
+	if found == nil {
+		return "", aoc.ErrNoAnswer // no orientation fits
 	}
-	return answers[0], nil
+	return fmt.Sprintf("%d,%d", found.x, found.y), nil
 }
 
-// complexInt is a Gaussian integer re + im·i, a point (x, y) of the plane or a grid cell (column,
-// row). Products of three coordinate differences must fit in int (see docs/day06.md).
-type complexInt struct{ re, im int }
+// point is a plane point (x, y), or a grid cell as (column, row).
+type point struct{ x, y int }
 
-func (a complexInt) sub(b complexInt) complexInt { return complexInt{a.re - b.re, a.im - b.im} }
-func (a complexInt) conj() complexInt            { return complexInt{a.re, -a.im} }
-func (a complexInt) norm() int                   { return a.re*a.re + a.im*a.im }
-func (a complexInt) scale(k int) complexInt      { return complexInt{a.re * k, a.im * k} }
-func (a complexInt) mul(b complexInt) complexInt {
-	return complexInt{a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re}
+// orient applies one of the 8 turns and flips of the square to p: bit 2 swaps the axes, bits 0
+// and 1 negate x and y.
+func orient(k int, p point) point {
+	if k&4 != 0 {
+		p = point{p.y, p.x}
+	}
+	if k&1 != 0 {
+		p.x = -p.x
+	}
+	if k&2 != 0 {
+		p.y = -p.y
+	}
+	return p
 }
 
 // graph is the wiring with lights numbered 0..len(ids)-1 in order of appearance: ids maps back to
