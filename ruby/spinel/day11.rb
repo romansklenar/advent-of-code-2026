@@ -9,4 +9,3 @@ input = File.read(ARGV.fetch(0))
 AdventOfCode::Runner.report("part 1 optimised") { AdventOfCode::Day11.part_one(input) }
 AdventOfCode::Runner.report("part 2 optimised") { AdventOfCode::Day11.part_two(input) }
 AdventOfCode::Runner.report("part 2 naive") { AdventOfCode::Day11.part_two_naive(input) }
-AdventOfCode::Runner.report("part 2 fast") { AdventOfCode::Day11.part_two_fast(input) }

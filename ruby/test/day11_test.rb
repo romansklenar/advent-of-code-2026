@@ -82,94 +82,21 @@ class Day11Test < AdventOfCode::DayTest
     20.times { assert_versions_agree random_program(random, size: 60, scale: 10**12).join("\n") }
   end
 
-  # The sets from a single start value stay small in random programs, so the clipping and seam
-  # code is also checked here on a hand-written list: cuts below, inside, at the ends of, between
-  # and above the ranges.
-  def test_clipping_a_sorted_list_at_every_kind_of_cut
-    ranges = [1..3, 6..6, 9..12]
-    expectations = {
-      0 => [[], ranges], 1 => [[1..1], [1..3, 6..6, 9..12]], 2 => [[1..2], [2..3, 6..6, 9..12]],
-      3 => [[1..3], [3..3, 6..6, 9..12]], 4 => [[1..3], [6..6, 9..12]], 6 => [[1..3, 6..6], [6..6, 9..12]],
-      10 => [[1..3, 6..6, 9..10], [10..12]], 12 => [ranges, [12..12]], 13 => [ranges, []]
-    }
-    expectations.each do |cut, (up_to, from)|
-      assert_equal [up_to, from], [solution.up_to(ranges, cut), solution.from(ranges, cut)], cut
-      bounds = flat(ranges)
-
-      assert_equal [flat(up_to), flat(from)],
-                   [solution.bounds_up_to(bounds, cut), solution.bounds_from(bounds, cut)], cut
-    end
-    %i[up_to from bounds_up_to bounds_from].each { |helper| assert_empty solution.public_send(helper, [], 5) }
-  end
-
-  def test_side_by_side_joins_only_ranges_that_touch
-    assert_equal [1..9], solution.side_by_side([1..3], [4..9])
-    assert_equal [1..2, 4..9], solution.side_by_side([1..2], [4..9])
-    assert_equal [1..2, 5..12], solution.side_by_side([1..2, 5..7], [8..12])
-    assert_equal [4..9], solution.side_by_side([], [4..9])
-    assert_equal [1..3], solution.side_by_side([1..3], [])
-    assert_equal [1, 9], solution.joined([1, 3], [4, 9])
-    assert_equal [1, 2, 4, 9], solution.joined([1, 2], [4, 9])
-    assert_equal [], solution.joined([], [])
-  end
-
-  # One backward step on wide random sets: the concatenating step (with ranges and, for a
-  # condition, with flat bounds) must give what the naive undo + sort + merge gives.
-  def test_one_step_matches_the_naive_step_on_random_range_sets
-    random = Random.new(7)
-    500.times do
-      ranges = random_ranges(random)
-      instruction = random_instruction(random, near: ranges.first.begin..ranges.last.end, sides: [:lower, :upper, nil])
-      expected = solution.normalise(ranges.flat_map { instruction.preimage_pieces(it) })
-
-      assert_equal expected, solution.preimage(instruction, ranges), instruction.inspect
-      next unless instruction.side # part_two_fast leaves unconditional instructions to its Frame
-
-      assert_equal flat(expected), solution.preimage_fast(instruction, flat(ranges)), instruction.inspect
-    end
-  end
-
-  # A frame (part_two_fast) stores value = sign * stored + offset; a translated instruction on stored values
-  # must do what the original does on the real values, on both sides of the cut.
-  def test_a_translated_instruction_acts_like_the_original
-    random = Random.new(3)
-    300.times do
-      frame = AdventOfCode::Day11::Frame.new([1, -1].sample(random:), random.rand(-1_000..1_000))
-      instruction = random_instruction(random, near: -2_000..2_000)
-      translated = frame.translate(instruction)
-      [*(translated.cut - 2)..(translated.cut + 2), random.rand(-3_000..3_000)].each do |stored|
-        assert_equal instruction.run(real(frame, stored)), real(frame, translated.run(stored)),
-                     [frame, instruction, stored].inspect
-      end
-    end
+  # Like the other ports' checked 64-bit integers: a number, a value of acc or the window of
+  # inputs beyond 64 bits is Unsupported.
+  def test_numbers_beyond_64_bits_are_unsupported
+    max = AdventOfCode::Int64::MAX
+    assert_part_raises 1, "acc = acc + #{max + 1}\n", AdventOfCode::Unsupported
+    assert_part_raises 1, "acc = acc + #{max}\n", AdventOfCode::Unsupported
+    # The window of inputs that might reach 2026 ends beyond 64 bits (the naive version needs none).
+    assert_raises(AdventOfCode::Unsupported) { solution.part_two("acc = acc + #{max - 2026}\n") }
+    assert_part 1, max, "acc = acc + #{max - 2026}\n"
   end
 
   private
 
   def run_on(acc, line) = execute(solution.program(line), acc)
   def execute(program, acc) = program.reduce(acc) { |value, instruction| instruction.run(value) }
-
-  def real(frame, stored) = (frame.sign * stored) + frame.offset
-  def flat(ranges) = ranges.flat_map { [it.begin, it.end] }
-
-  # Sorted, disjoint, non-adjacent ranges of width 1 to 20 with gaps of 1 to 20.
-  def random_ranges(random)
-    start = random.rand(-100..100)
-    Array.new(random.rand(1..8)) do
-      range = start..(start + random.rand(0..19))
-      start = range.end + random.rand(2..21)
-      range
-    end
-  end
-
-  # A shift or mirror (conditional unless `sides` includes nil) whose cut and constant land near `near`.
-  def random_instruction(random, near:, sides: %i[lower upper])
-    value = -> { random.rand((near.begin - 10)..(near.end + 10)) }
-    mirror = random.rand(2).zero?
-    constant = mirror ? value.call + value.call : random.rand(-30..30)
-    side = sides.sample(random:)
-    AdventOfCode::Day11::Instruction.new(mirror, constant, side, (value.call if side))
-  end
 
   # Small constants and thresholds near 2026 or -2026 (a mirror flips the sign), so that
   # conditions really split and preimages often exist, while the brute-force window stays small.
