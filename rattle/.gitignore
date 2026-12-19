@@ -1,0 +1,6 @@
+/bazel-*
+/MODULE.bazel.lock
+/toolchain
+/user.bazelrc
+/out/
+/vm.env

@@ -1,0 +1,132 @@
+#![dialect(Rust)]
+
+//! Day 1: Dusty Shed. Count the IDs, then multiply the three most frequent (part one) or the
+//! three least frequent (part two). Equal counts: the smaller ID ranks first.
+
+use std::collections::HashMap;
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer: fewer than three distinct IDs.
+    NoAnswer,
+    /// A malformed input: a word that is not an integer.
+    Input(String),
+    /// A well-formed input whose answer does not fit an `i64`.
+    Unsupported(String),
+}
+
+fn parse(input: &str) -> Result<Vec<i64>, Error> {
+    let mut ids = Vec::new();
+    for word in input.split_whitespace() {
+        match word.parse::<i64>() {
+            Ok(id) => ids.push(id),
+            Err(_) => return Err(Error::Input(format!("not an integer: {word:?}"))),
+        }
+    }
+    Ok(ids)
+}
+
+/// Each distinct ID with its count, as `(count, id)` pairs in no particular order.
+fn counts(ids: &[i64]) -> Vec<(usize, i64)> {
+    let mut by_id: HashMap<i64, usize> = HashMap::new();
+    for &id in ids {
+        *by_id.entry(id).or_insert(0) += 1;
+    }
+    by_id.into_iter().map(|(id, count)| (count, id)).collect()
+}
+
+/// The product of the first three IDs once `pairs` is sorted.
+fn product_of_first_three(pairs: &[(usize, i64)]) -> Result<i64, Error> {
+    if pairs.len() < 3 {
+        return Err(Error::NoAnswer);
+    }
+    let mut product: i64 = 1;
+    for &(_, id) in &pairs[..3] {
+        product = match product.checked_mul(id) {
+            Some(p) => p,
+            None => return Err(Error::Unsupported("the product overflows i64".to_string())),
+        };
+    }
+    Ok(product)
+}
+
+fn part_one(input: &str) -> Result<i64, Error> {
+    let mut pairs = counts(&parse(input)?);
+    // Most frequent first; equal counts by the smaller ID.
+    pairs.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    product_of_first_three(&pairs)
+}
+
+fn part_two(input: &str) -> Result<i64, Error> {
+    let mut pairs = counts(&parse(input)?);
+    // Least frequent first; equal counts by the smaller ID.
+    pairs.sort();
+    product_of_first_three(&pairs)
+}
+
+fn report(part: u8, answer: Result<i64, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("01 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("01 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let one = report(1, part_one(&input));
+    let two = report(2, part_two(&input));
+    if !(one && two) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76\n";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(186276));
+}
+
+#[test]
+fn example_part_two() {
+    assert_eq!(part_two(EXAMPLE), Ok(193050));
+}
+
+#[test]
+fn ties_take_the_smaller_id() {
+    // Every ID once: the most and the least frequent are both the three smallest.
+    assert_eq!(part_one("5 4 3 2 1"), Ok(6));
+    assert_eq!(part_two("5 4 3 2 1"), Ok(6));
+}
+
+#[test]
+fn fewer_than_three_distinct_ids() {
+    assert_eq!(part_one(""), Err(Error::NoAnswer));
+    assert_eq!(part_two("7 7 8"), Err(Error::NoAnswer));
+}
+
+#[test]
+fn malformed_and_overflowing_input() {
+    assert!(matches!(part_one("1 2 x"), Err(Error::Input(_))));
+    assert!(matches!(
+        part_one("4611686018427387904 2 3"),
+        Err(Error::Unsupported(_))
+    ));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("  1\r\n2\r\n\r\n3\n"), Ok(6));
+}
