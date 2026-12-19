@@ -1,8 +1,9 @@
-# One reference algorithm per day: a proposal
+# One reference algorithm per day
 
 Every port solved the puzzles its own way, so [`benchmarks.md`](benchmarks.md) compares whole
-solutions. To compare the languages, every port would implement the same algorithm for each day.
-This is the proposal for which algorithm, not yet a decision; nothing is implemented.
+solutions. To compare the languages, every port implements the same algorithm for each day: the
+references below, adopted on 2026-12-19 in Rust, Go, Ruby (and Spinel) and Rattle, with the open
+questions decided as their proposals say.
 
 The candidates come from each port's final version (and its naive one where that is a genuinely
 different, simpler algorithm). They were surveyed from every port's code and docs; the claims
@@ -42,7 +43,7 @@ cited below were checked by that survey, not all of them again here.
 | 11 | 2 | Go: forward list of boundary deltas. Rust, Ruby, Rattle: backward over merged intervals | Go's forward deltas | Its cost does not depend on how many preimage intervals there are; Go's 30–50× lead |
 | 12 | 1 | Go, Rattle: per block a 4×4 matrix between the middle doors, Dijkstra, refusal of other shortcuts. Rust, Ruby: general port summaries + pruning + all-pairs Dijkstra | The Go/Rattle model, a cell as a level-0 block (Rattle) | Bounded and simpler; every port relies on doors in the middle of each side |
 
-## Which ports would change
+## What each port changed (done on 2026-12-19)
 
 | Day | Changes |
 |---|---|
@@ -90,3 +91,18 @@ cited below were checked by that survey, not all of them again here.
 8. **Day 12:** the narrow model refuses layouts that Rust and Ruby would solve, though both also
    rely on doors in the middle of each side.
 9. **Day 5's contract:** one rule for multi-digit `[A->B]`, leading zeros, `[/0]` and overflow.
+
+## Contract differences that remain
+
+The algorithms agree; these edges of the contract still differ between the ports (found while
+porting, 2026-12-19):
+
+- **Which error kind:** for ambiguous day 6 anchors, a non-integer day 7 result, and contradictory
+  or non-unique day 9 boards, Go and Ruby report "no answer" where Rattle reports "unsupported" or
+  "malformed".
+- **Empty input:** day 3 gives 0 in Ruby and "no answer" in Go, Rust and Rattle; days 9 and 12 raise
+  in Ruby where the others give "no answer"; day 6 is malformed in Rattle and "no answer" in Go.
+- **Number range:** Rattle's day 5 works in `u64`, the others in signed 64 bits; Go's day 8 accepts
+  upper-case seeds, Rattle's only lower-case.
+- **Parsers:** Rust's day 9 still panics on a ragged or unknown board; Spinel's binaries raise their
+  own `RangeError` on overflow instead of `Unsupported`.

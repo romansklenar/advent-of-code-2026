@@ -8,7 +8,7 @@ module AdventOfCode
   module Day02
     COLORS = "roygbv"
     NOT_A_COLOR = "^#{COLORS}".freeze
-    WHITESPACE = " \t\r\n"
+    WHITESPACE = " \t\r\n\f"
     LAP = COLORS.size
     # The colours after red, nearest to red first.
     AFTER_RED = COLORS.chars.drop(1).freeze

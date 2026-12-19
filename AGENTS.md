@@ -13,7 +13,7 @@ day 12 has only part one.
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM (warm and whole-process); scripts in `rattle/scripts/bench-*` |
-| `docs/algorithms.md` | Proposal: one reference algorithm per day, for a same-algorithm benchmark |
+| `docs/algorithms.md` | One reference algorithm per day, used by every port since 2026-12-19, for a same-algorithm benchmark |
 | `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job; Rattle has none (a hosted runner cannot bootstrap its compiler) |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and
@@ -44,7 +44,8 @@ gets its own CI job (where its toolchain allows) and an answers check against `d
 
 Days 1–12 re-solved from scratch in Ruby (not translated from Rust), and compiled with the Spinel
 AOT compiler for a CRuby vs Spinel comparison. `ruby/README.md` holds the conventions and commands;
-the notes are in `ruby/docs/` (`dayNN.md`, `benchmarks.md`, `spinel.md`, `lessons.md`).
+the notes are in `ruby/docs/` (`dayNN.md`, `spinel.md`, `lessons.md`); measurements of every
+language are in `docs/benchmarks.md`.
 
 - Run from `ruby/` with Ruby 4.0.10 (mise) and `bundle exec`; before declaring work done:
   `bundle exec rake`, `bundle exec rubocop`, `bundle exec rake bench:check`.
@@ -56,8 +57,8 @@ the notes are in `ruby/docs/` (`dayNN.md`, `benchmarks.md`, `spinel.md`, `lesson
 ## Go port (`go/`)
 
 Days 1–12 re-solved from scratch in Go (not translated), standard library only. `go/README.md`
-holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `benchmarks.md`,
-`community.md`, `lessons.md`).
+holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `community.md`,
+`lessons.md`).
 
 - Run from `go/` with Go 1.27.5 (`go.mod`, mise); before declaring work done: `make check`
   (gofmt, vet, tests, every benchmark once as a naive == optimised check). The `Makefile` keeps
