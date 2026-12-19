@@ -124,8 +124,14 @@ func solveNaive(input string, moves func(grid) (int, error)) (int, error) {
 	return product(regions, moves)
 }
 
-// naiveRobots lists the robots of a region and checks the promise both parts rely on: every robot
-// has a compartment (connected open area) of its own. A BFS from each robot must not reach another.
+// errShared: both parts rely on every robot having a compartment (connected open area) of its own.
+// With two robots in one, single moves could let them block each other and broadcasts would need
+// another search; neither is modelled, so the region is unsupported (in both parts, as in every
+// port).
+var errShared = aoc.Unsupportedf("two robots share a compartment")
+
+// naiveRobots lists the robots of a region and checks that every robot has a compartment of its
+// own: a BFS from each robot must not reach another.
 func naiveRobots(g grid) ([]int, error) {
 	var robots []int
 	for i, c := range g.cells {
@@ -136,7 +142,7 @@ func naiveRobots(g grid) ([]int, error) {
 	for _, r := range robots {
 		for _, c := range naiveDistances(g, r) {
 			if c.cell != r && g.cells[c.cell] == robot {
-				return nil, aoc.Inputf("two robots share a compartment")
+				return nil, errShared
 			}
 		}
 	}
@@ -263,8 +269,8 @@ func solve(input string, moves func([]compartment) (int, error)) (int, error) {
 	})
 }
 
-// compartments flood-fills from every robot once (O(cells)) and rejects a compartment that holds
-// a second robot. Every cell gets a local number, so the rest never looks at the grid again.
+// compartments flood-fills from every robot once (O(cells)) and refuses a compartment that holds
+// a second robot (errShared). Every cell gets a local number, so the rest never looks at the grid again.
 func compartments(g grid) ([]compartment, error) {
 	local := slices.Repeat([]int32{-1}, len(g.cells))
 	var comps []compartment
@@ -279,7 +285,7 @@ func compartments(g grid) ([]compartment, error) {
 		for i := 0; i < len(cells); i++ {
 			cell := cells[i]
 			if i > 0 && g.cells[cell] == robot {
-				return nil, aoc.Inputf("two robots share a compartment")
+				return nil, errShared
 			}
 			if g.cells[cell] == shelter && comp.nearest < 0 {
 				comp.nearest = dist[i]
@@ -324,31 +330,6 @@ const pairLimit = 1 << 12
 // alwaysHome is a one-cell compartment that is a shelter: pairDistances(c, alwaysHome) is the
 // distance table of robot c alone.
 var alwaysHome = compartment{next: [][4]int32{{0, 0, 0, 0}}, shelter: []bool{true}}
-
-// distinct drops robots whose compartments are identical (same shape seen from the robot, same
-// shelters): such robots make the same moves, so one of them stands for all.
-func distinct(comps []compartment) []compartment {
-	seen := map[string]bool{}
-	var out []compartment
-	for _, c := range comps {
-		key := make([]byte, 0, 17*len(c.next))
-		for i, n := range c.next {
-			for _, to := range n {
-				key = binary.LittleEndian.AppendUint32(key, uint32(to))
-			}
-			if c.shelter[i] {
-				key = append(key, 1)
-			} else {
-				key = append(key, 0)
-			}
-		}
-		if !seen[string(key)] {
-			seen[string(key)] = true
-			out = append(out, c)
-		}
-	}
-	return out
-}
 
 // predecessors lists, per direction, the cells a move leads from: prev[d][c] = {p : next[p][d] = c}.
 func (c compartment) predecessors() [4][][]int32 {
@@ -475,44 +456,10 @@ func (h heuristic) estimate(pos []int32) int32 {
 	return best
 }
 
-// denseBits: states of at most this many bits keep their costs in an array indexed by the state
-// (2^22 int32 = 16 MB), larger ones in a map. The array made region 5 of our input almost four
-// times faster than the map (docs/day10.md).
-const denseBits = 22
-
-// bestCosts is the cheapest known number of broadcasts to each state: dense or sparse, never both.
-type bestCosts struct {
-	dense  []int32 // cost + 1, so that 0 means not seen
-	sparse map[uint64]int32
-}
-
-func newBestCosts(width uint) *bestCosts {
-	if width <= denseBits {
-		return &bestCosts{dense: make([]int32, 1<<width)}
-	}
-	return &bestCosts{sparse: map[uint64]int32{}}
-}
-
-func (b *bestCosts) get(s uint64) (cost int32, seen bool) {
-	if b.dense != nil {
-		return b.dense[s] - 1, b.dense[s] > 0
-	}
-	cost, seen = b.sparse[s]
-	return cost, seen
-}
-
-func (b *bestCosts) set(s uint64, cost int32) {
-	if b.dense != nil {
-		b.dense[s] = cost + 1
-	} else {
-		b.sparse[s] = cost
-	}
-}
-
-// broadcastMoves is an A* search over the joint positions, packed into one uint64 by layout, with
-// the consistent heuristic above, so the first goal popped is optimal.
+// broadcastMoves is an A* search over the joint positions, packed into one uint64 by layout (plain
+// arithmetic, the shared reference allows it), with the consistent heuristic above, so the first
+// goal popped is optimal.
 func broadcastMoves(comps []compartment) (int, error) {
-	comps = distinct(comps)
 	for _, c := range comps {
 		if c.nearest < 0 {
 			return 0, aoc.ErrNoAnswer
@@ -525,12 +472,13 @@ func broadcastMoves(comps []compartment) (int, error) {
 	if width > 64 {
 		return 0, aoc.Unsupportedf("a state needs %d bits, more than a uint64", width)
 	}
-	return search(comps, l, newBestCosts(width), heuristicTerms(comps))
+	return search(comps, l, heuristicTerms(comps))
 }
 
 // search is the A* loop. f = g + h is a small integer, so the queue is a bucket per f (a stack:
-// deeper states first among equal f). Every robot starts at its local cell 0, so the start is 0.
-func search(comps []compartment, l layout, best *bestCosts, h heuristic) (int, error) {
+// deeper states first among equal f). best holds the fewest known broadcasts to each state, in
+// Go's built-in map. Every robot starts at its local cell 0, so the start is 0.
+func search(comps []compartment, l layout, h heuristic) (int, error) {
 	type entry struct {
 		state uint64
 		g     int32
@@ -547,13 +495,13 @@ func search(comps []compartment, l layout, best *bestCosts, h heuristic) (int, e
 	if h0 < 0 {
 		return 0, aoc.ErrNoAnswer
 	}
-	best.set(0, 0)
+	best := map[uint64]int32{0: 0}
 	push(0, 0, h0)
 	for f := 0; f < len(buckets); f++ {
 		for len(buckets[f]) > 0 {
 			e := buckets[f][len(buckets[f])-1]
 			buckets[f] = buckets[f][:len(buckets[f])-1]
-			if g, _ := best.get(e.state); g < e.g {
+			if best[e.state] < e.g {
 				continue // reached more cheaply since it was queued
 			}
 			if int32(f) == e.g { // h = f − g is 0: every robot stands on a shelter
@@ -565,9 +513,9 @@ func search(comps []compartment, l layout, best *bestCosts, h heuristic) (int, e
 					next[i] = c.next[pos[i]][d]
 				}
 				s := l.pack(next)
-				if g, seen := best.get(s); !seen || e.g+1 < g {
+				if g, seen := best[s]; !seen || e.g+1 < g {
 					if hs := h.estimate(next); hs >= 0 {
-						best.set(s, e.g+1)
+						best[s] = e.g + 1
 						push(s, e.g+1, e.g+1+hs)
 					}
 				}

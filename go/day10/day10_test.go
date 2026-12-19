@@ -74,13 +74,14 @@ func TestNoAnswer(t *testing.T) {
 }
 
 func TestMalformed(t *testing.T) {
-	for _, input := range []string{
-		"#####\n#@.x#\n#####",    // unknown tile
-		"######\n#@.@S#\n######", // two robots in one compartment
-	} {
-		partOne.ExpectErr(t, input, aoc.ErrInput)
-		partTwo.ExpectErr(t, input, aoc.ErrInput)
-	}
+	partOne.ExpectErr(t, "#####\n#@.x#\n#####", aoc.ErrInput) // unknown tile
+	partTwo.ExpectErr(t, "#####\n#@.x#\n#####", aoc.ErrInput)
+}
+
+func TestSharedCompartmentIsUnsupported(t *testing.T) {
+	input := "######\n#@.@S#\n######" // two robots in one compartment: outside the model
+	partOne.ExpectErr(t, input, aoc.ErrUnsupported)
+	partTwo.ExpectErr(t, input, aoc.ErrUnsupported)
 }
 
 func TestToleratesCRLFAndSurroundingWhitespace(t *testing.T) {
@@ -201,9 +202,8 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 	}
 }
 
-// Nine compartments of 7+ cells (3 bits each) need more than denseBits per state, so the costs
-// go to the map instead of the array.
-func TestOptimisedMatchesNaiveWithSparseCosts(t *testing.T) {
+// Nine robots in compartments of 7+ cells: wide states and searches that must exhaust the map.
+func TestOptimisedMatchesNaiveOnManyRobots(t *testing.T) {
 	rng := rand.New(rand.NewPCG(2026, 11))
 	for range 60 { // most never line up: the search must exhaust the map
 		input := randomRegion(rng, 9, 2, 2)
