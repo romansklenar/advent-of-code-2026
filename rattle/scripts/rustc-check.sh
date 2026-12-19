@@ -12,8 +12,9 @@ port=$(cd "$(dirname "$0")/.." && pwd)
 data=${AOC_DATA:-$port/../data}
 # In a git worktree the gitignored inputs live in the main checkout.
 [ -f "$data/answers.txt" ] || data="$(cd "$port" && cd "$(git rev-parse --git-common-dir)/.." && pwd)/data"
-work=${TMPDIR:-/tmp}/rattle-rustc
-mkdir -p "$work"
+# A private directory per run: nobody else can plant a binary in it, and parallel runs do not collide.
+work=$(mktemp -d "${TMPDIR:-/tmp}/rattle-rustc.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 
 if [ $# -gt 0 ]; then days=("$@"); else
   days=()
