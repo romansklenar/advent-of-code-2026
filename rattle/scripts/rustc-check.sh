@@ -2,7 +2,7 @@
 # A quick local check, before the Rattle compiler sees the code: each day is written in Rattle's
 # Rust dialect, which is close enough to Rust that plain `rustc` compiles it once the first line,
 # `#![dialect(Rust)]`, is dropped. This runs the day's tests and compares its answers on the real
-# input with data/answers.txt (it prints only ok/WRONG, never an answer).
+# input with data/answers.txt (ok, WRONG or MISSING per part, and the run time; never an answer).
 # It proves nothing about Rattle: scripts/check.sh is the real build.
 #
 #   scripts/rustc-check.sh 01 02     some days (default: every day)

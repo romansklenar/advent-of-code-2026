@@ -27,7 +27,7 @@ Run from `rattle/`.
 
 | Command | What it does |
 |---|---|
-| `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints only ok/WRONG) |
+| `scripts/rustc-check.sh [NN…]` | local and quick: drops the dialect line, compiles each day with `rustc`, runs its tests and compares its answers with `data/answers.txt` (prints ok, WRONG or MISSING per part and the run time, never an answer) |
 | `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
 | `UNPROVED=1 scripts/check.sh` | the same without proofs (faster, no verdict) |
 
@@ -42,7 +42,7 @@ Run from `rattle/`.
     no answer), `Input(..)` (malformed) or `Unsupported(..)` (well-formed but beyond the solution,
     e.g. an answer that does not fit), never a silently wrong value.
   - `main` reads standard input and prints `NN P answer`, the format of `data/answers.txt`;
-    errors go to standard error with exit status 1.
+    errors go to standard error with exit status 1 (2 if standard input cannot be read).
   - Tests are `#[test]` functions in the same file, with the examples as constants (they hard-code
     only example values, never real answers or input fragments).
   - One clear solution per part; no naive twin as in the Go port, since the point here is what
