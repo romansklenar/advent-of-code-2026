@@ -2,7 +2,7 @@
 
 //! Day 2: Fulminating Farmland. Waypoints repeat in six colours; each instruction moves the robot
 //! to the next waypoint of its colour. Part one runs the program as given, part two reorders it
-//! greedily so that every move is as long as possible.
+//! greedily so that every move is as long as possible, which has a closed form.
 
 use std::io::Read;
 
@@ -10,7 +10,9 @@ mod travel;
 
 #[derive(Debug, PartialEq)]
 enum Error {
-    /// A well-formed input without an answer (no instruction at all, in part two).
+    /// A well-formed input without an answer (kept for the shared shape; an empty program
+    /// travels 0 in both parts).
+    #[allow(dead_code)]
     NoAnswer,
     /// A malformed input: a character that is not one of the six colours.
     Input(String),
@@ -27,64 +29,36 @@ fn parse(input: &str) -> Result<Vec<u8>, Error> {
         if ch.is_whitespace() {
             continue;
         }
-        let mut found = false;
-        for (index, &colour) in COLOURS.iter().enumerate() {
-            if ch == colour as char {
-                program.push(index as u8);
-                found = true;
-                break;
-            }
-        }
-        if !found {
-            return Err(Error::Input(format!("not a colour: {ch:?}")));
-        }
+        let index = COLOURS
+            .iter()
+            .position(|&colour| ch == colour as char)
+            .ok_or_else(|| Error::Input(format!("not a colour: {ch:?}")))?;
+        program.push(index as u8);
     }
     Ok(program)
-}
-
-fn add(total: u64, step: u64) -> Result<u64, Error> {
-    match total.checked_add(step) {
-        Some(t) => Ok(t),
-        None => Err(Error::Unsupported("the distance overflows u64".to_string())),
-    }
 }
 
 /// Proved correct: `travel::total` meets the puzzle's rule as `specs/Lib.antt` states it.
 fn part_one(input: &str) -> Result<u64, Error> {
     let program = parse(input)?;
-    match travel::total(&program) {
-        Some(total) => Ok(total),
-        None => Err(Error::Unsupported("a program this long might overflow u64".to_string())),
-    }
+    travel::total(&program)
+        .ok_or_else(|| Error::Unsupported("a program this long might overflow u64".to_string()))
 }
 
+/// The greedy reordering in closed form. The robot first uses up red (6 each), then always takes
+/// the nearest colour behind it that is left (5 is the farthest a different colour can be) and
+/// uses that one up, so it visits the colours present in the order r, v, b, g, y, o. Every move
+/// costs 6 except the jumps between colours: a jump `k` colours back costs `6 - k`, and the jumps
+/// go back `6 - c` colours in all, where `c` is the first colour after red in the program.
 fn part_two(input: &str) -> Result<u64, Error> {
     let program = parse(input)?;
-    if program.is_empty() {
-        return Err(Error::NoAnswer);
-    }
-    let mut left = [0usize; 6];
+    let mut present = [false; 6];
     for &colour in &program {
-        left[colour as usize] += 1;
+        present[colour as usize] = true;
     }
-    let mut at = 0;
-    let mut total: u64 = 0;
-    for _ in 0..program.len() {
-        // Longest move first: the same colour (6), then the one just behind (5), and so on.
-        // Each distance belongs to exactly one colour, so there are no ties.
-        let mut d = 6;
-        while d >= 1 {
-            let colour = (at + d) % 6;
-            if left[colour] > 0 {
-                left[colour] -= 1;
-                total = add(total, d as u64)?;
-                at = colour;
-                break;
-            }
-            d -= 1;
-        }
-    }
-    Ok(total)
+    // Only red, or no instruction at all: nothing is lost (an empty program travels 0).
+    let lost = (1..6).find(|&c| present[c]).map_or(0, |c| 6 - c);
+    Ok(6 * program.len() as u64 - lost as u64)
 }
 
 fn report(part: u8, answer: Result<u64, Error>) -> bool {
@@ -138,7 +112,7 @@ fn example_part_two() {
 #[test]
 fn empty_program() {
     assert_eq!(part_one(""), Ok(0));
-    assert_eq!(part_two("\n"), Err(Error::NoAnswer));
+    assert_eq!(part_two("\n"), Ok(0));
 }
 
 #[test]
@@ -150,4 +124,50 @@ fn malformed_input() {
 #[test]
 fn whitespace_is_tolerated() {
     assert_eq!(part_one("  obb\r\nvb\r\n"), Ok(16));
+}
+
+/// Part two by simulation, the reference for the closed form: at every step take the remaining
+/// colour that gives the longest move. Each distance belongs to exactly one colour, so there are
+/// no ties.
+#[cfg(test)]
+fn greedy(program: &[u8]) -> u64 {
+    let mut left = [0usize; 6];
+    for &colour in program {
+        left[colour as usize] += 1;
+    }
+    let mut at = 0;
+    let mut total: u64 = 0;
+    for _ in 0..program.len() {
+        let mut d = 6;
+        while left[(at + d) % 6] == 0 {
+            d -= 1;
+        }
+        at = (at + d) % 6;
+        left[at] -= 1;
+        total += d as u64;
+    }
+    total
+}
+
+#[test]
+fn closed_form_matches_the_greedy_simulation() {
+    // Every program of up to six instructions: `number` in base 6, `len` digits.
+    let mut programs = 1;
+    for len in 0..=6 {
+        for number in 0..programs {
+            let mut program = String::new();
+            let mut rest = number;
+            for _ in 0..len {
+                program.push(COLOURS[rest % 6] as char);
+                rest /= 6;
+            }
+            assert_eq!(part_two(&program), Ok(greedy(&parse(&program).unwrap())));
+        }
+        programs *= 6;
+    }
+}
+
+#[test]
+fn only_red() {
+    assert_eq!(part_two("rrr"), Ok(18));
 }
