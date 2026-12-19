@@ -1,0 +1,159 @@
+#![dialect(Rust)]
+
+//! Day 3: Foggy Forest. Count the squares whose four corners are trees: grid-aligned squares
+//! (part one), then squares at any rotation (part two).
+
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer: a map with no rows.
+    NoAnswer,
+    /// A malformed input: an unknown character or rows of different widths.
+    Input(String),
+    /// A well-formed input whose answer does not fit a `u64`.
+    Unsupported(String),
+}
+
+struct Map {
+    width: i64,
+    height: i64,
+    tree: Vec<bool>,
+    /// Every tree as `(x, y)`, row by row.
+    trees: Vec<(i64, i64)>,
+}
+
+impl Map {
+    fn is_tree(&self, x: i64, y: i64) -> bool {
+        x >= 0 && y >= 0 && x < self.width && y < self.height && self.tree[(y * self.width + x) as usize]
+    }
+}
+
+fn parse(input: &str) -> Result<Map, Error> {
+    let mut width: i64 = 0;
+    let mut height: i64 = 0;
+    let mut tree = Vec::new();
+    let mut trees = Vec::new();
+    for line in input.trim().lines() {
+        let row = line.trim();
+        let len = row.len() as i64;
+        if height == 0 {
+            width = len;
+        } else if len != width {
+            return Err(Error::Input(format!("row {} is not {width} wide", height + 1)));
+        }
+        let mut x: i64 = 0;
+        for b in row.bytes() {
+            match b {
+                b'#' => {
+                    tree.push(true);
+                    trees.push((x, height));
+                }
+                b'.' => tree.push(false),
+                _ => return Err(Error::Input(format!("unknown map character: {:?}", b as char))),
+            }
+            x += 1;
+        }
+        height += 1;
+    }
+    if height == 0 || width == 0 {
+        return Err(Error::NoAnswer);
+    }
+    Ok(Map { width, height, tree, trees })
+}
+
+/// Counts squares with an edge from tree `p` to tree `p + (dx, dy)`, `dx > 0`, `dy >= 0`, and
+/// the other two corners at `p + (-dy, dx)` and `p + (dx - dy, dx + dy)`. Of the four edges of a
+/// square walked in this turning direction, exactly one has `dx > 0, dy >= 0`, so each square is
+/// counted once. `aligned` keeps only `dy == 0`, the grid-aligned squares.
+fn count_squares(map: &Map, aligned: bool) -> Result<u64, Error> {
+    let mut count: u64 = 0;
+    for &(x, y) in &map.trees {
+        for &(x2, y2) in &map.trees {
+            let dx = x2 - x;
+            let dy = y2 - y;
+            if dx <= 0 || dy < 0 || (aligned && dy != 0) {
+                continue;
+            }
+            if map.is_tree(x - dy, y + dx) && map.is_tree(x + dx - dy, y + dx + dy) {
+                count = match count.checked_add(1) {
+                    Some(c) => c,
+                    None => return Err(Error::Unsupported("the count overflows u64".to_string())),
+                };
+            }
+        }
+    }
+    Ok(count)
+}
+
+fn part_one(input: &str) -> Result<u64, Error> {
+    count_squares(&parse(input)?, true)
+}
+
+fn part_two(input: &str) -> Result<u64, Error> {
+    count_squares(&parse(input)?, false)
+}
+
+fn report(part: u8, answer: Result<u64, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("03 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("03 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let one = report(1, part_one(&input));
+    let two = report(2, part_two(&input));
+    if !(one && two) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "#.#.#\n.....\n#.#.#\n.....\n#.#.#";
+
+#[cfg(test)]
+const MIXED: &str = "#.###\n.##.#\n##.##\n.#.#.\n.##.#\n";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(5));
+    assert_eq!(part_one("#####\n#####\n#####\n#####\n#####\n"), Ok(30));
+    assert_eq!(part_one("#...#\n.....\n..#.#\n.....\n#.#.#\n"), Ok(2));
+    assert_eq!(part_one(MIXED), Ok(1));
+}
+
+#[test]
+fn example_part_two() {
+    // The 3 x 3 lattice also holds one diamond through the edge midpoints.
+    assert_eq!(part_two(EXAMPLE), Ok(6));
+    assert_eq!(part_two(MIXED), Ok(5));
+    assert_eq!(part_two("..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..\n"), Ok(6));
+    assert_eq!(part_two(".#...\n....#\n.....\n#....\n...#.\n"), Ok(1));
+    let full = "#######\n#######\n#######\n#######\n#######\n#######\n#######\n";
+    assert_eq!(part_two(full), Ok(196));
+}
+
+#[test]
+fn empty_and_malformed_maps() {
+    assert_eq!(part_one(""), Err(Error::NoAnswer));
+    assert!(matches!(part_one("#.\n#"), Err(Error::Input(_))));
+    assert!(matches!(part_two("#x\n##"), Err(Error::Input(_))));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("\n##\r\n##\r\n"), Ok(1));
+    assert_eq!(part_two("..\n.."), Ok(0));
+}
