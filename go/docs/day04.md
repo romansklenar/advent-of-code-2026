@@ -13,8 +13,16 @@ repeats a list of instructions cyclically until the barcode is long enough, so t
 barcode's shortest period `p`: positions with the same remainder mod `p` must not hold two
 different known colours (a `?` matches anything). Part one: the sum of the shortest periods of the
 barcodes, one per line. Part two: the shortest period of the one barcode that is all lines joined
-together. An input without any barcode has no answer (`aoc.ErrNoAnswer`); any other character is
+together. A barcode is a whole line without its surrounding whitespace; blank lines are skipped.
+An input without any barcode sums to 0 in part one (an empty sum) and has no answer in part two
+(nothing to print, `aoc.ErrNoAnswer`); any other character, whitespace inside a line included, is
 malformed (`aoc.ErrInput`).
+
+**Shared contract (2026-12-19).** The class-by-class check below is the reference algorithm of
+the same-algorithm benchmark (`../../docs/algorithms.md`), so the algorithm stays. Two contract
+details changed to match the other ports: an empty input gives 0 in part one (it had no answer),
+and the barcodes are read line by line instead of with `strings.Fields`, so `r g` on one line is
+malformed instead of two barcodes.
 
 The trap: a residue class must be compared with its first *known* colour. Comparing with its first
 position (which may be a `?`) accepts `?rg` with period 1; comparing only with the neighbour one
@@ -32,21 +40,20 @@ period back accepts `r?g` with period 1. In both, `r` and `g` conflict.
   of reads instead of `k·p`; no scratch memory, no modulo. The worst case is still O(n · answer).
   Part two joins the lines in a `strings.Builder` (pre-grown to the input's length; `String()`
   hands over its buffer without a copy, so still one allocation), and part one walks the lines
-  with `strings.FieldsSeq` without building a slice of them. (An earlier `period` was generic
+  with `strings.SplitSeq` without building a slice of them (`strings.FieldsSeq` until the shared
+  contract). (An earlier `period` was generic
   over `string | []byte` so that part two could pass a `[]byte`; the builder makes that
   unnecessary at the same speed: 84–95 µs both ways in alternating runs, load ≈ 7.3–8.7.)
 
-For part one the barcodes are short (2–8 characters), so both versions cost the same; the
-optimised one only drops the allocations. Part two (one barcode of about 20,000 characters) is
-where the class-by-class check matters.
+For part one the barcodes are short, so both versions cost the same; the optimised one only drops
+the allocations. Part two (one long barcode) is where the class-by-class check matters.
 
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
 The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
-Go 1.27.5, Apple M4 Pro, real input (4,038 lines, 20,000 characters joined),
-`go test -bench -benchmem -count 3`, load average ≈ 20–27 (other agents running in parallel), so
+Go 1.27.5, Apple M4 Pro, real input, `go test -bench -benchmem -count 3`, load average ≈ 20–27 (other agents running in parallel), so
 **provisional**:
 
 | Version | Part one | Part two | Memory (one / two) | Allocations |
@@ -68,6 +75,11 @@ Steps and rejected attempts:
   O(n log n) guaranteed. With the class-by-class check already at ≈ 0.1 ms, of which the search
   is only about a quarter (see below), it would not pay off.
 
+After the shared contract (lines instead of `strings.Fields`), old and new test binaries run alternately on 2026-12-19 (`-bench /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so **provisional**: part one
+71–79 µs (93–96 µs with `strings.FieldsSeq`), part two 98–107 µs (86–92 µs before), allocations
+unchanged. Splitting on `\n` and trimming each line is cheaper than `FieldsSeq`'s whitespace
+scan for the many short barcodes of part one; part two pays the trim on every line before joining.
+
 For comparison: Rust ≈ 44–56 µs / 24.7 µs, Ruby + YJIT 1.20 ms / 0.30 ms (final), 542 µs / 170 µs
 (its `_fast` variants), from their docs.
 
@@ -87,7 +99,8 @@ more than the search itself.
 `go test ./day04 -v`: both examples from `data/examples` (part one and part two), the six example
 barcodes from the statement one by one (both parts), the `?` trap (`?rg` → 2, `r?g` → 3,
 `r?r?g` → 3, `?r?r` → 1), inputs where the parts differ (joined lines), blank lines, surrounding
-whitespace and `\r\n`, empty input (`ErrNoAnswer`), other characters rejected, 300 random inputs
+whitespace and `\r\n`, empty input (0 in part one, `ErrNoAnswer` in part two), other characters
+rejected (whitespace inside a line too), 300 random inputs
 (1–20 lines of 1–12 characters, small palettes, many `?`) where the optimised versions must agree
 with the naive ones, and the accepted answers on the real input (skipped without it). Breaking the
 optimised check so that a `?` can become a class's representative turns the tests red.

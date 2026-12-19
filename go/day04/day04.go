@@ -10,19 +10,20 @@ import (
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
-// PartOne sums the shortest periods of the barcodes, one per line. It walks the lines with
-// strings.FieldsSeq (no slice of lines) and checks each period class by class (see period).
+// PartOne sums the shortest periods of the barcodes, one per line (0 for no barcode: an empty
+// sum). It walks the lines without a slice of them and checks each period class by class (see
+// period). Each period is at most its barcode's length, so the sum cannot overflow.
 func PartOne(input string) (int, error) {
-	total, seen := 0, false
-	for b := range strings.FieldsSeq(input) {
+	total := 0
+	for line := range strings.SplitSeq(input, "\n") {
+		b := strings.TrimSpace(line)
+		if b == "" {
+			continue
+		}
 		if err := validate(b); err != nil {
 			return 0, err
 		}
 		total += period(b)
-		seen = true
-	}
-	if !seen {
-		return 0, aoc.ErrNoAnswer
 	}
 	return total, nil
 }
@@ -31,13 +32,14 @@ func PartOne(input string) (int, error) {
 func PartTwo(input string) (int, error) {
 	var joined strings.Builder
 	joined.Grow(len(input))
-	for b := range strings.FieldsSeq(input) {
+	for line := range strings.SplitSeq(input, "\n") {
+		b := strings.TrimSpace(line)
 		if err := validate(b); err != nil {
 			return 0, err
 		}
 		joined.WriteString(b)
 	}
-	if joined.Len() == 0 {
+	if joined.Len() == 0 { // no barcode to print: no shortest list
 		return 0, aoc.ErrNoAnswer
 	}
 	return period(joined.String()), nil
@@ -77,9 +79,6 @@ func PartOneNaive(input string) (int, error) {
 	barcodes, err := parse(input)
 	if err != nil {
 		return 0, err
-	}
-	if len(barcodes) == 0 {
-		return 0, aoc.ErrNoAnswer
 	}
 	total := 0
 	for _, b := range barcodes {
@@ -132,14 +131,20 @@ func fits(b string, p int, rep []byte) bool {
 	return true
 }
 
-// parse returns the barcodes, one per line. strings.Fields tolerates blank lines, surrounding
-// whitespace and \r\n; any other character than roygbv? is malformed.
+// parse returns the barcodes, one per non-blank line without its surrounding whitespace (so
+// \r\n is tolerated); any other character than roygbv?, whitespace inside a line included, is
+// malformed.
 func parse(input string) ([]string, error) {
-	barcodes := strings.Fields(input)
-	for _, b := range barcodes {
+	var barcodes []string
+	for _, line := range strings.Split(input, "\n") {
+		b := strings.TrimSpace(line)
+		if b == "" {
+			continue
+		}
 		if err := validate(b); err != nil {
 			return nil, err
 		}
+		barcodes = append(barcodes, b)
 	}
 	return barcodes, nil
 }

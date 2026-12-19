@@ -56,15 +56,16 @@ func TestToleratesWhitespaceAndCRLF(t *testing.T) {
 	partTwo.Expect(t, input, 13) // r g b r g b r g b r ? r v: the v breaks every shorter period
 }
 
-func TestEmptyInputHasNoAnswer(t *testing.T) {
+func TestEmptyInput(t *testing.T) {
+	// No barcode: part one is an empty sum, part two has nothing to print.
 	for _, input := range []string{"", "\n", " \r\n\n"} {
-		partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partOne.Expect(t, input, 0)
 		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
 	}
 }
 
 func TestRejectsOtherCharacters(t *testing.T) {
-	for _, input := range []string{"rgx\n", "RGB\n", "r.g\n", "rg\n!\n"} {
+	for _, input := range []string{"rgx\n", "RGB\n", "r.g\n", "rg\n!\n", "r g\n"} {
 		partOne.ExpectErr(t, input, aoc.ErrInput)
 		partTwo.ExpectErr(t, input, aoc.ErrInput)
 	}
