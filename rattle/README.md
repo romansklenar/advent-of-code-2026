@@ -8,25 +8,32 @@ inputs, examples and `answers.txt`; nothing is copied here.
 ## Status
 
 All 12 days (23 parts) build with Rattle's compiler (commit `3237c14`, `o3 = True`), and each
-program gets a **verdict**: Rattle proves it safe, with no undefined behaviour, without a single
-contract or handwritten proof, since every day is in the Rust dialect. That proves nothing about
-the answers. Every test passes under `rattle_test`, and every answer matches `data/answers.txt`.
-Rattle is a research preview, and its threat model lists what a verdict trusts.
+program gets a **verdict**: Rattle proves it safe, with no undefined behaviour. Every test passes
+under `rattle_test`, and every answer matches `data/answers.txt`. Rattle is a research preview,
+and its threat model lists what a verdict trusts.
+
+Most days are in the Rust dialect with no contract, so their verdict says nothing about the
+answers. Two days also prove part of an answer **correct** against a spec in AnTT:
+
+| Day | What is proved | Spec |
+|---|---|---|
+| 02 | part one's distance, for any program of up to 2^40 instructions | a literal model: the robot steps waypoint by waypoint; checked against the puzzle's examples ([doc](docs/day02.md#proved-correct-part-one)) |
+| 11 | part one's machine: every value it returns is the program's result on unbounded integers | the machine's semantics as the puzzle defines it ([doc](docs/day11.md#proved-correct-part-one)) |
+
+A proof is only as good as its spec, so a spec should be simpler and more obviously right than the
+code: day 2's walks where its code uses a formula; day 11's is close to its code, so that proof
+mostly rules out overflow and slips.
 
 | Day | Run time | Day | Run time | Day | Run time |
 |---|---|---|---|---|---|
-| 01 | 1 ms | 05 | 2 ms | 09 | 11 ms |
-| 02 | 1 ms | 06 | 2 ms | 10 | 74 ms |
-| 03 | 10 ms | 07 | 309 ms | 11 | 7 ms |
-| 04 | 3 ms | 08 | 1 ms | 12 | 30 ms |
+| 01 | 2 ms | 05 | 2 ms | 09 | 7 ms |
+| 02 | 1 ms | 06 | 2 ms | 10 | 23 ms |
+| 03 | 11 ms | 07 | 6 ms | 11 | 8 ms |
+| 04 | 2 ms | 08 | 1 ms | 12 | 26 ms |
 
-These are whole-process times on the real input, from one run on a 32-vCPU x86-64 cloud VM, so
-they are provisional and not a benchmark. Day 07 repeats at 309–310 ms there; its unproved build under
-Rosetta on an Apple M4 Pro takes about 240 ms, presumably because that core is faster than the
-VM's 2.8 GHz Xeon (not measured further).
-
-Next, for later work: contracts that prove a day's answers correct, and a measured comparison with
-the other languages.
+These are whole-process times on the real input, from one run of the proved O3 builds on a 32-vCPU
+x86-64 cloud VM (2026-12-19, after the review against the other ports), so they are provisional
+and not a benchmark.
 
 ## Why a remote machine
 
@@ -56,6 +63,7 @@ Run from `rattle/`.
 | `scripts/check.sh [NN…]` | the real build: uploads the port and the inputs to the VM, `bazel build` (proves each day safe), `bazel test`, solves the inputs there, compares the answers here |
 | `scripts/fetch-toolchain.sh` | once: downloads the built compiler and the compiled standard library from the VM into `out/toolchain` |
 | `scripts/local.sh [NN…]` | the fast loop, no VM: compiles each day with the real Rattle compiler **without proofs** in an x86-64 Docker container (Rosetta on a Mac), runs it on the real input and compares the answers |
+| `scripts/prove.sh NN [--only F]` | the proof loop: uploads the port and rechecks one day's proofs on the VM (`bazel run //dayNN:dayNN.dev`), printing each open goal and the facts it may use |
 
 ## Layout and conventions
 
@@ -72,7 +80,9 @@ Run from `rattle/`.
   - Tests are `#[test]` functions in the same file, with the examples as constants (they hard-code
     only example values, never real answers or input fragments).
   - One clear solution per part; no naive twin as in the Go port, since the point here is what
-    Rattle can prove.
+    Rattle can prove. A day with contracts keeps the proved part in a plain-Rattle module
+    (`#![dialect(Rattle)]`, e.g. `day02/src/travel.rt`) beside `specs/` and `proofs/` in AnTT; the
+    dialect code calls it. `scripts/rustc-check.sh` cannot read such modules and skips those days.
 - `dayNN/BUILD.bazel`: a `rattle_binary` (at O3) and a `rattle_test` for its tests.
 - `MODULE.bazel`: depends on Rattle through `toolchain`, a gitignored link to the `rattle/`
   folder of the checkout with the built compiler.

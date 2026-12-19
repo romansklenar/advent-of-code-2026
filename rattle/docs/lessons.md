@@ -55,3 +55,34 @@ What Rattle (and getting it to run at all) taught us, in the order we met it.
 - Remote round trips cost little (`gcloud compute ssh` is about 0.5 s a call); what makes a VM loop
   slow is rebuilding and re-uploading, so the local Rosetta loop replaced the planned rsync and
   connection-reuse work on `scripts/check.sh`.
+
+## Proving answers correct
+
+- **A proof is only as good as its spec.** Day 2's first spec repeated the code's formula, so the
+  proof showed little beyond "no overflow". The second spec models the puzzle literally (the
+  robot steps waypoint by waypoint) and is checked against the puzzle's own examples by
+  computation (`example : travel [ … ] ≡ 16 = refl`), so a wrong spec fails the build too. The
+  proof then bridges the walk to the code's arithmetic with two small lemmas.
+- **Break the code on purpose** after a proof passes: a contract can be too weak and still prove.
+  Every proof here was checked against two mutations that the build had to refuse.
+- **The default tactic does most of the work.** Day 2's `distance`, day 11's `holds`, `apply` and
+  `run` needed nothing but a loop invariant. What it does not do is instantiate a quantified
+  `ensures` (`(p : ℕ) → …`): that took a two-line answer with `let step = known.distance.ensures.value …`.
+  A `grind` over a whole invariant hit its depth limit; proving the tuple's parts one by one, with
+  `grind only (…)` and the facts each needs, worked.
+- **Plain Rattle and the dialect mix per module.** The proved part is a `#![dialect(Rattle)]`
+  module; the dialect parses and calls it, and can build and match its types (`Instr { op, cond }`).
+- **Finding names:** importing a name that does not exist lists the names that begin alike
+  (`from Rattle.day11.types use machine-zzz`). An enum `machine::Op`'s type is `machine-Op` and its
+  variants are plain `Add`, `SubFrom`. The integer comparison the compiler emits, `integer_lt`, is
+  the logic's `ltb_ℤ` (from `RattleIntegers.Integer`) renamed, so a spec writes `ltb_ℤ`.
+- **Small gaps:** a constant that holds tuples needs `const_eval = True` on its rule, but only once
+  the tests are built (`day09`); `grep -r` misses the logic's files, which are links (`grep -R`).
+
+## After comparing with the other ports
+
+- A review against the Rust, Go and Ruby solutions found two real bugs (day 9 gave `NoAnswer` for
+  malformed input that only propagation detects; day 8 refused a one-letter seed outright) and the
+  big speed-up: day 7's dense Gauss–Jordan became an incremental sparse one (309 → 6 ms on the VM).
+- Readability first: day 10's array store for joint states saved about 8 ms under Rosetta for some
+  30 lines; natively the plain `HashMap` was even faster (23 against 27 ms), so the array went.
