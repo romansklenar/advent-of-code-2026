@@ -42,7 +42,7 @@ the Go/Rattle model, with a cell as a level-0 block (Rattle):
   `AdventOfCode::Unsupported`. This also refuses puzzle-like schematics whose corner sub-blocks
   connect along the border; the puzzle input avoids that.
 - Every grid must be n × n with one odd n for all templates and shapes (`ArgumentError`), so
-  that every side has a middle. Distances are checked against signed 64 bits.
+  that every side has a middle.
 - **Removed:** the general port summaries (`Summary`, `Composer`), which solved more layouts, and
   `part_one_naive` (`NaiveComposer`). The tests' brute force over the drawn map is the oracle.
 
@@ -169,8 +169,8 @@ accepted Hashes keyed by Arrays, `nil` in Integer Arrays, subclasses overriding 
 685 vs. 255 ms (2.7×).
 
 **Overflow (Spinel raises on Int64 overflow):** the distances stay far below 2⁶³ ≈ 9.2 · 10¹⁸
-on our input, and since 2026-12-19 every distance taken from the queue is checked
-(`Int64.check`, `Unsupported`). The code only ever adds distances.
+on our input; CRuby would go on with Bignums (no 64-bit check, user decision 2026-12-19). The
+code only ever adds distances.
 
 ## Sequential re-measurement
 

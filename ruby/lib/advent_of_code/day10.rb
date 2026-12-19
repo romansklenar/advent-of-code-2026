@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "limits"
+require_relative "unsupported"
 
 module AdventOfCode
   # Day 10: Icy Expanse. Each region of the input is a maze of walls (`#`), floor (`.`),

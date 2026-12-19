@@ -43,8 +43,8 @@ enough.
 
 Almost nothing. Eight of the nine days compiled on the first try and without changes. The
 rules from `README.md` helped (no `eval`, dynamic `send`, refinements or gems in the
-solutions). Spinel also handled things we were not sure about: `Complex` and `Rational`
-(day 7), exceptions as control flow, `dup` with `initialize_copy` and inheritance (day 9),
+solutions). Spinel also handled things we were not sure about: `Complex` (day 6's grid spots,
+day 7's positions, since 2026-12-19 Complex values of Rationals) and `Rational` (day 7), exceptions as control flow, `dup` with `initialize_copy` and inheritance (day 9),
 regular expressions (days 5, 7, 8, 9, 11), `Struct`, `Set`, recursion and destructuring in parameters.
 
 Days 10–12 (added on 2026-12-12) compiled without changes as well. Day 11 has one change for
@@ -144,8 +144,9 @@ issues and pull requests of matz/spinel, open and closed: none of these was repo
 4. **Not reproduced:** `Array#any?` without a block was reported (during day 11's development)
    to scan the whole array. Isolated tests on growing arrays of Integers, Ranges and pairs show
    no such behaviour in either Spinel version (Spinel is as fast as or faster than CRuby), so the
-   original observation came from a context we no longer have. Day 11 still checks
-   `first`/`last` for nil instead of `any?`, which is fine either way.
+   original observation came from a context we no longer have. Since the forward rewrite of
+   part two (2026-12-19) only day 11's naive version merges ranges; its `normalise` still checks
+   `merged.last` for nil instead of `merged.any?`, which is fine either way.
 5. **Not a Spinel bug:** `spinel -v` takes the revision from git in the directory it is built in.
    Built from a tarball inside our repository it reported our revision (`6ee3d01`); built
    elsewhere it says `unreleased (unknown)`.

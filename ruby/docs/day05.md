@@ -36,11 +36,11 @@ follows the Rattle port's rules:
   (`gsub` on the decimal text), for every length of A and B. The arithmetic `replace_digit` fast
   path for single digits is gone: the other ports have one general replacement, and one way to
   press reads better. It costs part two about 2×.
-- **64-bit bounds** where Rattle reports an overflow as unsupported: a number in a label, the
-  `shift` of `[A]`, every value reached in part one and part one's sum must fit in a signed
-  64-bit integer, else `AdventOfCode::Unsupported`. (Rattle uses unsigned 64 bits, the shared
-  decision says signed; no real input comes near either.) In part two a press beyond the display
-  does nothing, so no bound is needed there.
+- **No 64-bit bounds** (since 2026-12-19): where the other ports report an overflow as
+  unsupported (a number in a label, the `shift` of `[A]`, a value reached in part one or part
+  one's sum), Ruby computes the exact sum with Bignums. A short-lived `Int64.check` that refused
+  those inputs was removed the same day (user decision). No real input comes near 64 bits. In
+  part two a press beyond the display does nothing anyway.
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.014 → 0.020 ms, part 2 1.9 → 4.3 ms (`gsub` instead of the
 arithmetic single-digit replacement).
@@ -74,7 +74,7 @@ limits, so they share one level-by-level search (since 2026-12-12, see
 [Readability review](#readability-review-2026-12-12)):
 
 ```ruby
-def part_one(input) = Int64.check(reachable(buttons(input), presses: 3).sum)
+def part_one(input) = reachable(buttons(input), presses: 3).sum
 def part_two(input) = reachable(buttons(input), limit: DISPLAY_LIMIT).sum
 ```
 
@@ -86,11 +86,7 @@ every number of the frontier:
 
 ```ruby
 shown = button.press(value)
-if limit
-  shown = value if shown > limit # a result that would not fit: nothing happens
-else
-  Int64.check(shown)
-end
+shown = value if limit && shown > limit # a result that would not fit: nothing happens
 next if seen[shown]
 ```
 
@@ -217,7 +213,7 @@ are compiled together with their blocks by YJIT. Before / after in one run (load
 
 ## Tests
 
-*Since 2026-12-19: `[/0]`, junk between buttons and numbers beyond 64 bits raise (`test_division_by_zero_is_malformed`, `test_rejects_unknown_buttons`, `test_numbers_beyond_64_bits_are_unsupported`); the single-digit test became `test_replacements_go_left_to_right_without_overlaps`.*
+*Since 2026-12-19: `[/0]` and junk between buttons raise (`test_division_by_zero_is_malformed`, `test_rejects_unknown_buttons`), numbers beyond 64 bits give the exact sum (`test_numbers_beyond_64_bits_are_exact`); the single-digit test became `test_replacements_go_left_to_right_without_overlaps`.*
 
 `bundle exec rake test TEST=test/day05_test.rb`. Every test runs for the naive and the optimised
 version:
@@ -230,8 +226,9 @@ version:
   1001), via `Button#press` and `press_label`;
 - display limit: 4,096 → 8,192 → nothing; `[12345]` is wider than the display (part 2 gives 0,
   part 1 without a limit 12,345 + 1,234,512,345 + 123,451,234,512,345);
-- `[/0]` raises; numbers, values and part one's sum beyond 64 bits raise `Unsupported`; buttons
-  that never leave zero, and empty input, give 0;
+- `[/0]` raises; a label beyond 64 bits (`[2⁶³]`, 22 digits with leading zeros) gives part one's
+  exact sum and part two 0, and the two versions agree on a sum beyond 64 bits; buttons that
+  never leave zero, and empty input, give 0;
 - all ten digits cover the whole display (the sum 0–9,999);
 - buttons separated by newlines and by `\r\n`;
 - unknown buttons and junk between buttons raise `ArgumentError` (all four methods);
@@ -257,8 +254,8 @@ The solution does not use ActiveSupport.
 
 - **Large numbers.** In part 1 the values are unbounded. In general three multi-digit `[A]` or
   `[*A]` easily exceed 2⁶³ (CRuby switches to Bignum, Spinel by default raises an exception on
-  Int64 overflow); since 2026-12-19 the code checks for that itself (`Int64.check`,
-  `Unsupported`). Part 2 stores only values ≤ 9,999 and the sum is at most 0 + … + 9,999 =
+  Int64 overflow), so for such input the Spinel binary stops where CRuby gives the exact sum.
+  Part 2 stores only values ≤ 9,999 and the sum is at most 0 + … + 9,999 =
   49,995,000. The intermediate result of a press *before* the limit check is, however, bounded
   only by the buttons, so a huge `[*A]` could overflow there.
 - **`Struct` field types.** `a` and `b` are strings for `:replace` (because of leading zeros in the

@@ -83,13 +83,14 @@ class Day08Test < AdventOfCode::DayTest
     end
   end
 
-  def test_a_window_beyond_64_bits_is_unsupported
-    input = "Seed: ab\nPassword start: 9223372036854775800\nPassword length: 8\n"
-
-    # Only the optimised part one: the naive one would grow the text that far.
-    assert_equal 8, solution.part_one(input).size
-    assert_raises(AdventOfCode::Unsupported) { solution.part_one(input.sub("length: 8", "length: 9")) }
-    assert_part_raises 2, input, AdventOfCode::Unsupported
+  # Ruby's Integers do not overflow, so a window may end beyond 64 bits. Only the optimised
+  # part one: the naive one would grow the text that far.
+  def test_a_window_beyond_64_bits
+    input = "Seed: ab\nPassword start: 9223372036854775800\nPassword length: 9\n"
+    password = solution.part_one(input)
+    assert_equal 9, password.size
+    assert_equal password[1..], solution.part_one(input.sub("800", "801"))[...8] # one letter further
+    assert_part 2, solution.part_two(input), input
   end
 
   def test_optimised_matches_naive_on_random_inputs

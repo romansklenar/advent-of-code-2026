@@ -60,8 +60,9 @@ The order of magnitude of the levers, measured on the same tasks:
   between them is also information: it shows what the idiomatic style costs.
   (Retired on 2026-12-19: for the cross-language benchmark every port implements one shared
   reference algorithm per day, `../../docs/algorithms.md`, and Ruby's is the readable form.
-  Explicit 64-bit bounds, `AdventOfCode::Int64`, make Ruby refuse the inputs that overflow the
-  other ports' checked integers; Spinel raises a `RangeError` on overflow by itself.)
+  Ruby keeps its arbitrary-precision integers: explicit 64-bit bounds that made it refuse what
+  overflows the other ports' checked integers were tried and removed the same day, since they
+  only added noise around the arithmetic. Spinel raises a `RangeError` on overflow by itself.)
 
 ## 4. Spinel
 

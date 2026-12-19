@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "limits"
-
 module AdventOfCode
   # Day 11: Sprawling Warehouse. A one-register program: every line either adds a constant to
   # the accumulator or replaces it with a constant minus the accumulator, optionally only when
@@ -27,10 +25,10 @@ module AdventOfCode
         match = LINE.match(line) or raise ArgumentError, "unknown instruction: #{line.inspect}"
         added, mirrored, comparison, threshold = match.captures
         mirror = added.nil?
-        constant = Int64.check(Integer(added || mirrored, 10))
+        constant = Integer(added || mirrored, 10)
         return new(mirror, constant) unless comparison
 
-        limit = Int64.check(Integer(threshold, 10))
+        limit = Integer(threshold, 10)
         comparison == "<" ? new(mirror, constant, :lower, limit - 1) : new(mirror, constant, :upper, limit)
       end
 
@@ -41,7 +39,7 @@ module AdventOfCode
         @cut = cut
       end
 
-      def run(acc) = runs?(acc) ? Int64.check(apply(acc)) : acc
+      def run(acc) = runs?(acc) ? apply(acc) : acc
       def apply(acc) = mirror ? constant - acc : acc + constant
       def undo(acc) = mirror ? constant - acc : acc - constant
 
@@ -61,10 +59,10 @@ module AdventOfCode
       # between constant - at and constant - at + 1.
       def move(change)
         if mirror
-          change.at = Int64.check(constant - change.at + 1)
+          change.at = constant - change.at + 1
           change.inputs = -change.inputs
         else
-          change.at = Int64.check(change.at + constant)
+          change.at += constant
         end
       end
 
@@ -107,9 +105,9 @@ module AdventOfCode
     def part_two(input)
       program = program(input)
       bound = program.sum(ITEM.abs) { |instruction| instruction.constant.abs }
-      changes = [Change.new(-bound, 1), Change.new(Int64.check(bound + 1), -1)]
+      changes = [Change.new(-bound, 1), Change.new(bound + 1, -1)]
       program.each { |instruction| changes.concat(run_on_changes(instruction, changes)) }
-      Int64.check(inputs_up_to(changes, ITEM))
+      inputs_up_to(changes, ITEM)
     end
 
     # Moves every change the instruction runs on, and returns the pair that a condition's cut

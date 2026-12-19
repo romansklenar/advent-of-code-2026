@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "limits"
-
 module AdventOfCode
   # Day 7: Lava Flows. Every line places a named 2D location: at fixed coordinates, at an
   # offset from another location, or halfway between two others. Where is SHOVEL (part one),
@@ -42,10 +40,8 @@ module AdventOfCode
       coordinates(row.value) if row&.terms&.one?
     end
 
-    # Every coefficient and value stays a fraction of 64-bit integers, as in the other ports
-    # (Rational here; Unsupported beyond that, docs/day07.md).
     def equations(input)
-      input.each_line.map(&:strip).reject(&:empty?).map { |line| equation(line).tap { Int64.check_fraction(it.value) } }
+      input.each_line.map(&:strip).reject(&:empty?).map { |line| equation(line) }
     end
 
     # "A is at 1,2"  /  "B is +3,-4 from A"  /  "C is between A and B"
@@ -142,10 +138,10 @@ module AdventOfCode
 
       terms = row.terms
       pivot_row.terms.each do |name, coefficient|
-        sum = Int64.check_fraction(terms.fetch(name, 0) - (factor * coefficient))
+        sum = terms.fetch(name, 0) - (factor * coefficient)
         sum.zero? ? terms.delete(name) : terms[name] = sum
       end
-      row.value = Int64.check_fraction(row.value - (factor * pivot_row.value))
+      row.value -= factor * pivot_row.value
     end
 
     def normalise(row, pivot)
@@ -154,8 +150,8 @@ module AdventOfCode
     end
 
     def scale(row, factor)
-      row.terms.transform_values! { |coefficient| Int64.check_fraction(coefficient * factor) }
-      row.value = Int64.check_fraction(row.value * factor)
+      row.terms.transform_values! { |coefficient| coefficient * factor }
+      row.value *= factor
     end
   end
 end

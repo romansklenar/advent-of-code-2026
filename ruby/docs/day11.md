@@ -33,9 +33,9 @@ at 2026.
 - **Removed:** the backward version over sorted ranges (`preimage`, `up_to`, `from`,
   `side_by_side`) and its `part_two_fast` twin with flat bounds and a `Frame`. The naive
   backward version (undo every range, sort, merge) stays as the independent oracle.
-- **64-bit bounds:** the numbers in the program, every value in part one, the bound and every
-  moved change must fit in signed 64 bits (`AdventOfCode::Unsupported`), like the other ports'
-  checked arithmetic.
+- **No 64-bit bounds:** where the other ports' checked arithmetic refuses a number in the
+  program, a value in part one, the bound or a moved change beyond 64 bits, Ruby computes
+  exactly (a short-lived `Int64.check` was removed the same day, user decision).
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.10 → 0.11 ms, part 2 25 → 0.84 ms.
 
@@ -117,7 +117,7 @@ Rejected:
 
 ## Tests
 
-*Since 2026-12-19 the tests of the removed helpers (clipping, `side_by_side`, flat bounds, `Frame`) are gone; new is `test_numbers_beyond_64_bits_are_unsupported`. The brute-force and naive comparisons check the forward version.*
+*Since 2026-12-19 the tests of the removed helpers (clipping, `side_by_side`, flat bounds, `Frame`) are gone; new is `test_numbers_beyond_64_bits_are_exact`. The brute-force and naive comparisons check the forward version.*
 
 `bundle exec rake test TEST=test/day11_test.rb`. Each test of a part runs both versions (naive
 and optimised):
@@ -131,7 +131,8 @@ and optimised):
 - blank lines, CRLF and spaces around lines;
 - malformed lines raise `ArgumentError` in both parts: `acc - 5`, `5 + acc`, `<=`, `==`, a
   missing threshold, a non-number, `+=`, trailing junk, another register; numbers beyond 64
-  bits raise `Unsupported`;
+  bits give exact answers in both parts (a shift, a mirror, a conditional mirror with two
+  inputs, and both versions agreeing on two such conditions);
 - 200 random programs (`Random.new(11)`, 1–10 lines, small constants, thresholds near ±2026 so
   the conditions really split): both versions must equal a brute-force count over the window
   2026 + Σ|X|; the counts cover 0 to 4, so it is not a test of always-one;
@@ -162,9 +163,8 @@ Spinel and gave CRuby's answers on the real input and the example. Plain classes
 `attr_reader`, a class method (`Instruction.parse`), Ranges, `bsearch_index`, optional regexp
 groups (nil captures) and symbols all compiled unchanged.
 
-**Overflow:** since 2026-12-19 the code checks it (`Int64.check`, `Unsupported`): the numbers in
-the program, every value in part one, the bound and every moved change must fit in signed 64
-bits. On our input every value stays far below 2⁶³.
+**Overflow:** on our input every value stays far below 2⁶³. Numbers beyond that turn into
+Bignums in CRuby (exact answers); the Spinel binary would stop with a `RangeError`.
 
 **One change, for speed rather than correctness:** the naive version first took **4.09 s** in
 Spinel against 97 ms in CRuby. A microbenchmark found the cause: in Spinel the cost of

@@ -27,14 +27,14 @@ What is interesting about the input (found while solving; matches the notes on t
 
 `part_one` / `part_two` are the shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)):
 this port's scheme below (±1 pivots, lazy back-substitution, one solver for both parts). The
-other ports keep fractions as pairs of checked 64-bit integers. Ruby keeps `Rational` (exact,
-and the readable choice) and checks every coefficient and value instead
-(`Int64.check_fraction`): a numerator or denominator beyond signed 64 bits raises
-`AdventOfCode::Unsupported`. A hand-written fraction pair would read worse and do the same.
-Ruby checks the reduced fraction, so a port that multiplies before it reduces may refuse a
-slightly smaller input; on our input nothing comes near the bound.
+other ports keep fractions as pairs of checked 64-bit integers and refuse one that overflows.
+Ruby keeps `Rational` (exact, and the readable choice) with no 64-bit limit: where another port
+refuses, Ruby gives the exact location. A hand-written fraction pair would read worse. (A check
+of every numerator and denominator against signed 64 bits, `Int64.check_fraction`, was added and
+removed again the same day: user decision, Ruby keeps its arbitrary precision.) On our input
+nothing comes near 64 bits.
 
-Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: both parts 1.9 → 2.7 ms (the checks).
+Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: both parts 1.9 → 2.7 ms, most of it the 64-bit checks, which are gone again (not re-measured since).
 
 ## The Ruby solution
 
@@ -180,7 +180,7 @@ became an explicit stack, see the next section.
 
 ## Tests
 
-*Since 2026-12-19 also `test_numbers_beyond_64_bits_are_unsupported`.*
+*Since 2026-12-19 also `test_numbers_beyond_64_bits_are_exact`: coordinates beyond 64 bits come back exact, and a midpoint of two such coordinates is still recognised as between grid points.*
 
 `bundle exec rake test TEST=test/day07_test.rb`. Apart from the two exceptions below, every
 check runs for both `locate` and `locate_naive` (or `part_*` and `part_*_naive`):

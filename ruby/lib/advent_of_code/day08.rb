@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "limits"
-
 module AdventOfCode
   # Day 8: Word Pass. A short seed grows step by step: step n appends, reversed, the n letters
   # that start at the n-th letter. The password is a window of the grown text (start counted
@@ -36,14 +34,11 @@ module AdventOfCode
       positions.map { |position| letter_by_root(window.seed, position) }.join if traceable?(window)
     end
 
-    # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF. The
-    # window must end within 64 bits, as in the other ports (Unsupported otherwise).
+    # One pattern for the three lines; `\s+` between them also takes blank lines and CRLF.
     def parse(input, shift: 0)
       match = INPUT.match(input) or raise ArgumentError, "expected seed, password start (from 1) and length"
       seed, start, length = match.captures
-      window = Window.new(seed, Integer(start, 10) - 1 + shift, Integer(length, 10))
-      Int64.check(window.start + window.width)
-      window
+      Window.new(seed, Integer(start, 10) - 1 + shift, Integer(length, 10))
     end
 
     # Every letter of the window traced back to the seed on its own.

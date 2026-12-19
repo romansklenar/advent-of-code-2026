@@ -47,14 +47,18 @@ class Day05Test < AdventOfCode::DayTest
     ["[/0] [7]", "[/00]"].product([1, 2]).each { |input, part| assert_part_raises part, input }
   end
 
-  # Like the other ports' checked 64-bit arithmetic: a number, a value or the sum beyond 64 bits.
-  def test_numbers_beyond_64_bits_are_unsupported
-    ["[9223372036854775808]", "[*9223372036854775808]",
-     "[0000000000000000000001]"].product([1, 2]).each do |input, part|
-      assert_part_raises part, input, AdventOfCode::Unsupported
+  # Ruby's Integers do not overflow: part one is exact beyond 64 bits (one, two and three
+  # presses of an append button show its digits once, twice and three times); part two's
+  # display never shows such a number.
+  def test_numbers_beyond_64_bits_are_exact
+    big = 2**63
+    [big.to_s, "0000000000000000000001"].each do |digits|
+      assert_part 1, (1..3).sum { |presses| (digits * presses).to_i }, "[#{digits}]"
     end
-    assert_part_raises 1, "[999999999] [*999999]", AdventOfCode::Unsupported
+    assert_part 1, 0, "[*#{big}]"
+    assert_part 2, 0, "[#{big}] [*#{big}]"
     assert_part 2, 9 + 99 + 999 + 9999, "[9] [*999999999999]"
+    assert_versions_agree "[999999999] [*999999]"
   end
 
   def test_buttons_that_never_leave_zero

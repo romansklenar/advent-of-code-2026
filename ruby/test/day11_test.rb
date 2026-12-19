@@ -82,15 +82,16 @@ class Day11Test < AdventOfCode::DayTest
     20.times { assert_versions_agree random_program(random, size: 60, scale: 10**12).join("\n") }
   end
 
-  # Like the other ports' checked 64-bit integers: a number, a value of acc or the window of
-  # inputs beyond 64 bits is Unsupported.
-  def test_numbers_beyond_64_bits_are_unsupported
-    max = AdventOfCode::Int64::MAX
-    assert_part_raises 1, "acc = acc + #{max + 1}\n", AdventOfCode::Unsupported
-    assert_part_raises 1, "acc = acc + #{max}\n", AdventOfCode::Unsupported
-    # The window of inputs that might reach 2026 ends beyond 64 bits (the naive version needs none).
-    assert_raises(AdventOfCode::Unsupported) { solution.part_two("acc = acc + #{max - 2026}\n") }
-    assert_part 1, max, "acc = acc + #{max - 2026}\n"
+  # Ruby's Integers do not overflow: numbers, values of acc and the window of inputs beyond
+  # 64 bits stay exact.
+  def test_numbers_beyond_64_bits_are_exact
+    big = 2**64
+    assert_part 1, 2026 + big, "acc = acc + #{big}\n"
+    assert_part 1, big - 2026, "acc = #{big} - acc\n"
+    assert_part 2, 1, "acc = acc + #{big}\n"
+    # 2026 itself, and big - 2026, which the mirror takes to 2026.
+    assert_part 2, 2, "acc = #{big} - acc if acc > 2026\n"
+    assert_versions_agree "acc = #{big} - acc if acc > #{big / 2}\nacc = acc + -#{big} if acc < #{big}\n"
   end
 
   private

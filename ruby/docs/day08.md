@@ -21,8 +21,8 @@ would be a hundred terabytes long there, so it cannot be built.
 each letter traced back block by block, the block found by **integer binary search** over the
 triangular numbers (not every port has an exact integer square root). That search used to be the
 naive part two; it is now `block_of`. The square-root version moved to `part_two_naive`
-(`letter_by_root`), so the oracle stays independent. The window must end within signed 64 bits
-(`AdventOfCode::Unsupported` otherwise), like the other ports' checked arithmetic.
+(`letter_by_root`), so the oracle stays independent. Unlike the other ports' checked arithmetic,
+Ruby has no 64-bit limit on the window: one that ends beyond 2⁶³ is traced exactly (in CRuby).
 
 Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 0.004 → 0.011 ms, part 2 0.004 → 0.027 ms.
 
@@ -64,8 +64,7 @@ end
 ```
 
 **Input:** one regular expression for all three lines (`INPUT`). The `\s+` between them also
-swallows blank lines and `\r\n`. A start of `0` or a missing line ends with `ArgumentError`; a
-window that ends beyond signed 64 bits with `AdventOfCode::Unsupported`.
+swallows blank lines and `\r\n`. A start of `0` or a missing line ends with `ArgumentError`.
 
 **Seed of length 1:** step 2 would need the 2nd and 3rd letters of a string that has only 2.
 So only the first two letters exist, and a longer window returns `nil` (`traceable?`). For a
@@ -127,7 +126,7 @@ the price of one algorithm across languages.
 
 ## Tests
 
-*Since 2026-12-19 also `test_a_window_beyond_64_bits_is_unsupported`; the tracing tests check `letter_by_root` (the square root) next to `letter_at` (the binary search).*
+*Since 2026-12-19 also `test_a_window_beyond_64_bits` (traced exactly, no 64-bit limit); the tracing tests check `letter_by_root` (the square root) next to `letter_at` (the binary search).*
 
 `bundle exec rake test TEST=test/day08_test.rb`. Where it makes sense, they run for both the
 naive and the optimised version:
@@ -141,8 +140,8 @@ naive and the optimised version:
 - seed of length 1 (`xx`, then `nil`), a seed of length 2 grows forever;
 - blank lines and `\r\n`; bad input (empty, start 0, missing line) → `ArgumentError`
   (deliberately: this is not "no answer exists" but input of a different shape); a length
-  with a leading zero (`08`) is read as decimal, not octal; a window beyond 64 bits →
-  `Unsupported`;
+  with a leading zero (`08`) is read as decimal, not octal; a window that ends beyond 64 bits
+  is traced exactly (optimised part one, and both versions of part two);
 - 20 random seeds × 50 windows (and letters, by both tracers) against a built string of
   20,000 letters (`Random.new(2026)`);
 - 200 random inputs: optimised version == naive version in both parts (`Random.new(8)`);
@@ -166,7 +165,8 @@ The solution does not use ActiveSupport.
 ## Spinel
 
 - **Size of numbers:** the binary search keeps every `triangle(k)` within 64 bits thanks to the
-  cap (see above), and `parse` rejects a window that ends beyond signed 64 bits. The naive
+  cap (see above), as long as the window ends below 2⁶³ (beyond that CRuby goes on with
+  Bignums, the Spinel binary stops with a `RangeError`). The naive
   `letter_by_root` computes `8q + 1`, ~8 · 10¹⁴ for part 2, far below 2⁶³ ≈ 9.2 · 10¹⁸; it would
   overflow only for a position above ~1.15 · 10¹⁸.
 - **Constructs used:** `Struct` (`Window`), `Regexp#match` + `captures`, `Range#bsearch`,

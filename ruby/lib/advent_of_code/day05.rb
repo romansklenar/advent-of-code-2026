@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "limits"
-
 module AdventOfCode
   # Day 5: Rhythmic Factory. A microwave display starts at 0; each button appends digits,
   # multiplies, divides, replaces digits, rewrites the number in octal or deletes the last
@@ -37,9 +35,7 @@ module AdventOfCode
 
     module_function
 
-    # Ruby's Integers do not overflow; like the other ports' checked 64-bit arithmetic, a value or
-    # sum beyond 64 bits is Unsupported.
-    def part_one(input) = Int64.check(reachable(buttons(input), presses: 3).sum)
+    def part_one(input) = reachable(buttons(input), presses: 3).sum
     def part_two(input) = reachable(buttons(input), limit: DISPLAY_LIMIT).sum
 
     # Every number the display can show, starting from 0: breadth-first, one press per round, so
@@ -66,11 +62,7 @@ module AdventOfCode
       frontier.each do |value|
         buttons.each do |button|
           shown = button.press(value)
-          if limit
-            shown = value if shown > limit # a result that would not fit: nothing happens
-          else
-            Int64.check(shown)
-          end
+          shown = value if limit && shown > limit # a result that would not fit: nothing happens
           next if seen[shown]
 
           seen[shown] = true
@@ -89,12 +81,11 @@ module AdventOfCode
       end
     end
 
-    # A number in a label must fit in 64 bits, as must the `shift` of `[A]` (Unsupported).
     def button(label)
       case label
       when "oct" then Button.new(:octal)
       when "bksp" then Button.new(:divide, 10)
-      when /\A\d+\z/ then Button.new(:append, number(label), nil, Int64.check(10**label.size))
+      when /\A\d+\z/ then Button.new(:append, number(label), nil, 10**label.size)
       when /\A\*\d+\z/ then Button.new(:multiply, number(label[1..]))
       when %r{\A/\d+\z} then divide_button(number(label[1..]))
       when /\A\d+->\d+\z/ then Button.new(:replace, *label.split("->"))
@@ -102,7 +93,7 @@ module AdventOfCode
       end
     end
 
-    def number(digits) = Int64.check(Integer(digits, 10))
+    def number(digits) = Integer(digits, 10)
 
     def divide_button(divisor)
       raise ArgumentError, "[/0]: division by zero" if divisor.zero?
@@ -117,10 +108,10 @@ module AdventOfCode
       button_labels = labels(input).tap { buttons(input) }
       values = (0..3).flat_map do |presses|
         button_labels.repeated_permutation(presses).map do |sequence|
-          sequence.inject(0) { |value, label| Int64.check(press_label(label, value)) }
+          sequence.inject(0) { |value, label| press_label(label, value) }
         end
       end
-      Int64.check(values.uniq.sum)
+      values.uniq.sum
     end
 
     # Breadth-first until nothing new appears, dropping values wider than the display.

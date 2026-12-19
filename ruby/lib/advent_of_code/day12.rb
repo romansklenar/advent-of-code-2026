@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "limits"
+require_relative "unsupported"
 
 module AdventOfCode
   # Day 12: Unfathomable Workshop. Every room type has a template (a square grid of room names)
@@ -143,8 +143,7 @@ module AdventOfCode
         ((((row * @size) + col) * 4) + 3 - side) if row >= 0 && row < @size && col >= 0 && col < @size
       end
 
-      # Steps from `source` to every node (nil: unreachable). Ruby's integers never overflow, so
-      # every distance taken from the queue is checked against 64 bits like the other ports'.
+      # Steps from `source` to every node (nil: unreachable).
       def shortest_steps(source)
         steps = Array.new(@cells.size * 4)
         steps[source] = 0
@@ -152,7 +151,7 @@ module AdventOfCode
         queue.push(0, source)
         until queue.empty?
           distance, node = queue.pop
-          next if Int64.check(distance) > steps[node] # queued again with fewer steps
+          next if distance > steps[node] # queued again with fewer steps
 
           each_edge(node) do |neighbour, weight|
             candidate = distance + weight

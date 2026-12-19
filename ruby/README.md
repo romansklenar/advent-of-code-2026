@@ -42,10 +42,12 @@ Sequential measurements of every day and a comparison with the Rust solutions:
   when the answer is not a number). nil means well-formed input without an answer (e.g. fewer
   than three IDs on day 1); malformed input raises `ArgumentError` (every day checks its
   format; day 6 tolerates wires listed twice), and well-formed input beyond what a solution
-  supports raises its subclass `AdventOfCode::Unsupported` (`lib/advent_of_code/limits.rb`):
-  a number beyond the signed 64-bit range the other ports compute in (`Int64.check`, days 5,
-  7, 8, 11 and 12), or a layout outside the model (day 10: robots sharing a room, day 12: a
-  door off the middle of a side).
+  supports raises its subclass `AdventOfCode::Unsupported` (`lib/advent_of_code/unsupported.rb`):
+  a layout outside the model (day 10: robots sharing a room, day 12: a door off the middle of a
+  side). Ruby computes exactly, with no 64-bit limit: where the other ports refuse a number
+  that overflows their checked 64-bit integers, CRuby goes on with a Bignum (or an exact
+  `Rational`, day 7) and gives the exact answer (user decision, 2026-12-19). Spinel has no
+  Bignum and raises on Int64 overflow by itself.
   The last day has only `part_one`; the harness asks each module which
   parts it has (`AdventOfCode.parts`).
   `part_one` / `part_two` (what the benchmarks time) implement the reference algorithm the

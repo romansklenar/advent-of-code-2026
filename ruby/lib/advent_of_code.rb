@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "active_support/core_ext/object/blank"
-require_relative "advent_of_code/limits"
+require_relative "advent_of_code/unsupported"
 
 # Shared plumbing for the Ruby solutions: where the puzzle data lives and how to find a day.
 #
@@ -9,7 +9,7 @@ require_relative "advent_of_code/limits"
 # `part_one(input)` and `part_two(input)` (the last day has only part one): they take the raw
 # input text and return the answer (an Integer, or a String when the answer is not a number),
 # nil when well-formed input has no answer; malformed input raises ArgumentError, and
-# well-formed input beyond what a solution supports its subclass Unsupported (limits.rb).
+# well-formed input beyond what a solution supports its subclass Unsupported (unsupported.rb).
 # The solution files themselves stay plain Ruby (see README.md, "Spinel"), so everything
 # reflective lives here and in the test, bench and bin harness.
 module AdventOfCode
