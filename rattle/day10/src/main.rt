@@ -1,10 +1,10 @@
 #![dialect(Rust)]
 
-//! Day 10: Icy Expanse. Regions of a grid maze with robots (`@`) and shelters (`S`). Part one
-//! moves one robot at a time: the fewest moves are a minimum-cost assignment of robots to
-//! shelters (Hungarian algorithm on BFS distances). Part two broadcasts every move to all robots
-//! of a region at once: an A* search over the joint robot positions, guided by the exact
-//! distances of each robot alone and of every small pair of robots.
+//! Day 10: Icy Expanse. Regions of a grid maze with robots (`@`) and shelters (`S`), every robot
+//! in a walled compartment of its own. Part one moves one robot at a time: the sum of each
+//! robot's distance to its nearest shelter. Part two broadcasts every move to all robots of a
+//! region at once: an A* search over the joint robot positions, guided by the exact distances of
+//! each robot alone and of every small pair of robots.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -15,7 +15,8 @@ enum Error {
     NoAnswer,
     /// A malformed input: an unknown character.
     Input(String),
-    /// A well-formed input beyond the documented limits (see `part_two`), or an overflow.
+    /// A well-formed input beyond the documented limits (robots sharing a compartment, see
+    /// `robots`; the search limits, see `part_two`), or an overflow.
     Unsupported(String),
 }
 
@@ -24,8 +25,6 @@ const MAX_STATES: usize = 50_000_000;
 /// Part two builds the exact table of a pair of robots only when their compartment sizes multiply
 /// to at most this; a larger table would cost more than the search it saves.
 const PAIR_LIMIT: usize = 4096;
-/// Part one refuses a region with more robots than this (the assignment is cubic).
-const MAX_ROBOTS: usize = 2_000;
 const INF: u32 = u32::MAX;
 
 /// A region with a wall border all round, row by row in one vector. The border stands for the
@@ -34,7 +33,6 @@ struct Region {
     width: usize,
     cells: Vec<u8>,
     robots: Vec<usize>,
-    shelters: Vec<usize>,
 }
 
 impl Region {
@@ -82,20 +80,18 @@ fn region(rows: &[&str]) -> Result<Region, Error> {
     let width = width + 2;
     let mut cells = vec![b'#'; width * (rows.len() + 2)];
     let mut robots = Vec::new();
-    let mut shelters = Vec::new();
     for (r, row) in rows.iter().enumerate() {
         for (c, b) in row.bytes().enumerate() {
             let cell = (r + 1) * width + c + 1;
             match b {
-                b'#' | b'.' => {}
+                b'#' | b'.' | b'S' => {}
                 b'@' => robots.push(cell),
-                b'S' => shelters.push(cell),
                 _ => return Err(Error::Input(format!("unexpected character in {row:?}"))),
             }
             cells[cell] = b;
         }
     }
-    Ok(Region { width, cells, robots, shelters })
+    Ok(Region { width, cells, robots })
 }
 
 /// One robot and the cells it can reach, numbered in BFS order from its start (local cell 0).
@@ -171,126 +167,32 @@ fn product(values: &[u64]) -> Result<u64, Error> {
     Ok(product)
 }
 
-/// Minimum-cost assignment of every row to a distinct column (0 < rows <= columns), or `None` if
-/// some row cannot be assigned. `cost[i][j] == None` marks a forbidden pair. Hungarian
-/// algorithm with potentials, O(rows^2 * columns).
-fn assignment(cost: &[Vec<Option<u32>>]) -> Option<u64> {
-    let n = cost.len();
-    let m = cost[0].len();
-    if n > m {
-        return None;
+/// One flood fill per robot. A second robot in a compartment is refused in both parts: the
+/// puzzle does not say what happens when broadcast robots meet, and with a compartment each,
+/// robots never meet in part one either, so each simply takes its nearest shelter.
+fn robots(region: &Region) -> Result<Vec<Robot>, Error> {
+    let mut robots = Vec::new();
+    for &start in &region.robots {
+        let robot = flood(region, start);
+        for &cell in &robot.cells[1..] {
+            if region.cells[cell] == b'@' {
+                return Err(Error::Unsupported("two robots share a compartment".to_string()));
+            }
+        }
+        robots.push(robot);
     }
-    // A forbidden pair costs more than any assignment of allowed pairs.
-    let mut big: i64 = 1;
-    for row in cost {
-        for c in row {
-            if let Some(c) = c {
-                big += *c as i64;
-            }
-        }
-    }
-    let at = |i: usize, j: usize| -> i64 {
-        match cost[i - 1][j - 1] {
-            Some(c) => c as i64,
-            None => big,
-        }
-    };
-    // 1-based arrays; column 0 is a virtual start.
-    let mut u = vec![0i64; n + 1];
-    let mut v = vec![0i64; m + 1];
-    let mut owner = vec![0usize; m + 1];
-    let mut way = vec![0usize; m + 1];
-    for i in 1..=n {
-        owner[0] = i;
-        let mut j0 = 0;
-        let mut minv = vec![i64::MAX; m + 1];
-        let mut used = vec![false; m + 1];
-        loop {
-            used[j0] = true;
-            let i0 = owner[j0];
-            let mut delta = i64::MAX;
-            let mut j1 = 0;
-            for j in 1..=m {
-                if !used[j] {
-                    let cur = at(i0, j) - u[i0] - v[j];
-                    if cur < minv[j] {
-                        minv[j] = cur;
-                        way[j] = j0;
-                    }
-                    if minv[j] < delta {
-                        delta = minv[j];
-                        j1 = j;
-                    }
-                }
-            }
-            for j in 0..=m {
-                if used[j] {
-                    u[owner[j]] += delta;
-                    v[j] -= delta;
-                } else {
-                    minv[j] -= delta;
-                }
-            }
-            j0 = j1;
-            if owner[j0] == 0 {
-                break;
-            }
-        }
-        loop {
-            let j1 = way[j0];
-            owner[j0] = owner[j1];
-            j0 = j1;
-            if j0 == 0 {
-                break;
-            }
-        }
-    }
-    let mut total: i64 = 0;
-    for j in 1..=m {
-        if owner[j] != 0 {
-            let c = at(owner[j], j);
-            if c >= big {
-                return None;
-            }
-            total += c;
-        }
-    }
-    Some(total as u64)
+    Ok(robots)
 }
 
-/// Fewest single-robot moves for one region. Each robot's BFS ignores the other robots, so the
-/// minimum-cost assignment of robots to shelters is a lower bound. It is exact when every robot
-/// has an area of its own (the examples and our input): the robots never meet, and it is the sum
-/// of their distances to the nearest shelter. When robots share an area, the code assumes that
-/// the bound is reached (a robot in the way takes over the blocked robot's path and shelter,
-/// which by the triangle inequality costs no more); that argument is a sketch, not a proof.
+/// Fewest single-robot moves for one region: the sum of each robot's distance to the nearest
+/// shelter of its compartment (the first one its BFS reaches).
 fn individual_moves(region: &Region) -> Result<u64, Error> {
-    let (robots, shelters) = (&region.robots, &region.shelters);
-    if robots.len() > MAX_ROBOTS {
-        return Err(Error::Unsupported(format!("more than {MAX_ROBOTS} robots in a region")));
+    let mut total: u64 = 0;
+    for robot in robots(region)? {
+        let nearest = robot.shelter.iter().position(|&s| s).ok_or(Error::NoAnswer)?;
+        total += robot.dist[nearest] as u64;
     }
-    if robots.is_empty() {
-        return Ok(0);
-    }
-    if robots.len() > shelters.len() {
-        return Err(Error::NoAnswer);
-    }
-    let mut column = vec![None; region.cells.len()];
-    for (j, &s) in shelters.iter().enumerate() {
-        column[s] = Some(j);
-    }
-    let mut cost = Vec::new();
-    for &start in robots {
-        let robot = flood(region, start);
-        let mut row = vec![None; shelters.len()];
-        for (i, &cell) in robot.cells.iter().enumerate() {
-            if let Some(j) = column[cell] {
-                row[j] = Some(robot.dist[i]);
-            }
-        }
-        cost.push(row);
-    }
-    assignment(&cost).ok_or(Error::NoAnswer)
+    Ok(total)
 }
 
 /// Exact broadcast distances to "both robots sheltered" for every joint position of robots `a`
@@ -337,18 +239,7 @@ struct Term {
 
 /// Fewest broadcast moves for one region.
 fn broadcast_moves(region: &Region) -> Result<u64, Error> {
-    let mut robots = Vec::new();
-    for &start in &region.robots {
-        let robot = flood(region, start);
-        for &cell in &robot.cells[1..] {
-            if region.cells[cell] == b'@' {
-                return Err(Error::Unsupported(
-                    "two robots share a compartment; collisions are not modelled".to_string(),
-                ));
-            }
-        }
-        robots.push(robot);
-    }
+    let robots = robots(region)?;
     if robots.is_empty() {
         return Ok(0);
     }
@@ -474,9 +365,8 @@ fn part_one(input: &str) -> Result<u64, Error> {
     product(&values)
 }
 
-/// Limits: every robot must have a compartment of its own (robots never meet, so the puzzle's
-/// collision rules do not matter), the joint state must pack into 64 bits, and the search must
-/// stay below `MAX_STATES` joint states.
+/// Limits: every robot must have a compartment of its own (as in part one), the joint state must
+/// pack into 64 bits, and the search must stay below `MAX_STATES` joint states.
 fn part_two(input: &str) -> Result<u64, Error> {
     let mut values = Vec::new();
     for region in parse(input)? {
@@ -570,10 +460,15 @@ fn example_part_two() {
 }
 
 #[test]
-fn shared_corridor_in_part_one() {
-    // Two robots in one corridor: the nearer shelter goes to the nearer robot.
-    assert_eq!(part_one("#######\n#@@.SS#\n#######\n"), Ok(6));
+fn a_shared_compartment_is_unsupported() {
+    assert!(matches!(part_one("#######\n#@@.SS#\n#######\n"), Err(Error::Unsupported(_))));
     assert!(matches!(part_two("#######\n#@@.SS#\n#######\n"), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn each_robot_takes_its_nearest_shelter() {
+    // The left robot has shelters 2 and 1 steps away, the right one a single shelter 3 away.
+    assert_eq!(part_one("###########\n#S.@S#@..S#\n###########\n"), Ok(1 + 3));
 }
 
 #[test]

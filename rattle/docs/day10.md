@@ -16,12 +16,13 @@ product, over the regions, of the fewest moves per region.
   way does so, the others stay. The robots must all be on shelters at the same moment; a robot on a
   shelter keeps obeying instructions.
 
-Edge cases: no regions, more robots than shelters, or a robot that cannot reach a shelter: no
-answer (`Error::NoAnswer`). A region without robots takes no moves (its factor is 0). Another
-character: `Error::Input`. Outside the diagram counts as wall, so rows may differ in length. In
-part two, robots that share a connected area are refused (`Error::Unsupported`): the puzzle does
-not say what happens when two broadcast robots meet. In the examples and in our input every robot
-has a walled compartment of its own with one shelter.
+Edge cases: no regions, or a robot that cannot reach a shelter: no answer (`Error::NoAnswer`). A
+region without robots takes no moves (its factor is 0). Another character: `Error::Input`.
+Outside the diagram counts as wall, so rows may differ in length. Robots that share a connected
+area are refused in **both** parts (`Error::Unsupported`): the puzzle does not say what happens
+when two broadcast robots meet, and part one then needs a general assignment that no port proves
+right. In the examples and in our input every robot has a walled compartment of its own with one
+shelter.
 
 ## The Rattle solution
 
@@ -30,20 +31,19 @@ open cell never leaves it. One BFS flood fill per robot numbers the cells it can
 is local cell 0), with their distances, the cell each of the four moves leads to and the reverse
 moves; both parts work on these numbers only.
 
-**Part one.** The flood fill's distances to every shelter (other robots do not block it) give a
-cost matrix; the Hungarian algorithm (with potentials, O(r² s) for r robots and s shelters) finds
-the cheapest assignment. What is proved and what is assumed:
+The flood fills also reject a compartment that holds a second robot, for both parts.
 
-- The assignment is a lower bound: every robot needs at least its BFS distance to the shelter it
-  ends on, and the shelters are distinct.
-- It is exact when every robot has an area of its own (the examples and our input): the robots
-  never meet, and it is the sum of each robot's distance to its nearest shelter.
-- For robots that share an area the code keeps the general assignment and **assumes** the bound is
-  reached: if a robot stands in another's way, it can take over the rest of that path and that
-  shelter, and the blocked robot takes its shelter instead, which by the triangle inequality costs
-  no more. That is a sketch, not a proof (it does not show the swapping ends), and only one small
-  shared corridor is tested. The Rust notes warn that this model could give too low a number when
-  robots share corridors. The Rattle verdict proves only that the program is safe, not this.
+**Part one.** With a compartment each, the robots never meet, so the fewest moves are the sum of
+each robot's distance to its nearest shelter: the first shelter its BFS reaches. A robot whose
+compartment has no shelter means no answer.
+
+**Changed for the same-algorithm benchmark** ([`docs/algorithms.md`](../../docs/algorithms.md)):
+part one used to build a cost matrix from the BFS distances to every shelter and solve it with the
+Hungarian algorithm (O(r² s) for r robots and s shelters), so that robots sharing an area got an
+answer too. That answer rested on an unproved argument (that the assignment's lower bound is
+always reached), and part two refused those inputs anyway. The reference is the Go and Ruby
+ports' model: nearest shelter per robot, a shared compartment unsupported in both parts. The
+assignment, its 2000-robot limit and about 110 lines went; the run time is part two's.
 
 **Part two.** Each robot is a small automaton over the cells of its compartment (four moves, a
 blocked move stays put). The region needs the shortest word that brings every automaton to a
@@ -67,7 +67,7 @@ table (two big compartments) had over a million entries; building it cost more t
 Like the Go port (`go/docs/day10.md`), the pair tables are now limited to 4096 entries and the
 single-robot terms cover the rest.
 
-| Build (Rosetta on an Apple M4 Pro, whole process, median of 3) | Run time |
+| Build (Rosetta, whole process, median of 3) | Run time |
 |---|---|
 | before: every pair table, `HashMap` for the best g | 79 ms |
 | after: single-robot terms + pairs ≤ 4096, `HashMap` for the best g | 44 ms |
@@ -82,22 +82,26 @@ port, so the map stayed (2026-12-19, load 3.8–4.5, three runs each). On the VM
 build took 74 ms before the rewrite, 27 ms with the array and 23 ms with the map (one run each),
 so natively the map costs nothing.
 
-Limits (`Error::Unsupported`): robots sharing a compartment in part two, a joint state wider than
-64 bits, more than 50 million joint states, more than 2000 robots in a region for part one, a
-product beyond `u64`.
+Limits (`Error::Unsupported`): robots sharing a compartment (both parts), a joint state wider than
+64 bits, more than 50 million joint states, a product beyond `u64`.
+
+| Version (`scripts/local.sh 10`, load 4.1–4.9) | Run time |
+|---|---|
+| Hungarian assignment in part one | 46 ms (four runs) |
+| nearest shelter per robot | 43–48 ms (three of four runs; one outlier of 115 ms) |
 
 ## Rattle notes
 
 - Uses `HashMap`, fixed-size arrays of `Vec` (`[Vec<Vec<u32>>; 4]`) and of `u32` (`[u32; 4]`),
-  closures that capture locals (`pack`, `estimate`, the cost accessor in `assignment`),
-  `Option::copied`, `ok_or`, `ok_or_else` and `format!` with inline arguments. The arrays of
+  closures that capture locals (`pack`, `estimate`), `Option::copied`, `ok_or`, `ok_or_else`,
+  `Iterator::position` and `format!` with inline arguments. The arrays of
   vectors are built element by element rather than with `[expr; 4]`, which needs `Copy`.
-- `i64` arithmetic in the Hungarian algorithm is bounded by the sum of all finite costs; the
-  product uses `checked_mul`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
-  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
-  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
-  both answers match `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
+- The product uses `checked_mul`; part one's sum of BFS distances is bounded by the number of cells.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`): the version with the Hungarian
+  assignment got a verdict (`scripts/check.sh`, 2026-12-19), so Rattle proved it safe (no undefined
+  behaviour) with no contract and no proof by hand. The current version builds with the Rattle
+  compiler without proofs (`scripts/local.sh`), its tests pass there and both answers match
+  `data/answers.txt`; its proved build (`scripts/check.sh`) is still to run.
 - Run time on the real input: 23 ms for the whole process (before the review against the
   other ports: 74 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
   benchmark.
