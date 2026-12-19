@@ -23,7 +23,22 @@ What is interesting about the input (found while solving; matches the notes on t
 - The second example `data/examples/07-2.txt` is **not from the puzzle**: part 2 has no example
   of its own. We wrote it ourselves (while solving in Rust) to match exactly the situation with `W`.
 
+## Shared reference algorithm (2026-12-19)
+
+`part_one` / `part_two` are the shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)):
+this port's scheme below (±1 pivots, lazy back-substitution, one solver for both parts). The
+other ports keep fractions as pairs of checked 64-bit integers. Ruby keeps `Rational` (exact,
+and the readable choice) and checks every coefficient and value instead
+(`Int64.check_fraction`): a numerator or denominator beyond signed 64 bits raises
+`AdventOfCode::Unsupported`. A hand-written fraction pair would read worse and do the same.
+Ruby checks the reduced fraction, so a port that multiplies before it reduces may refuse a
+slightly smaller input; on our input nothing comes near the bound.
+
+Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: both parts 1.9 → 2.7 ms (the checks).
+
 ## The Ruby solution
+
+*This section still describes the solver; the bounds are described in the section above.*
 
 We do not try to decide which rule to use when. Each line is a **linear equation** and the
 task is a system of equations:
@@ -164,6 +179,8 @@ YJIT (`SystemStackError`); the naive version handles such input. We first left i
 became an explicit stack, see the next section.
 
 ## Tests
+
+*Since 2026-12-19 also `test_numbers_beyond_64_bits_are_unsupported`.*
 
 `bundle exec rake test TEST=test/day07_test.rb`. Apart from the two exceptions below, every
 check runs for both `locate` and `locate_naive` (or `part_*` and `part_*_naive`):

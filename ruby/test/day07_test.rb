@@ -76,6 +76,15 @@ class Day07Test < AdventOfCode::DayTest
     assert_location "200,400", reverse_chain(200), :A200
   end
 
+  # Like the other ports' checked 64-bit fractions: a coordinate, or a fraction met on the way,
+  # beyond 64 bits is Unsupported.
+  def test_numbers_beyond_64_bits_are_unsupported
+    huge = "SHOVEL is at 9223372036854775808,0\nX is at 0,0"
+    sum = "A is at 9223372036854775807,0\nSHOVEL is +1,+0 from A\nX is at 0,0"
+    [huge, sum].product([1, 2]).each { |input, part| assert_part_raises part, input, AdventOfCode::Unsupported }
+    assert_part 1, "9223372036854775807,0", "A is at 9223372036854775806,0\nSHOVEL is +1,+0 from A"
+  end
+
   def test_optimised_matches_naive_on_random_inputs
     random = Random.new(2026)
     outcomes = Hash.new(0)
