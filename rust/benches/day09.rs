@@ -8,9 +8,16 @@ advent_of_code::include_solution!(day09 = "../src/bin/09.rs");
 fn bench_day09(c: &mut Criterion) {
     let input = advent_of_code::bench_input(9, Some(3));
     // Both versions must agree before comparing their speed.
-    assert_eq!(day09::part_one(&input), day09::part_one_naive(&input));
+    // (`assert!` instead of `assert_eq!`, so a failure does not print an answer.)
+    assert!(
+        day09::part_one(&input) == day09::part_one_naive(&input),
+        "part_one"
+    );
     // Both inputs used here (the real one and example 3) have a single loop.
-    assert_eq!(day09::part_two(&input), day09::part_two_naive(&input));
+    assert!(
+        day09::part_two(&input) == day09::part_two_naive(&input),
+        "part_two"
+    );
 
     let mut group = c.benchmark_group("day09");
     advent_of_code::bench_fns!(

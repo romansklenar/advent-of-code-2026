@@ -43,25 +43,45 @@ keeping the inputs that reach it as sorted, merged intervals (sort after every i
 checked `i64` too. Part one has no naive twin: the simulation is already the straightforward
 version.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-- The previous `part_two` was the same backward interval walk with a linear merge instead of a sort
-  (`inputs_for_merge`); its cost grows with the number of intervals, which is why the reference is
-  the forward scheme.
-- The exponential forward piece split (`pieces`, `count_preimages`, `part_two_forward`), kept only
-  as a test oracle on small programs; a brute force over the bound now plays that role in the tests.
-- `i128` everywhere: checked `i64` is the shared rule.
+For the "best per language" benchmark `pub mod best` after the reference code in `src/bin/11.rs` holds the
+fastest Rust version of each part:
+
+- **Part one** is the earlier version, restored from commit `90e72ff` (`git show
+  90e72ff:rust/src/bin/11.rs`, its notes in `git show 90e72ff:rust/docs/day11.md`): the same
+  simulation, but its parser cuts each line with `strip_prefix` / `split_once` on the fixed words
+  instead of collecting the words into a `Vec`, and it computes in unchecked `i128`. That is about
+  2× faster than the reference (rough `--quick` runs, load average about 5–7).
+- **Part two: best = reference.** The earlier backward interval walk with a linear merge
+  (`inputs_for_merge`) is far slower than the forward boundary deltas, so `part_two_best` only
+  calls `part_two` and is not benchmarked a second time.
+
+Where part one differs from the reference:
+
+- input contract: exactly the spacing of the puzzle (`acc = acc + X`, ` if acc < Y`); anything
+  else (other spacing, unknown operators, `acc - 5`, `5 + acc`, a leading `+`) panics instead of
+  returning `None`;
+- returns `i128`, the reference `i64`; the benchmark compares them after conversion;
+- one deliberate change to the old code: numbers must fit an `i64` (before, any `i128`), so the
+  `i128` accumulator cannot overflow; the reference also refuses the two values at each end of
+  the `i64` range, which the best variant accepts.
+
+Its tests (`best::tests`) cover the example and the statement's worked examples, the parser
+panics and 1000 generated programs on which it must match the reference, from 2026 and from
+every start value in −100..=100. Not restored: the old `part_two`, the exponential piece split
+(`pieces`, `part_two_forward`), which only served as a test oracle.
 
 ## Measurements
 
-Criterion `--quick`, real input. The removed version was measured before the change (load
+Criterion `--quick`, real input. The old version was measured before the change (load
 average about 6.6), the naive and the reference one after it while other agents were busy (load
 average 13–46), so compare the naive and reference rows with each other and the rest only roughly:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | naive (backward intervals with sort) | | 3.03 ms |
-| removed: backward intervals with merge, `i128` | 10.8 µs | 1.02 ms |
+| old (`90e72ff`), `i128`; its part one is now `best::part_one_best` | 10.8 µs | 1.02 ms (backward intervals with merge) |
 | **reference** | **21 µs** | **39 µs** |
 
 History in short: a hand-written byte parser (about 2 µs for part one) was removed on 2026-12-13

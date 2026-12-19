@@ -2,6 +2,7 @@ pub mod template;
 
 // Use this file to add helper functions and additional modules.
 
+pub mod fx;
 pub mod rng;
 
 /// Input for the criterion benchmarks (`benches/dayNN.rs`): the real input

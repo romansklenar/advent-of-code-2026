@@ -29,24 +29,41 @@ answer there) and has no barcode in part two (`None`; it was `Some(0)` before).
 **Naive twins** (test oracles): for each `p`, one pass over the barcode with a scratch array of the
 first known colour per class `i % p`.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-Part one used bit planes (one `u64` per colour), a table of the multiples of each shift and a
-minimal-period table, with the naive code as a fallback above 64 positions; part two a strided
-prefix filter plus a chunked full check. Both were Rust-specific and gained little where parsing
-dominates, so the decision was the class-by-class check everywhere. Removed with them: `Planes`,
-`flatten`, `classes_fit`, `period_fits` and the lookup tables.
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/04.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/04.rs`, its notes and rejected attempts in `git show
+90e72ff:rust/docs/day04.md`). Where it differs from the reference:
+
+- part one: one pass over the bytes with a 256-entry class table builds each barcode as bit
+  planes (three `u64` for the colour code, one for "known"); all shifts are compared at once by
+  XOR, and a period fits when none of its multiples is a bad shift (a table of multiples, plus a
+  minimal-period table for barcodes of up to 8 positions). Barcodes over 64 positions fall back to
+  the reference's class-by-class `period` (the old code used its naive function there);
+- part two: the same search over `p`, but on flattened colour codes, with a cheap filter on the
+  first four residue classes before a chunked, branch-free full check;
+- the tables and bit planes are Rust-specific and gain most where parsing does not dominate,
+  which is why the reference checks class by class;
+- input contract: barcodes end at `\n` and `\r` is ignored anywhere, so spaces and tabs are
+  malformed (the reference splits at any whitespace); an empty document gives `Some(0)` in part
+  two (the reference: `None`).
+
+Its tests (`best::tests`) cover the examples, the statement's single barcodes, the lookup tables,
+the long-barcode fallback, input shape, part-two edge cases, `period_fits` / `classes_fit` against
+a plain check for every `p`, and generated random and periodic documents on which it must agree
+with the naive twins.
 
 ## Measurements
 
-Criterion `--quick`, real input. The removed version was measured before the change (load
+Criterion `--quick`, real input. The best version was measured before the change (load
 average about 6.6), the naive and the reference one after it while other agents were busy (load
 average 13–46), so compare the naive and reference rows with each other and the rest only roughly:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | naive (scratch array) | 160 µs | 1.54 ms |
-| removed: bit planes / filtered chunks | 29.4 µs | 16.4 µs |
+| best: bit planes / filtered chunks | 29.4 µs | 16.4 µs |
 | **reference** (class by class) | **65 µs** | **74 µs** |
 
 History in short: the bit planes halved part one against the first naive version (63 µs); for

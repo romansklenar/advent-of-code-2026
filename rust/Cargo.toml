@@ -27,7 +27,11 @@ dhat = { version = "0.3.3", optional = true }
 pico-args = "0.5.0"
 tinyjson = "2.5.1"
 
-# Solution dependencies: none (standard library only, see docs/algorithms.md in the repo root)
+# Solution dependencies: the reference `part_one` / `part_two` use the standard library only (see
+# docs/algorithms.md in the repo root); these serve the `best::` variants only.
+num-rational = { version = "0.4.2", default-features = false, features = ["std"] }
+num-traits = "0.2"
+rustc-hash = "2.1.4"
 
 [dev-dependencies]
 # Benchmarks in benches/dayNN.rs (run: cargo bench --bench dayNN)

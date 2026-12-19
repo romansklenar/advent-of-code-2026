@@ -233,5 +233,13 @@ For a benchmark that compares languages on the same algorithm, `part_one` / `par
 day now follow [`docs/algorithms.md`](../../docs/algorithms.md): standard library only (std
 `HashMap`/`HashSet`), checked 64-bit integers with overflow as `None`, dense arrays only where the
 puzzle bounds the domain. The crates `rustc-hash`, `num-rational` and `num-traits` and the
-`advent_of_code::fx` module were removed, so the FxHash, `num-rational` and `i128` notes above are
-history; each `docs/dayNN.md` records what its day gave up and the timings before and after.
+`advent_of_code::fx` module were removed from the reference (see below for their return in
+`best`), so the FxHash, `num-rational` and `i128` notes above no longer describe `part_one` /
+`part_two`; each `docs/dayNN.md` records what its day gave up and the timings before and after.
+
+The same day the earlier optimised versions came back as `best::part_one_best` /
+`best::part_two_best` (restored from commit `90e72ff`), for a second benchmark, "best per
+language". So the crates and `advent_of_code::fx` are back, used only inside `best`. Lesson: when
+a rewrite deletes code that another comparison may still want, keep it beside the new code (or at
+least note the commit) instead of relying on history; three roles per part (reference, best, naive
+oracle) are cheap to keep honest because one test and one bench assert all three agree.

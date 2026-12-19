@@ -34,6 +34,19 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
      `../docs/algorithms.md` (one algorithm per day for the cross-language benchmark): standard
      library only (std `HashMap`/`HashSet`, no FxHash), checked 64-bit integers (no `i128`/`u128`,
      overflow is `None`, never a panic), dense arrays only where the puzzle bounds the domain.
+   - three roles per part since 2026-12-19: the reference (`part_one` / `part_two`, "same
+     algorithm" benchmark), the fastest Rust version (`best::part_one_best` /
+     `best::part_two_best` in a `pub mod best { … }` after the reference code, before its tests, "best per language"
+     benchmark) and the naive twin (`*_naive`, the test oracle for both). The restrictions above
+     apply only to the reference: `best` may use `advent_of_code::fx` (rustc-hash), `num-rational`,
+     `i128`, dense arrays tuned to our input. Where the best variant is the reference, it is a
+     one-line delegate (`super::part_two(input)`) and left out of the benchmark, or, for a whole
+     day (days 2 and 9), there is no `best` module at all; the day's doc says so. `best::tests`
+     checks the examples and agreement with the naive twin (day 11 part one, which has none: with
+     the reference); each bench asserts reference == best (and naive == reference, on a smaller
+     input where the naive version is too slow: days 10 and 12) before measuring. A best variant
+     may return a wider or unsigned type than the reference (day 1 `u64`, day 11 part one `i128`);
+     the bench converts before comparing;
      When the straightforward version is already the final one, there is no separate naive
      (day 11 part one, a plain simulation); when the naive version cannot run on the real input
      (day 12: the full map is far too large), it takes a size parameter instead
@@ -76,8 +89,9 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - Accepted answers go to `data/answers.txt` (`NN P answer`, gitignored like the inputs).
   `tests/answers.rs` (part of `cargo test`) re-runs every part on the real input and fails if an
   answer changes, so refactoring cannot silently break a solved day. Wire each new day in with
-  one `dayNN = "../src/bin/NN.rs"` entry in its `days!` list (it includes the solution and runs both parts;
-  the last day, which has no `part_two`, goes after `part one only:`),
+  one `dayNN = "../src/bin/NN.rs"` entry in its `days!` list (it includes the solution and runs both
+  parts, the reference and `best::`; a day without a `best` module goes after `best = reference:`,
+  the last day, which has no `part_two`, after `part one only:`),
   and add its `[[bench]]` entry to `Cargo.toml`.
 - `cargo scaffold NN` stops with an error if `src/bin/NN.rs` exists; with `--overwrite` it also empties
   `data/inputs/NN.txt` and `data/examples/NN.txt`, so never use `--overwrite` on a day in progress.
@@ -86,7 +100,7 @@ Days 1–8 (catch-up on 2026-12-08) are the exception: tests, benchmarks, profil
 - Before a commit: `cargo fmt`, `cargo clippy --all-targets -- -D warnings` (so a warning stops a
   `&& git commit` chain; piping clippy into `grep` does not), `cargo test`,
   `cargo test --lib --features test_lib` (the template's own tests only compile with that feature) and
-  `cargo test --benches` (runs each benchmark once, so its naive == optimised asserts run; CI does the
+  `cargo test --benches` (runs each benchmark once, so its naive == reference == best asserts run; CI does the
   same on the examples). While several agents edit the project in
   parallel, `cargo fmt` would also reformat their unfinished files: format only your own files with
   `rustfmt --edition 2024 <files>` and run `cargo fmt --check` once everyone is done.

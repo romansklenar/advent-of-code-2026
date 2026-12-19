@@ -39,25 +39,39 @@ squares.
 length; part two every tree with every side vector `(a, b)`, `a >= 1`, `b >= 0`, that keeps the
 square on the map. Both O(trees × size) / O(trees × size²) with grid lookups.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-The previous version kept each row as 64-bit masks (parsed eight cells at a time, SWAR). Part one
-counted `popcount(both & (both >> side))` per pair of rows, part two used masks for rows, columns
-and diagonals with popcount (about 64× fewer operations than the pair search). Wide words and
-popcount are not portable (Ruby would need bignums), so the decision was portability over the
-masks. Also removed: the intermediate `count_squares_pairs` / `count_rotated_pairs`, kept as
-measured history.
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/03.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/03.rs`, its notes and rejected attempts in `git show
+90e72ff:rust/docs/day03.md`). It keeps each row as 64-bit masks, parsed eight cells at a time
+(SWAR), and reads tree columns from the set bits. Where it differs from the reference:
+
+- part one: the same row-pair idea, but on bit masks (two bit lookups per pair);
+- part two: a different algorithm. The map is also stored by columns and by diagonals, so for a
+  tree and a row offset `b` the three other corners lie on one row, one column and one diagonal,
+  and 64 side lengths `a` are checked at once with `popcount(row & column & diagonal)`;
+- wide words, popcount and `u128` shifts are not portable (Ruby would need bignums), which is why
+  the reference uses the pair search on a `bool` grid;
+- input contract: rows end at `\n` (a trailing `\r` is dropped), so a space inside a row is
+  malformed (the reference splits at any whitespace); an empty input is an empty map with
+  `Some(0)` squares (the reference: `None`).
+
+Only the parts that win are kept: the intermediate bitset of row pairs (`count_squares`) and the
+mask-free `count_rotated_pairs` are left in the history. Its tests (`best::tests`) cover the
+statement's maps, the SWAR row parser, malformed input, the full-grid formula and generated maps
+(across the 64- and 128-column word boundaries) on which it must agree with the naive twins.
 
 ## Measurements
 
-Criterion `--quick`, real input. The removed version was measured before the change (load
+Criterion `--quick`, real input. The best version was measured before the change (load
 average about 6.6), the naive and the reference one after it while other agents were busy (load
 average 13–46), so compare the naive and reference rows with each other and the rest only roughly:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | naive | 98 µs | 2.69 ms |
-| removed: bit masks + popcount | 11.9 µs | 202 µs |
+| best: bit-mask rows (pairs / popcount) | 11.9 µs | 202 µs |
 | **reference** (row pairs on a `bool` grid) | **51 µs** | **675 µs** |
 
 History in short: the bitset parser and per-row-pair popcount made part one about 4× faster than

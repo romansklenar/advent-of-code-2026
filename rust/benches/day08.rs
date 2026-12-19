@@ -4,6 +4,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 
 advent_of_code::include_solution!(day08 = "../src/bin/08.rs");
+use day08::best;
 
 fn bench_day08(c: &mut Criterion) {
     let input = advent_of_code::bench_input(8, None);
@@ -19,6 +20,14 @@ fn bench_day08(c: &mut Criterion) {
         expected.is_some() && day08::part_two(&input) == expected,
         "part_two"
     );
+    assert!(
+        best::part_one_best(&input) == day08::part_one(&input),
+        "part_one_best"
+    );
+    assert!(
+        best::part_two_best(&input) == day08::part_two(&input),
+        "part_two_best"
+    );
 
     let mut group = c.benchmark_group("day08");
     advent_of_code::bench_fns!(
@@ -26,7 +35,9 @@ fn bench_day08(c: &mut Criterion) {
         &input,
         day08::part_one_naive,
         day08::part_one,
-        day08::part_two
+        best::part_one_best,
+        day08::part_two,
+        best::part_two_best,
     );
     // The naive part two still builds about 28 MB, so it gets a smaller sample.
     group.sample_size(10);

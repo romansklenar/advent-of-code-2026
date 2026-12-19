@@ -8,7 +8,8 @@ Solution: [`src/bin/07.rs`](../src/bin/07.rs) · benchmark: [`benches/day07.rs`]
 > ([`../../docs/algorithms.md`](../../docs/algorithms.md)): the Ruby port's forward elimination
 > with ±1 pivots and lazy back substitution, one solver for both parts, in checked `i64`
 > fractions. The earlier Rust-only versions (forward propagation for part one, union-find plus
-> sparse elimination for part two, `num-rational`, `FxHashMap`) were removed; see "History".
+> sparse elimination for part two, `num-rational`, `FxHashMap`) live on as the best variant
+> (`pub mod best`); see "Best variant" and "History".
 
 ## Task
 
@@ -80,17 +81,40 @@ overflow or a division by zero is `None`, never a panic or a wrapped value.
 fractions, textbook Gauss–Jordan elimination: each new row is reduced by every pivot, its first
 name becomes the pivot, and that pivot is eliminated from all earlier rows at once.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-The benchmark compares languages, so each port runs the same algorithm: one solver for both
-parts, the default hash map, checked 64-bit fractions.
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+below the reference code in `src/bin/07.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/07.rs`, its notes in `git show 90e72ff:rust/docs/day07.md`):
 
-- part one's forward propagation (`resolve`, the dependency-driven worklist) and its intermediate
-  versions `resolve_passes` and the naive fixed point `resolve_all`;
-- the byte parser `Rules` with packed short-name keys in an `FxHashMap`;
-- part two's union-find for `at`/`from` lines and the sparse `Eliminator` (`solve_linear`,
-  `solve_linear_ids`), and the string-keyed naive `solve_linear_naive`;
-- `num_rational::Ratio<i64>` with the `num-traits` `Checked*` traits.
+- a byte parser by words (`Rules::parse`) that interns every name once, names of up to 8 bytes
+  packed into a `u64` key of an `FxHashMap`, so the solvers index plain `Vec`s;
+- **part one:** dependency-driven forward propagation (`resolve`): each rule counts its unknown
+  inputs and is evaluated exactly once, when the last one becomes known, which is also the
+  conflict check;
+- **part two:** a weighted union-find (`Groups`) for `at` and `from` lines, which only fix
+  integer differences, then sparse forward elimination (`Eliminator`) of the `between` lines
+  over group roots in `num_rational::Ratio<i64>`, with one back substitution at the end.
+
+Where it differs from the reference:
+
+- part one answers by propagation, not by the linear system: a midpoint between grid points is
+  "unknown" rather than an equation, a line referring to itself is ignored, a name that can only
+  be found backwards stays unknown, and a contradiction counts only once both sides are known.
+  So it gives the same answer wherever both give one, but answers or rejects some inputs the
+  reference treats differently;
+- names are any words without spaces (the reference: capital letters only); numbers have at most
+  18 digits;
+- part two solves the same system as the reference (contradictions anywhere are `None`), with
+  `num-rational` and `FxHashMap`, both outside the reference's rules;
+- the old naive twins and the intermediate steps (`resolve_all`, `resolve_passes`,
+  `solve_linear_naive`, `solve_linear_ids`) were not restored: today's naive twins are the
+  oracle.
+
+Its tests (`best::tests`) cover both examples, propagation (repeated names, cycles, conflicts,
+an odd midpoint), parser edge cases, overflow, backwards and elimination cases for part two, and
+generated inputs: part two must equal the naive twin on 3000 random systems, part one must equal
+it on 2000 random inputs wherever both answer.
 
 ## Tests
 
@@ -107,8 +131,8 @@ naive twin must agree for every name (both outcomes, found and `None`, occur oft
 
 ## Benchmark
 
-`cargo bench --bench day07` checks naive == reference, then times `part_one_naive` and
-`part_one` on the input, and `part_two_naive` and `part_two` on the input (the example `07-2.txt`
+`cargo bench --bench day07` checks naive == reference == best, then times `part_one_naive`,
+`part_one` and `best::part_one_best` on the input, and the three part-two functions on the input (the example `07-2.txt`
 in CI, the only one with an `X`).
 
 Before the change (`--quick`, 2026-12-19, load average about 6.6, real input): `part_one`
@@ -123,9 +147,11 @@ ratios within a row are reliable):
 | `part_one_naive` / `part_two_naive` | 321 µs / 3.15 ms | 1.77 / 1.73 ms |
 
 Part one is now the same solver as part two (one solver for both parts), so it no longer gets the
-cheap propagation (not profiled further).
+cheap propagation (not profiled further). The best variant, measured again on 2026-12-19 beside
+the reference (`--quick`, real input, load average about 5.5, rough): part one about 7× and part
+two about 1.5× faster than the reference, in line with the "before" column.
 
-## History (earlier Rust versions, all removed)
+## History (earlier Rust versions; the last one is the best variant)
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
@@ -136,9 +162,9 @@ cheap propagation (not profiled further).
 In short: interning names and eliminating sparsely without touching old rows was the big gain
 for part two (about 16×), the union-find another 1.7×, and two fast paths in the hand-written
 fractions (no reduction for whole numbers, a 64-bit instead of a 128-bit gcd) 2.1×. Replacing that
-type by `num-rational` on 2026-12-13 gave those 2.1× back. (Until now this doc still described the
-hand-written type as current, with "no fractions library in `Cargo.toml`", while the code already
-used `num-rational`; both are gone now.)
+type by `num-rational` on 2026-12-13 gave those 2.1× back. (Until the reference rewrite this doc
+still described the hand-written type as current, with "no fractions library in `Cargo.toml`",
+while the code already used `num-rational`, which the best variant keeps.)
 
 ## Result
 

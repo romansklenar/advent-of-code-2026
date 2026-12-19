@@ -51,14 +51,32 @@ whitespace and `\r\n` are ignored. Go additionally requires every mundane diagra
 one opening per side, in its middle; the Rattle model refuses a layout only when such an opening
 actually makes a block passable, which is what Rust does too.
 
-**Removed** with the switch, so all ports do the same work:
+## Best variant (`best::part_one_best`)
 
-- the general **port summaries** (`Summary`, `mundane_summary`, `compose`, `prune`): any number of
-  ports per side, CSR adjacency, all-pairs Dijkstra between border ports. They solved layouts the
-  reference refuses, but only because pruning kept one port per side on puzzle-like inputs;
-- the mundane diagram as a BFS level, replaced by cells as level-0 blocks (Rattle);
-- support for mundane diagrams of a different size than the recursive ones (all ports require one
-  n).
+For the "best per language" benchmark the earlier solution lives on in `pub mod best` at the
+bottom of `src/bin/12.rs`, restored from commit `90e72ff` (`git show 90e72ff:rust/src/bin/12.rs`,
+its notes in `git show 90e72ff:rust/docs/day12.md`); only its naive walk was left out. It
+describes every block by **port summaries** (`Summary`): the open cells on its border that a path
+can use (any number per side) and the shortest distances between them. A mundane diagram is
+summarised by a BFS from each opening (`mundane_summary`), a template by Dijkstra over its
+children's ports with a CSR adjacency, using the symmetry of the distances (`compose`); ports
+that lead nowhere are pruned (`prune`). Every room is summarised on every level.
+
+Where it differs from the reference:
+
+- more general: openings anywhere on a border are fine (the reference refuses a block passable
+  through a side door), and mundane diagrams may have another size than the recursive ones;
+- the mundane diagram is the lowest level, summarised by BFS, instead of cells as level-0 blocks;
+- input contract: malformed input (no rooms, an unknown room, diagrams of mixed sizes, a missing
+  diagram) panics instead of returning `None`;
+- it is fast only while pruning keeps few ports per side, as on the example and our input (a
+  test checks at most one per side on the example).
+
+The code is the old one unchanged. Its tests (`best::tests`) cover the example (also 0–2
+expansions against today's naive walk), a layout without a crossing, the one-port-per-side
+property, and 300 random schematics with 5 × 5 diagrams on which `best::solve` must match today's
+naive walk: two thirds with the puzzle's walled ring (0–2 expansions), one third with openings
+anywhere on the border (no expansion), which the reference refuses.
 
 ## Naive twin (test oracle)
 
@@ -90,6 +108,11 @@ every layout, including those the reference refuses.
 | `day12/solve_one_expansion` | 2.3 ms | 3.4 ms |
 | `day12/naive_one_expansion` | 147 ms | 171 ms |
 
+The `part_one` and `solve_one_expansion` rows of the "Before" column are the code now in
+`best::`. A later `--quick` run of the restored `best::` functions next to the reference (load average
+about 5–7) gave the same picture: best about 1.6× faster for the full answer and 1.4× for one
+expansion (`day12/best_solve_one_expansion`).
+
 The reference is slower here: level 1 runs Dijkstra over the cells of a mundane diagram instead of
 a BFS, every Dijkstra allocates its distance vector and runs to the end, and the adjacency is read
 from the child matrices on every pop. That is the price of the same algorithm in every port.
@@ -97,7 +120,7 @@ from the child matrices on every pop. That is the price of the same algorithm in
 ## History (short)
 
 The port summaries were the first solution (2026-12-12): 12.5 ms, then 9.7 ms with CSR adjacency,
-then 7.7 ms by using the symmetry of the distances. Rejected then: computing only the rooms `T`
+then 7.7 ms by using the symmetry of the distances (now `best::part_one_best`). Rejected then: computing only the rooms `T`
 needs (about 10 %, now part of the reference), reusing the graph topology across levels, packing the
 heap entries, and stopping Dijkstra early (no measurable effect). The answer was checked
 independently with a Python prototype and by brute force on small expansions.

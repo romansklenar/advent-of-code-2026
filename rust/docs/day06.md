@@ -6,9 +6,9 @@ Solution: [`src/bin/06.rs`](../src/bin/06.rs) · benchmark: [`benches/day06.rs`]
 
 > **Reference algorithm (2026-12-19).** Both parts now use the algorithm every port shares
 > ([`../../docs/algorithms.md`](../../docs/algorithms.md)), so the cross-language benchmark
-> compares languages on the same work. The earlier Rust-only versions (byte parser with a dense
-> ID index and an `FxHashMap` fallback, diagonal walk, zip unfolding, matrix solve in `i128`) were
-> removed; their measurements are summarised under "History".
+> compares languages on the same work. The earlier Rust-only version (byte parser with a dense
+> ID index and an `FxHashMap` fallback, diagonal walk, zip unfolding, matrix solve in `i128`)
+> lives on as the best variant (`best::`, see "Best variant").
 
 ## Task
 
@@ -63,16 +63,38 @@ breadth-first searches give every cell. The same checks follow. The two layouts 
 corners, so the tests also check that `middle` and `locate` do not depend on the orientation of
 the layout.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-The benchmark compares languages, so each port runs the same algorithm with the same data
-structures (the default hash map, no dense ID arrays where only our input happens to be small):
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/06.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/06.rs`, its notes in `git show 90e72ff:rust/docs/day06.md`):
 
-- the byte-by-byte parser with `DenseIndex` (IDs below 2²⁰ in a `Vec`) and the `FxHashMap`
-  fallback for larger IDs, and the flat `[u32; 4]` adjacency;
-- the diagonal walk of part one (O(n) after parsing);
-- the "zip" unfolding and the matrix solve `M = T · D⁻¹` in `i128` of part two;
-- the old naive parser `Lights` with its four-corner BFS (part one).
+- a byte-by-byte parser into a flat `[u32; 4]` adjacency, with `DenseIndex` (IDs up to 2²⁰ in a
+  `Vec`) and an `FxHashMap` fallback for larger IDs;
+- part one walks one diagonal from a corner (`n − 1` steps must end at a corner) and takes the
+  light halfway;
+- part two lays the grid out like a zipper (rows 0 and 1 together, then row by row, then a full
+  degree and wire check) and solves the orientation as `M = T · D⁻¹` in `i128` instead of trying
+  all eight.
+
+The reference restrictions (default hash map, no dense arrays for an unbounded domain, no
+`i128`) do not apply to it. Where it differs from the reference:
+
+- input contract (the old Rust one): lines split on `\n`/`\r` only and no spaces; an empty list
+  (`5-`) and empty items (`6-9,,8`) are allowed; a repeated wire is counted twice, so it usually
+  gives a fifth wire and `None` (the reference counts it once);
+- part one checks the grid only along the diagonal, not every wire, so it expects a well-formed
+  odd square grid;
+- part two also unfolds rectangles, and collinear anchors are always `None` (the reference
+  answers when the target lies on their line);
+- the old naive version (`Lights`, four-corner BFS, eight trial matrices) was dropped; today's
+  naive twin is the oracle. Otherwise only doc comments changed, and `Point`, `Anchor`,
+  `ANCHORS` and `TARGET` now come from the crate root.
+
+Its tests (`best::tests`) are the old ones: the example, a 5 × 5 grid, malformed input,
+`\r\n`, empty items and repeated wires, broken grids and part-two edge cases, plus generated
+grids (random IDs in all three index ranges, all 8 orientations, rectangles too) on which it must
+agree with the reference wherever the reference has an answer.
 
 ## Tests
 
@@ -88,16 +110,21 @@ shift and non-collinear anchors.
 
 ## Benchmark
 
-`cargo bench --bench day06` checks naive == reference on the input, then times `part_one_naive`,
-`part_one`, `part_two_naive` and `part_two` (part two only on the real input; the example does not
-fit the real anchors). `--quick` on 2026-12-19, real input, load average about 4 (other agents
+`cargo bench --bench day06` checks naive == reference == best on the input, then times
+`part_one_naive`, `part_one`, `best::part_one_best`, `part_two_naive`, `part_two` and
+`best::part_two_best` (part two only on the real input; the example does not fit the real
+anchors). `--quick` on 2026-12-19, real input, load average about 4 (other agents
 were building):
 
-| Function | before (Rust-only algorithm) | after (reference) |
+| Function | best (measured before the rewrite) | reference |
 |---|---|---|
 | `part_one` | 27.7 µs | 208 µs |
 | `part_two` | 35.4 µs | 208 µs |
 | `part_one_naive` / `part_two_naive` | 180 / 168 µs | 913 / 924 µs |
+
+A rough `--quick` run after the restore (2026-12-19, load average about 5–7, other agents busy)
+kept the order: the best variant about 7× faster than the reference in part one and 5× in part
+two.
 
 Almost all of the reference's time is building the graph: every ID goes through the default
 `HashMap` (SipHash) about three times, and each light gets its own neighbour `Vec`. Giving each
@@ -105,14 +132,14 @@ Almost all of the reference's time is building the graph: every ID goes through 
 The layout and both answers are a small part. The naive twins are slower again because of the
 hash sets and two breadth-first searches over maps.
 
-## History (earlier Rust versions, all removed)
+## History (earlier Rust versions)
 
 Criterion medians on the real input from the sequential re-measurement of 2026-12-08:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | first version (`lines()` + std `HashMap` + `Vec<Vec<usize>>`, 4 × BFS / 2 × BFS + 8 matrices) | 276 µs | 256 µs |
-| byte parser + dense ID index + flat adjacency, diagonal walk / zip unfolding + matrix solve | 42 µs | 55 µs |
+| byte parser + dense ID index + flat adjacency, diagonal walk / zip unfolding + matrix solve (now `best::`) | 42 µs | 55 µs |
 
 The steps in between, in short: replacing the std `HashMap` from ID to node by a dense `Vec` was
 the biggest single gain (parsing about 205 → 78 µs). Later the fallback for IDs above 2²⁰ used

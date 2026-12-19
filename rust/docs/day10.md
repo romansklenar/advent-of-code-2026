@@ -67,20 +67,39 @@ over the joint grid positions with each state a `Vec<usize>` in a `HashSet`. Bot
 one-robot-per-compartment rule on their own. The naive part two is exponential and runs only on
 small inputs (the example and the tests).
 
-## What was removed, and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-To compare languages on the same algorithm (and contract), the Rust port gave up its own choices:
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/10.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/10.rs`, its notes in `git show 90e72ff:rust/docs/day10.md`). Only the naive
+versions and the IDA* (`part_two_ida`) were left out.
 
-- **Part one's bitmask DP assignment** of robots to shelters (and its per-component split). It
-  ignored collisions, so for robots sharing a compartment it answered a number the puzzle may not
-  allow; now that case is unsupported in both parts, like in the Go and Ruby ports.
-- **The farthest-robot heuristic**, replaced by the single-robot and pair tables (the pair tables
-  cut the number of expansions a lot in the Ruby port's notes).
-- **The dense `best` array** for states up to 22 bits and the `FxHashMap`: the reference uses the
-  default hash map everywhere.
-- **The `u128` state** (now `u64`), the strict rectangle-with-border parser (which panicked) and
-  the identical-maze deduplication.
-- **`part_two_ida`**, the IDA* version that was first submitted, kept until now as history.
+- **Part one:** one BFS per robot into a reused distance buffer (reset only where it was
+  written), then a bitmask DP that assigns robots to distinct shelters, split by maze component.
+- **Part two:** A* with a bucket queue and the farthest-robot heuristic (the largest distance of
+  any robot to its nearest shelter, from a reverse BFS over the move table). Robots with identical
+  mazes are tracked once, the joint state is a `u128`, and the table of the fewest moves per state
+  is a dense array up to 22 bits of state, otherwise an `FxHashMap`.
+
+Where it differs from the reference:
+
+- input contract: every region must be a rectangle walled in by `#` (it steps by index
+  arithmetic), so a ragged or open region panics, where the reference pads it with walls and
+  answers; more than 24 shelters in one component (bitmask DP), a component of more than 65,536
+  cells (`u16` cells) or a state of more than 128 bits panic too. Any character other than `#`,
+  `@` and `S` counts as floor, and an input without regions gives `Some(1)` (the empty product);
+  the reference returns `None` for both;
+- **two robots in one compartment:** part two panics; part one answers the assignment, ignoring
+  that the robots could block each other, where the reference returns `None` (the reason this
+  model was not taken as the reference);
+- the farthest-robot bound instead of the pair tables, the dense array, FxHash, `u128` and the
+  deduplication are the Rust-specific choices the reference left out.
+
+The code is the old one unchanged. Its tests (`best::tests`) cover the examples, `\r\n`, a
+robotless region, the panics, identical mazes, the nearer of two shelters and a robot without
+one; 200 generated inputs (one robot per maze) on which both parts must agree with today's naive
+twins, and 300 with up to three robots per maze on which part one must match a brute-force
+assignment.
 
 ## Tests
 
@@ -109,7 +128,11 @@ To compare languages on the same algorithm (and contract), the Rust port gave up
 | `part_two_naive` (example) | 1.48 ms | 7.2 ms (`Vec` keys) |
 | `part_two` (example) | 91 µs | 120 µs |
 
-Part two is slower mainly because the dense array for small states and the fast hasher are gone
+The `part_one` and `part_two` rows of the "Before" column are the code now in `best::`. A later
+`--quick` run of the restored `best::` functions next to the reference (load average
+about 5–7) gave the same picture: best about 2× faster in part one and about 1.6× in part two.
+
+Part two of the reference is slower mainly because the dense array for small states and the fast hasher are gone
 (the earlier notes measured the array alone at about −35 %); the pair tables cost a little to
 build but save expansions. Part one now builds full move tables per compartment, which only part
 two needs, to share one model between the parts.
@@ -122,11 +145,11 @@ two needs, to share one model between the parts.
 | IDA*, farthest-robot bound, `Vec` keys | 0.78 s | submitted |
 | IDA* with `u128` keys | 0.18 s | slow on a long path; cannot detect "no solution" |
 | A*, bucket queue, `FxHashMap` | 19.2 ms | |
-| A* + dense array for states up to 22 bits | 12 ms | final own version |
+| A* + dense array for states up to 22 bits | 12 ms | final own version, now `best::part_two_best` |
 | reference: A* + pair tables + std `HashMap` | 21.6 ms | since 2026-12-19 |
 
-Part one went from a bitmask DP assignment (22 µs) to a per-component split (17 µs) before the
-reference replaced it. Rejected along the way: a dense mixed-radix BFS (won only on a small state
+Part one went from a bitmask DP assignment (22 µs) to a per-component split (17 µs, now
+`best::part_one_best`) before the reference replaced it. Rejected along the way: a dense mixed-radix BFS (won only on a small state
 space with a long path) and `u64` keys with `FxHasher` (its weak `finish` clustered the keys; the
 std hasher has no such problem).
 

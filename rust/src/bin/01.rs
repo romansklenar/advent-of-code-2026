@@ -81,6 +81,178 @@ pub fn part_two_naive(input: &str) -> Option<i64> {
     naive(input, least_common)
 }
 
+/// The fastest version, for the "best per language" benchmark (`docs/day01.md`, "Best
+/// variant"): a byte parser for one unsigned ID per line, counts in a flat array for small IDs
+/// (FxHash map above [`best::DENSE_LIMIT`]), and a fixed three-slot selection. Restored from the
+/// optimised solution before the reference rewrite (commit `90e72ff`).
+pub mod best {
+    use advent_of_code::fx::FxHashMap;
+
+    /// IDs below this bound are counted in a flat array instead of a hash map.
+    pub const DENSE_LIMIT: u64 = 1 << 16;
+
+    /// Parses one unsigned ID per line in a single pass over the bytes.
+    /// Spaces and tabs around a number and blank lines are allowed; anything else
+    /// (a second number on a line, a non-digit, an overflow) returns `None`.
+    pub fn parse_ids(input: &str) -> Option<Vec<u64>> {
+        let mut ids = Vec::with_capacity(input.len() / 4);
+        let mut current: Option<u64> = None;
+        let mut line_done = false; // a number on this line was followed by a space or tab
+        for &byte in input.as_bytes() {
+            match byte {
+                b'0'..=b'9' if !line_done => {
+                    let digit = u64::from(byte - b'0');
+                    current = Some(current.unwrap_or(0).checked_mul(10)?.checked_add(digit)?);
+                }
+                b' ' | b'\t' => line_done = current.is_some(),
+                b'\n' | b'\r' => {
+                    ids.extend(current.take());
+                    line_done = false;
+                }
+                _ => return None,
+            }
+        }
+        ids.extend(current);
+        Some(ids)
+    }
+
+    /// Returns the three most frequent IDs from `(id, count)` pairs given in ascending ID order.
+    /// Ties keep the smaller ID, because a later entry only wins with a strictly higher count.
+    fn top_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
+        let mut best = [(0u64, 0u32); 3];
+        for (id, count) in pairs {
+            if count > best[2].1 {
+                best[2] = (id, count);
+                if best[2].1 > best[1].1 {
+                    best.swap(1, 2);
+                    if best[1].1 > best[0].1 {
+                        best.swap(0, 1);
+                    }
+                }
+            }
+        }
+        (best[2].1 > 0).then(|| best.map(|(id, _)| id))
+    }
+
+    /// Returns the three least frequent IDs from `(id, count)` pairs given in ascending ID order:
+    /// [`top_three`] on the mirrored counts `u32::MAX - count`, so a lower count ranks higher and
+    /// ties still keep the smaller ID. Pairs with count 0 must be filtered out by the caller.
+    fn bottom_three(pairs: impl Iterator<Item = (u64, u32)>) -> Option<[u64; 3]> {
+        top_three(pairs.map(|(id, count)| (id, u32::MAX - count)))
+    }
+
+    /// Counts how often each ID occurs. Returns `(id, count)` pairs with `count > 0`
+    /// in ascending ID order, so both selections can break ties by the smaller ID.
+    fn count_ids(ids: &[u64]) -> impl Iterator<Item = (u64, u32)> {
+        let max_id = ids.iter().copied().max().unwrap_or(0);
+        // Exactly one of the two vectors is non-empty; an empty `Vec` does not allocate.
+        let (dense, sparse) = if max_id < DENSE_LIMIT {
+            let mut counts = vec![0u32; max_id as usize + 1];
+            for &id in ids {
+                counts[id as usize] += 1;
+            }
+            (counts, Vec::new())
+        } else {
+            let mut counts: FxHashMap<u64, u32> = FxHashMap::default();
+            for &id in ids {
+                *counts.entry(id).or_default() += 1;
+            }
+            let mut pairs: Vec<(u64, u32)> = counts.into_iter().collect();
+            pairs.sort_unstable();
+            (Vec::new(), pairs)
+        };
+        (0u64..)
+            .zip(dense)
+            .chain(sparse)
+            .filter(|&(_, count)| count > 0)
+    }
+
+    /// Multiplies the three selected IDs; `None` when the product overflows (the reference
+    /// returns `None` too, so both variants agree on such input).
+    fn product(ids: [u64; 3]) -> Option<u64> {
+        ids.iter().try_fold(1u64, |acc, &id| acc.checked_mul(id))
+    }
+
+    pub fn part_one_best(input: &str) -> Option<u64> {
+        let ids = parse_ids(input)?;
+        top_three(count_ids(&ids)).and_then(product)
+    }
+
+    pub fn part_two_best(input: &str) -> Option<u64> {
+        let ids = parse_ids(input)?;
+        bottom_three(count_ids(&ids)).and_then(product)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn test_examples() {
+            let input = advent_of_code::template::read_file("examples", super::super::DAY);
+            assert_eq!(part_one_best(&input), Some(186276));
+            assert_eq!(part_two_best(&input), Some(55 * 45 * 78));
+        }
+
+        #[test]
+        fn test_sparse_ids_and_ties() {
+            // IDs above DENSE_LIMIT take the hash map path; a tie for third place keeps the
+            // smaller ID.
+            let input = "100000\n100000\n100000\n7\n7\n300000\n200000\n";
+            assert_eq!(part_one_best(input), Some(100_000 * 7 * 200_000));
+            let sparse = "400000\n300000\n300000\n100000\n7\n7\n7\n200000\n200000\n400000\n";
+            assert_eq!(part_two_best(sparse), Some(100_000 * 200_000 * 300_000));
+            assert_eq!(
+                part_two_best("8\n8\n2\n5\n5\n3\n3\n3\n7\n"),
+                Some(2 * 7 * 5)
+            );
+        }
+
+        #[test]
+        fn test_rejects_bad_input() {
+            for solve in [part_one_best, part_two_best] {
+                assert_eq!(solve("5\n5\n6\n"), None);
+                assert_eq!(solve("5\nx\n6\n7\n"), None);
+                assert_eq!(solve("5\n6 7\n8\n9\n"), None);
+                assert_eq!(solve("+5\n6\n7\n"), None);
+                assert_eq!(solve(""), None);
+                assert_eq!(solve("4611686018427387904\n2\n3"), None);
+                // Spaces, tabs, CRLF and blank lines are fine.
+                assert_eq!(solve(" 5\t\r\n\n6 \r\n7"), Some(5 * 6 * 7));
+            }
+        }
+
+        /// One unsigned ID per line, the input shape both variants accept: they must agree.
+        #[test]
+        fn test_best_matches_naive_on_generated_inputs() {
+            let mut rng = advent_of_code::rng::XorShift(2026);
+            for round in 0..300 {
+                let (base, range) = match round % 3 {
+                    0 => (1, 8),
+                    1 => (100, 900),
+                    _ => (60_000, 20_000),
+                };
+                let lines = 3 + rng.below(200);
+                let input: String = (0..lines)
+                    .map(|_| format!("{}\n", base + rng.below(range)))
+                    .collect();
+                // `u64` here, `i64` in the reference: convert before comparing.
+                let widen = |answer: Option<u64>| answer.and_then(|v| i64::try_from(v).ok());
+                assert_eq!(
+                    widen(part_one_best(&input)),
+                    super::super::part_one_naive(&input),
+                    "{input}"
+                );
+                assert_eq!(
+                    widen(part_two_best(&input)),
+                    super::super::part_two_naive(&input),
+                    "{input}"
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

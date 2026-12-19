@@ -40,25 +40,46 @@ saturated huge numbers, dropped `[/0]` and ignored overflowing presses in part o
 `str::parse`, which fails exactly when the result does not fit a `u64`), with whole-set levels in
 a `HashSet` (part one) and a `HashSet` iterated until nothing is new (part two).
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-The previous version preparsed buttons into arithmetic ops (single-digit replacement fast path),
-kept "seen" values below 4096 in a bitmap plus an `FxHashSet` (part one) and searched part two
-depth-first with a bitmap. Bitmaps for an unbounded domain and FxHash are not part of the shared
-reference, so they left. Also removed: the `u128` naive version and the benchmark variants
-comparing seen-sets (SipHash, Fx, bitmap).
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/05.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/05.rs`, its notes in `git show 90e72ff:rust/docs/day05.md`). Buttons are
+preparsed into arithmetic ops (a single-digit `[A->B]` gets a `% 10` fast path, `[oct]` works on
+3 bits at a time); part one is the same BFS with seen values below 4096 in a bitmap and larger
+ones in an `FxHashSet`, summing each value when first seen; part two searches depth-first with
+one bit per display value. Where it differs from the reference:
+
+- contract (the old Rust one): a number in a button beyond `u64` is accepted (`[*A]` is dropped,
+  `[/A]` becomes `[*0]`, a 20+-digit `[A]` only changes a displayed 0), `[/0]` is dropped as a
+  no-op, and in part one a press beyond `u64` does nothing instead of giving `None` (only a sum
+  beyond `u64` is `None`);
+- the bitmap for an unbounded domain and FxHash are not allowed in the reference;
+- the old `u128` string-based naive version was dropped (today's naive twin is the oracle), and
+  so were the benchmark variants comparing seen-sets. Otherwise only doc comments changed.
+
+Its tests (`best::tests`) are the old ones without the old naive: the examples, the statement's
+edge cases, numbers beyond `u64`, the digit and octal helpers against `str::replace` and
+`format!`, the bitmap + Fx set, part-two limits and edge cases; plus every op against today's
+`press_naive`, 300 random button sets on which part two must equal the naive twin (part one too
+whenever the naive twin has an answer), and bounded searches with other limits against a plain
+search with the reference's `press`.
 
 ## Measurements
 
-Criterion `--quick`, real input. The removed version was measured before the change (load
+Criterion `--quick`, real input. The best variant was measured before the change (load
 average about 6.6), the naive and the reference one after it while other agents were busy (load
 average 13–46), so compare the naive and reference rows with each other and the rest only roughly:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | naive (string presses) | 9.1 µs | 15.1 ms |
-| removed: preparsed ops, bitmap + Fx set, DFS | 0.59 µs | 201 µs |
+| best: preparsed ops, bitmap + Fx set, DFS (`best::`) | 0.59 µs | 201 µs |
 | **reference** | **4.9 µs** | **989 µs** |
+
+A rough `--quick` run after the restore (2026-12-19, load average about 5–7, other agents busy)
+kept the order: the best variant about 6× faster than the reference in part one and 2× in part
+two.
 
 History in short: preparsed arithmetic ops and the bitmap made part one about 11× faster than the
 `u128` string version; in part two the bitmap search was about 3.6× faster than a SipHash set and

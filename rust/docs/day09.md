@@ -245,6 +245,14 @@ could differ. On the real input the search never starts, so the work is unchange
 change (load average falling from about 20) gave `part_two` 359 µs and `part_two_naive` 985 µs,
 within the load noise of the 313 / 795 µs below.
 
+## Best variant: the reference (2026-12-19)
+
+There is no separate `best` module: the reference keeps the optimised edge-state `Board`, and the
+only change since the earlier version (commit `90e72ff`) is the uniqueness check above, which
+costs nothing on the real input and fixes a contract gap (the earlier code could return a
+different loop than the naive version). `part_one` / `part_two` therefore serve both benchmarks;
+`tests/answers.rs` lists the day under `best = reference:`.
+
 ## Open questions
 
 - Backtracking search does not start on the real input. If another input required a lot of guessing,

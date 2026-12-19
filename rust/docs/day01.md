@@ -34,24 +34,37 @@ product beyond `i64` give `None`. The answer type is now `i64`.
 **Naive twins** (`part_one_naive`, `part_two_naive`, test oracles): the same counting, then sort
 every pair by the ranking order and take the first three.
 
-## What was removed and why
+## Best variant (`best::part_one_best`, `best::part_two_best`)
 
-The earlier optimised version parsed bytes by hand (one ID per line, `u64`), counted IDs below
-2^16 in a dense array and larger ones in an `FxHashMap`, and picked the top three from pairs in
-ascending ID order. The dense array relied on our input's small IDs and FxHash is a Rust-specific
-choice, so both left with the switch to one algorithm per language. Its `product` also panicked
-on overflow; overflow is now `None`.
+For the "best per language" benchmark the earlier optimised version lives on in `pub mod best`
+after the reference code in `src/bin/01.rs`, restored from commit `90e72ff` (`git show
+90e72ff:rust/src/bin/01.rs`, its notes in `git show 90e72ff:rust/docs/day01.md`). It parses bytes
+by hand (one unsigned ID per line, `u64`), counts IDs below 2^16 in a dense array and larger ones
+in an `FxHashMap`, and picks the top three from pairs in ascending ID order with a fixed
+three-slot insertion. Where it differs from the reference:
+
+- input contract: one unsigned ID per line (spaces and tabs around it allowed); several IDs on a
+  line, negative IDs or a leading `+` are malformed (`None`), the reference accepts any
+  whitespace-separated `i64`;
+- returns `u64`, the reference `i64`; the benchmark compares them after conversion;
+- the dense array relies on small IDs and FxHash is Rust-specific, which is why neither is in the
+  reference;
+- overflow of the product: the old code panicked, the restored variant returns `None` like the
+  reference.
+
+Its tests (`best::tests`) cover the examples, the hash-map path, ties, malformed input and 300
+generated inputs on which it must agree with the naive twin.
 
 ## Measurements
 
-Criterion `--quick`, real input. The removed version was measured before the change (load
+Criterion `--quick`, real input. The best variant was measured before the reference rewrite (load
 average about 6.6), the naive and the reference one after it while other agents were busy (load
 average 13–46), so compare the naive and reference rows with each other and the rest only roughly:
 
 | Version | `part_one` | `part_two` |
 |---|---|---|
 | naive (sort all pairs) | 47.6 µs | 48.0 µs |
-| removed: byte parser + dense array (2026-12-08 … 12-19) | 9.5 µs | 9.5 µs |
+| best: byte parser + dense array (`best::`) | 9.5 µs | 9.5 µs |
 | **reference** | **38.2 µs** | **38.2 µs** |
 
 History in short: the first version (`lines()` + `HashMap` + full sort) took about 60 µs; the

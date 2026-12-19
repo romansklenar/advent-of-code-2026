@@ -4,6 +4,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 
 advent_of_code::include_solution!(day03 = "../src/bin/03.rs");
+use day03::best;
 
 fn bench_day03(c: &mut Criterion) {
     let input = advent_of_code::bench_input(3, None);
@@ -17,6 +18,14 @@ fn bench_day03(c: &mut Criterion) {
         day03::part_two(&input) == day03::part_two_naive(&input),
         "part_two"
     );
+    assert!(
+        best::part_one_best(&input) == day03::part_one(&input),
+        "part_one_best"
+    );
+    assert!(
+        best::part_two_best(&input) == day03::part_two(&input),
+        "part_two_best"
+    );
 
     let mut group = c.benchmark_group("day03");
     group.bench_function("parse", |b| {
@@ -27,8 +36,10 @@ fn bench_day03(c: &mut Criterion) {
         &input,
         day03::part_one_naive,
         day03::part_one,
+        best::part_one_best,
         day03::part_two_naive,
         day03::part_two,
+        best::part_two_best,
     );
     group.finish();
 }
