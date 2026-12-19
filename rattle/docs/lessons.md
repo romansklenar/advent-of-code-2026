@@ -139,3 +139,18 @@ what is specific to Rattle.
 - **The cloud project's policies shape the VM:** Shielded VM with Secure Boot is required, a VM gets
   no service account and uses OS Login, and no project names go into the repository (`vm.env` is
   gitignored).
+
+## 9. Read the upstream skills first, all of them
+
+- **Rattle ships two skills** (`skills/rattle`, `skills/antt`), now installed in this repository's
+  `.claude/skills/`. We read both `SKILL.md` files and the guide before the first proof, but not
+  `references/errors.md` and `references/large.md`, and paid for it in iterations.
+- **`errors.md` answers what we found by trial:** how types are named in specs
+  (`from Rattle.CRATE.types use m-E as E`), the `with_elements` rule set that bridges `get_elem?`
+  and `get_or` (we called the lemma by hand), and that "grind found no proof" means "do the
+  induction yourself".
+- **`large.md` confirms the order we ended up with** — run, test and time before proving; put the
+  mathematics in lemmas that cite no goal; plant bugs at the end — and adds one idea we did not use:
+  keep heuristics out of the proof (prove bounds and termination, and check a search's result
+  through a narrow function or at run time). That would make parts of the search days provable
+  without proving the search itself.

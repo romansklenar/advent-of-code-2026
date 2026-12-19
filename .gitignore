@@ -29,8 +29,9 @@ dhat-heap*.json
 
 data/timings.json
 
-# Claude Code
-.claude/
+# Claude Code: local state stays out; the project's skills (.claude/skills/) are shared
+.claude/*
+!.claude/skills/
 
 # Local editor settings (the template's .vscode/ was removed on purpose)
 .vscode/

@@ -83,6 +83,9 @@ conventions and commands; the notes are in `rattle/docs/` (`dayNN.md`, `lessons.
   to the VM; `data/answers.txt` and the puzzle texts never do.
 - One clear solution per part, no naive twin; days whose answers are proved correct keep their
   contracts in plain Rattle (`specs/`, `proofs/` in AnTT).
+- Before writing plain Rattle with contracts or AnTT proofs, read the upstream skills in
+  `.claude/skills/rattle/` (with `references/errors.md` and `references/large.md`) and
+  `.claude/skills/antt/`; Claude Code loads them for this project.
 
 ## Rust (`rust/`)
 
