@@ -107,7 +107,35 @@ what is specific to Rattle.
   the array went. The performance review kept only changes that read as well (day 9: the
   cell-rule pass only on failure, −45 %).
 
-## 6. Measurement: first be clear about what is measured
+## 6. Against the Rust port
+
+The same puzzles, the same reference algorithms and nearly the same source language
+([`rust/`](../../rust/), [Rust lessons](../../rust/docs/lessons.md)); the totals are in section 5.
+
+- **The code.** The Rust port keeps three versions per part (naive twin, reference, best) with
+  criterion benches; Rattle keeps one solution per part, plus a plain-Rattle proof module on four
+  days. The dialect's code reads like the Rust port's and needed no Rattle-specific idiom.
+- **What is guaranteed.** Both are memory safe. Rattle adds a proof that the binary has no
+  undefined behaviour and is the one that was checked, and on four days that an answer meets its
+  spec. Like Rust in debug, the dialect still checks overflow and indices at run time; Rust's
+  release build wraps on overflow instead.
+- **Where each one wins** (same algorithm, warm): Rattle on 13 of 23 parts, at 0.4–0.9× Rust's
+  time, including every part of the days that use a hash map (1, 5, 6, 7, 12, and day 10's part
+  two); Rust on arithmetic, bits and arrays (days 2, 8, 9 and day 10's part one, 1.8–3.7×) and
+  narrowly on days 3 part two and 4 (1.1–1.2×). Upstream issue
+  [#128](https://github.com/anthropics/rattle/issues/128) shows the dialect's overflow checks
+  keeping a loop scalar where plain Rattle or wrapping arithmetic vectorizes; whether that explains
+  our arithmetic days was not measured. Cold, Rattle starts faster than Rust on 11 of 12 days
+  (not on day 9).
+- **Tools.** Rust has cargo, clippy, criterion, DHAT and `cargo test` in seconds. Rattle builds with
+  Bazel: no package manager, no criterion (the shared `aoc` crate times a call), no
+  `include_str!`, no `--tests` on `rattle build`, and the compiler only on x86-64 Linux.
+- **The feedback loop.** Logic: plain `rustc` on the Mac (`scripts/rustc-check.sh`), as fast as the
+  Rust port. The real compiler without proofs: Docker under Rosetta (`scripts/local.sh`). Proofs,
+  verdicts, tests and answers: about 8 minutes on a VM started from the saved image
+  (`scripts/check.sh`), against hours for a first bootstrap.
+
+## 7. Measurement: first be clear about what is measured
 
 - **Three different builds.** `scripts/local.sh` builds without `-O3` under Rosetta, Bazel builds
   with `o3 = True` natively; a ranking can flip between them (day 2 and day 10 part two did), and
@@ -119,7 +147,7 @@ what is specific to Rattle.
 - **Whole-process time is mostly start-up for small days.** Rosetta adds about 20 ms per process;
   `dayNN --bench` (the shared `aoc` crate) times one call in a running process instead.
 
-## 7. Working with agents
+## 8. Working with agents
 
 - **Parallel agents need a quick, local oracle.** `rustc-check.sh` and the accepted answers let
   agents work without the compiler and without the VM; the main session then verified every
@@ -132,7 +160,7 @@ what is specific to Rattle.
   history; both were found later, removed, and the history was rewritten. Benchmark logs print
   answers too, so they stay out of the repository.
 
-## 8. Sandbox, cloud and tools
+## 9. Sandbox, cloud and tools
 
 - **`$TMPDIR` differs inside and outside the sandbox.** A command run outside it read the wrong
   `$TMPDIR`, found nothing and overwrote four files with a header; git restored them. Use fixed
@@ -145,7 +173,7 @@ what is specific to Rattle.
   no service account and uses OS Login, and no project names go into the repository (`vm.env` is
   gitignored).
 
-## 9. Read the upstream skills first, all of them
+## 10. Read the upstream skills first, all of them
 
 - **Rattle ships two skills** (`skills/rattle`, `skills/antt`), now installed in this repository's
   `.claude/skills/`. We read both `SKILL.md` files and the guide before the first proof, but not
