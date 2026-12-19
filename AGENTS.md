@@ -11,10 +11,11 @@ day 12 has only part one.
 | `rust/` | Rust solution (Cargo crate from the fspoettel template). Rules: `rust/AGENTS.md` |
 | `ruby/` | Ruby port, re-solved from scratch, plus Spinel AOT comparison. Rules: `ruby/README.md` |
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
-| `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job |
+| `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
+| `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job; Rattle has none (a hosted runner cannot bootstrap its compiler) |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and
-gets its own CI job and an answers check against `data/answers.txt`.
+gets its own CI job (where its toolchain allows) and an answers check against `data/answers.txt`.
 
 ## Rules for every language
 
@@ -23,7 +24,9 @@ gets its own CI job and an answers check against `data/answers.txt`.
 - Accepted answers go to `data/answers.txt` (`NN P answer`; the answer is the rest of the line).
   Each language has a test that re-runs every solved part on the real input against this file
   (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`, Go: `TestAcceptedAnswers` in each
-  `go/dayNN/dayNN_test.go`) and skips when inputs are missing (CI).
+  `go/dayNN/dayNN_test.go`) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
+  gitignored inputs, so its check is a script (`rattle/scripts/local.sh`,
+  `rattle/scripts/check.sh`) that runs each day on its input and compares on the local machine.
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it). aoc-cli 0.12.0 lives in
   `~/.cargo/bin` and must run outside the Bash sandbox (TLS "certificate was not trusted" inside).
 - Always ask the user before submitting an answer.
@@ -61,6 +64,22 @@ holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `be
   never a silently wrong value; each part has a naive reference twin checked by
   `internal/aoctest` (except day 11 part one, a plain simulation).
 - Measure one benchmark after another on a quiet machine and record the load average.
+
+## Rattle port (`rattle/`)
+
+Days 1–12 re-solved from scratch in Rattle's Rust dialect (`#![dialect(Rust)]`), where the compiler
+proves each program safe. Rattle runs only on x86-64 Linux with AVX2 and has no releases, so its
+compiler is bootstrapped on a VM (`rattle/scripts/vm-setup.sh`, hours). `rattle/README.md` holds the
+conventions and commands; the notes are in `rattle/docs/` (`dayNN.md`, `lessons.md`).
+
+- Run from `rattle/`. Quick logic check: `scripts/rustc-check.sh` (plain rustc, tests and answers).
+  Everyday loop: `scripts/local.sh` (the real compiler without proofs, x86-64 Docker under Rosetta,
+  after `scripts/fetch-toolchain.sh`). Before declaring work done: `scripts/check.sh` on the VM
+  (proofs, verdicts, tests and answers).
+- `rattle/vm.env` (gitignored) names the VM. Never commit cloud project names or ids. The inputs go
+  to the VM; `data/answers.txt` and the puzzle texts never do.
+- One clear solution per part, no naive twin; days whose answers are proved correct keep their
+  contracts in plain Rattle (`specs/`, `proofs/` in AnTT).
 
 ## Rust (`rust/`)
 
