@@ -1,0 +1,458 @@
+#![dialect(Rust)]
+
+//! Day 7: Lava Flows. Named 2D locations are given absolutely, as an offset from another location,
+//! or as the midpoint of two others. Part one: where is `SHOVEL`? Part two: where is `X`?
+//! Every statement is a linear relation, so each one can be solved for any single unknown
+//! location once the others are known (also backwards: an offset from a known location, or the
+//! far end of a midpoint). Repeating that until nothing changes resolves the wanted location.
+
+use std::collections::HashMap;
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer: the wanted location is not determined.
+    NoAnswer,
+    /// A malformed input: a bad line, or statements that contradict each other.
+    Input(String),
+    /// A well-formed input whose answer is not a pair of integers, or overflows the arithmetic.
+    Unsupported(String),
+}
+
+fn overflow() -> Error {
+    Error::Unsupported("the arithmetic overflows i64".to_string())
+}
+
+/// `|a|` without overflow, also for `i64::MIN`.
+fn magnitude(a: i64) -> u64 {
+    if a < 0 { (-(a + 1)) as u64 + 1 } else { a as u64 }
+}
+
+/// The gcd of two integers; at least one is a positive denominator here, so it fits an `i64`.
+fn gcd(a: i64, b: i64) -> i64 {
+    let (mut a, mut b) = (magnitude(a), magnitude(b));
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a as i64
+}
+
+/// An exact fraction `num / den` in lowest terms with `den > 0`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Frac {
+    num: i64,
+    den: i64,
+}
+
+impl Frac {
+    fn int(value: i64) -> Frac {
+        Frac { num: value, den: 1 }
+    }
+
+    fn new(num: i64, den: i64) -> Result<Frac, Error> {
+        let g = gcd(num, den);
+        let (mut num, mut den) = (num / g, den / g);
+        if den < 0 {
+            num = num.checked_neg().ok_or_else(overflow)?;
+            den = den.checked_neg().ok_or_else(overflow)?;
+        }
+        Ok(Frac { num, den })
+    }
+
+    fn add(self, other: Frac) -> Result<Frac, Error> {
+        let g = gcd(self.den, other.den);
+        let left = self.num.checked_mul(other.den / g).ok_or_else(overflow)?;
+        let right = other.num.checked_mul(self.den / g).ok_or_else(overflow)?;
+        let den = (self.den / g).checked_mul(other.den).ok_or_else(overflow)?;
+        Frac::new(left.checked_add(right).ok_or_else(overflow)?, den)
+    }
+
+    fn mul(self, other: Frac) -> Result<Frac, Error> {
+        // Cross-cancel first to keep the products small.
+        let g1 = gcd(self.num, other.den);
+        let g2 = gcd(other.num, self.den);
+        let num = (self.num / g1).checked_mul(other.num / g2).ok_or_else(overflow)?;
+        let den = (self.den / g2).checked_mul(other.den / g1).ok_or_else(overflow)?;
+        Frac::new(num, den)
+    }
+
+    fn scale(self, factor: i64) -> Result<Frac, Error> {
+        Frac::new(self.num.checked_mul(factor).ok_or_else(overflow)?, self.den)
+    }
+
+    fn halve(self) -> Result<Frac, Error> {
+        Frac::new(self.num, self.den.checked_mul(2).ok_or_else(overflow)?)
+    }
+}
+
+type Point = (Frac, Frac);
+
+fn add(a: Point, b: Point) -> Result<Point, Error> {
+    Ok((a.0.add(b.0)?, a.1.add(b.1)?))
+}
+
+/// `a - b`.
+fn sub(a: Point, b: Point) -> Result<Point, Error> {
+    Ok((a.0.add(b.0.scale(-1)?)?, a.1.add(b.1.scale(-1)?)?))
+}
+
+fn midpoint(a: Point, b: Point) -> Result<Point, Error> {
+    let sum = add(a, b)?;
+    Ok((sum.0.halve()?, sum.1.halve()?))
+}
+
+/// The far end `b` of a midpoint `m` of `a` and `b`: `2m - a`.
+fn far_end(m: Point, a: Point) -> Result<Point, Error> {
+    sub((m.0.scale(2)?, m.1.scale(2)?), a)
+}
+
+/// One statement, with locations as indices.
+enum Statement {
+    At(usize, Point),
+    /// `Offset(z, base, d)`: `z = base + d`.
+    Offset(usize, usize, Point),
+    /// `Between(z, a, b)`: `z` is the midpoint of `a` and `b`.
+    Between(usize, usize, usize),
+}
+
+/// A signed integer with an optional leading `+` or `-`.
+fn parse_signed(text: &str) -> Result<i64, Error> {
+    let bytes = text.as_bytes();
+    let (negative, digits) = match bytes.first() {
+        Some(b'-') => (true, &text[1..]),
+        Some(b'+') => (false, &text[1..]),
+        _ => (false, text),
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Error::Input(format!("not an integer: {text:?}")));
+    }
+    match digits.parse::<i64>() {
+        Ok(value) => Ok(if negative { -value } else { value }),
+        Err(_) => Err(Error::Input(format!("integer out of range: {text:?}"))),
+    }
+}
+
+fn parse_point(text: &str) -> Result<Point, Error> {
+    let parts: Vec<&str> = text.split(',').collect();
+    if parts.len() != 2 {
+        return Err(Error::Input(format!("not a coordinate pair: {text:?}")));
+    }
+    Ok((Frac::int(parse_signed(parts[0])?), Frac::int(parse_signed(parts[1])?)))
+}
+
+fn location(names: &mut HashMap<String, usize>, name: &str) -> Result<usize, Error> {
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_uppercase()) {
+        return Err(Error::Input(format!("not a location name: {name:?}")));
+    }
+    if let Some(&i) = names.get(name) {
+        return Ok(i);
+    }
+    let i = names.len();
+    names.insert(name.to_string(), i);
+    Ok(i)
+}
+
+fn parse(input: &str) -> Result<(HashMap<String, usize>, Vec<Statement>), Error> {
+    let mut names: HashMap<String, usize> = HashMap::new();
+    let mut statements = Vec::new();
+    for line in input.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        if words.is_empty() {
+            continue;
+        }
+        let bad = || Error::Input(format!("unknown statement: {:?}", line.trim()));
+        if words.len() < 4 || words[1] != "is" {
+            return Err(bad());
+        }
+        let z = location(&mut names, words[0])?;
+        if words.len() == 4 && words[2] == "at" {
+            statements.push(Statement::At(z, parse_point(words[3])?));
+        } else if words.len() == 5 && words[3] == "from" {
+            let base = location(&mut names, words[4])?;
+            statements.push(Statement::Offset(z, base, parse_point(words[2])?));
+        } else if words.len() == 6 && words[2] == "between" && words[4] == "and" {
+            let a = location(&mut names, words[3])?;
+            let b = location(&mut names, words[5])?;
+            statements.push(Statement::Between(z, a, b));
+        } else {
+            return Err(bad());
+        }
+    }
+    Ok((names, statements))
+}
+
+/// Records `value` for location `i`. Returns whether it was new; a different known value is a
+/// contradiction.
+fn learn(known: &mut [Option<Point>], i: usize, value: Point) -> Result<bool, Error> {
+    match known[i] {
+        Some(old) if old == value => Ok(false),
+        Some(_) => Err(Error::Input("the statements contradict each other".to_string())),
+        None => {
+            known[i] = Some(value);
+            Ok(true)
+        }
+    }
+}
+
+/// Every location the statements determine, by repeated deduction until a fixpoint.
+fn resolve(count: usize, statements: &[Statement]) -> Result<Vec<Option<Point>>, Error> {
+    let mut known: Vec<Option<Point>> = vec![None; count];
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for statement in statements {
+            match *statement {
+                Statement::At(z, p) => changed |= learn(&mut known, z, p)?,
+                Statement::Offset(z, base, d) => match (known[z], known[base]) {
+                    (_, Some(b)) => changed |= learn(&mut known, z, add(b, d)?)?,
+                    (Some(zv), None) => changed |= learn(&mut known, base, sub(zv, d)?)?,
+                    (None, None) => {}
+                },
+                Statement::Between(z, a, b) => match (known[z], known[a], known[b]) {
+                    (_, Some(av), Some(bv)) => changed |= learn(&mut known, z, midpoint(av, bv)?)?,
+                    (Some(zv), Some(av), None) => changed |= learn(&mut known, b, far_end(zv, av)?)?,
+                    (Some(zv), None, Some(bv)) => changed |= learn(&mut known, a, far_end(zv, bv)?)?,
+                    _ => {}
+                },
+            }
+        }
+    }
+    Ok(known)
+}
+
+/// A statement as a linear equation: `(location, coefficient)` terms and the right-hand side.
+fn equation(statement: &Statement) -> (Vec<(usize, i64)>, Point) {
+    let zero = (Frac::int(0), Frac::int(0));
+    match *statement {
+        Statement::At(z, p) => (vec![(z, 1)], p),
+        Statement::Offset(z, base, d) => (vec![(z, 1), (base, -1)], d),
+        Statement::Between(z, a, b) => (vec![(z, 2), (a, -1), (b, -1)], zero),
+    }
+}
+
+/// Solves for location `wanted` when deduction alone cannot (the statements around it form a
+/// cycle): the statements that still have unknowns, restricted to the unknowns connected to
+/// `wanted`, become a linear system, reduced by Gauss-Jordan elimination over exact fractions.
+fn eliminate(statements: &[Statement], known: &[Option<Point>], wanted: usize) -> Result<Option<Point>, Error> {
+    // The unknowns connected to `wanted` through statements, numbered as columns.
+    let mut column: Vec<Option<usize>> = vec![None; known.len()];
+    let mut unknowns: Vec<usize> = vec![wanted];
+    column[wanted] = Some(0);
+    let mut rows_used = vec![false; statements.len()];
+    let mut rows: Vec<(Vec<Frac>, Point)> = Vec::new();
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for (s, statement) in statements.iter().enumerate() {
+            if rows_used[s] {
+                continue;
+            }
+            let (terms, _) = equation(statement);
+            let touches = terms.iter().any(|&(v, _)| column[v].is_some());
+            if !touches {
+                continue;
+            }
+            rows_used[s] = true;
+            grew = true;
+            for &(v, _) in &terms {
+                if known[v].is_none() && column[v].is_none() {
+                    column[v] = Some(unknowns.len());
+                    unknowns.push(v);
+                }
+            }
+        }
+    }
+    let width = unknowns.len();
+    for (s, statement) in statements.iter().enumerate() {
+        if !rows_used[s] {
+            continue;
+        }
+        let (terms, rhs) = equation(statement);
+        let mut coefficients = vec![Frac::int(0); width];
+        let mut rhs = rhs;
+        for &(v, c) in &terms {
+            match (column[v], known[v]) {
+                (Some(col), _) => coefficients[col] = coefficients[col].add(Frac::int(c))?,
+                (None, Some(value)) => rhs = sub(rhs, (value.0.scale(c)?, value.1.scale(c)?))?,
+                (None, None) => {} // cannot happen: every unknown term was given a column
+            }
+        }
+        rows.push((coefficients, rhs));
+    }
+    // Gauss-Jordan elimination to reduced row echelon form.
+    let zero = Frac::int(0);
+    let mut pivot_row = 0;
+    let mut pivot_of_column: Vec<Option<usize>> = vec![None; width];
+    for col in 0..width {
+        let mut found = None;
+        for r in pivot_row..rows.len() {
+            if rows[r].0[col] != zero {
+                found = Some(r);
+                break;
+            }
+        }
+        let r = match found {
+            Some(r) => r,
+            None => continue,
+        };
+        rows.swap(pivot_row, r);
+        let p = rows[pivot_row].0[col];
+        let inverse = Frac::new(p.den, p.num)?;
+        for k in 0..width {
+            rows[pivot_row].0[k] = rows[pivot_row].0[k].mul(inverse)?;
+        }
+        let (x, y) = rows[pivot_row].1;
+        rows[pivot_row].1 = (x.mul(inverse)?, y.mul(inverse)?);
+        for other in 0..rows.len() {
+            let factor = rows[other].0[col];
+            if other == pivot_row || factor == zero {
+                continue;
+            }
+            for k in 0..width {
+                let term = rows[pivot_row].0[k].mul(factor)?;
+                rows[other].0[k] = rows[other].0[k].add(term.scale(-1)?)?;
+            }
+            let (px, py) = rows[pivot_row].1;
+            let term = (px.mul(factor)?, py.mul(factor)?);
+            rows[other].1 = sub(rows[other].1, term)?;
+        }
+        pivot_of_column[col] = Some(pivot_row);
+        pivot_row += 1;
+    }
+    for r in pivot_row..rows.len() {
+        if rows[r].1 != (zero, zero) {
+            return Err(Error::Input("the statements contradict each other".to_string()));
+        }
+    }
+    // `wanted` is column 0; it is determined if its row involves no free column.
+    match pivot_of_column[0] {
+        Some(r) => {
+            for col in 1..width {
+                if pivot_of_column[col].is_none() && rows[r].0[col] != zero {
+                    return Ok(None);
+                }
+            }
+            Ok(Some(rows[r].1))
+        }
+        None => Ok(None),
+    }
+}
+
+fn find(input: &str, wanted: &str) -> Result<String, Error> {
+    let (names, statements) = parse(input)?;
+    let known = resolve(names.len(), &statements)?;
+    let point = match names.get(wanted) {
+        Some(&i) if known[i].is_some() => known[i],
+        Some(&i) => eliminate(&statements, &known, i)?,
+        None => None,
+    };
+    match point {
+        Some((x, y)) if x.den == 1 && y.den == 1 => Ok(format!("{},{}", x.num, y.num)),
+        Some(_) => Err(Error::Unsupported(format!("{wanted} is not at integer coordinates"))),
+        None => Err(Error::NoAnswer),
+    }
+}
+
+fn part_one(input: &str) -> Result<String, Error> {
+    find(input, "SHOVEL")
+}
+
+fn part_two(input: &str) -> Result<String, Error> {
+    find(input, "X")
+}
+
+fn report(part: u8, answer: Result<String, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("07 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("07 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let one = report(1, part_one(&input));
+    let two = report(2, part_two(&input));
+    if !(one && two) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "A is at 10606,13707
+B is +17,-161 from A
+C is -91,+60 from D
+E is at 10379,13888
+G is +0,-0 from H
+SHOVEL is between F and C
+F is at 9960,13817
+D is between E and B
+";
+
+/// A second example: `X` only follows backwards from a midpoint `W` defined twice, `W` is at a
+/// half-integer position, and `P` and `Q` define each other. The expected values were worked out
+/// by hand.
+#[cfg(test)]
+const EXAMPLE_2: &str = "C is at 10,4
+A is at 7,9
+T is +3,-2 from A
+W is between C and X
+W is between C and T
+P is between Q and C
+Q is between P and T
+SHOVEL is -1,+1 from C
+";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok("10185,13797".to_string()));
+    assert_eq!(find(EXAMPLE, "D"), Ok("10501,13717".to_string()));
+    assert_eq!(part_one(EXAMPLE_2), Ok("9,5".to_string()));
+}
+
+#[test]
+fn example_part_two() {
+    assert_eq!(part_two(EXAMPLE_2), Ok("10,7".to_string()));
+    // The first example has no X; H (and so G) is never placed.
+    assert_eq!(part_two(EXAMPLE), Err(Error::NoAnswer));
+    assert_eq!(find(EXAMPLE, "G"), Err(Error::NoAnswer));
+}
+
+#[test]
+fn cycle_is_solved_by_elimination() {
+    assert_eq!(find(EXAMPLE_2, "P"), Ok("10,5".to_string()));
+    assert_eq!(find(EXAMPLE_2, "Q"), Ok("10,6".to_string()));
+    // Two unknowns tied by one statement stay undetermined.
+    assert_eq!(find("A is between B and C\nB is at 0,0\n", "A"), Err(Error::NoAnswer));
+}
+
+#[test]
+fn half_integer_location() {
+    assert!(matches!(find(EXAMPLE_2, "W"), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn contradictions_and_malformed_input() {
+    assert!(matches!(part_one("A is at 1,2\nA is at 1,3\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("A is at 1,2\nB is +1,+1 from A\nB is at 0,0\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("A is at 1,x\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("A is near B\n"), Err(Error::Input(_))));
+    assert!(matches!(part_one("a is at 1,2\n"), Err(Error::Input(_))));
+    assert_eq!(part_one(""), Err(Error::NoAnswer));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("  SHOVEL is between A and B\r\n\r\nA is at -1,0\r\nB is at 3,+4\r\n"), Ok("1,2".to_string()));
+}
