@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
+
+rattle_binary(
+    name = "day11",
+    o3 = True,
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "day11_test",
+    size = "small",
+    crate = ":day11",
+)

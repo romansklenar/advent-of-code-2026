@@ -1,0 +1,327 @@
+#![dialect(Rust)]
+
+//! Day 11: Sprawling Warehouse. A program of `acc = acc + X` / `acc = X - acc` instructions,
+//! each optionally guarded by `if acc < Y` / `if acc > Y`. Part one runs it on 2026; part two
+//! counts every integer start value that the program maps to 2026, by pulling the target set
+//! backwards through the program as a union of integer intervals.
+
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer (never produced by this day; kept for the shape).
+    #[allow(dead_code)]
+    NoAnswer,
+    /// A malformed input: a line that is not an instruction.
+    Input(String),
+    /// A well-formed input beyond the limits: an i64 overflow or too many intervals.
+    Unsupported(String),
+}
+
+/// The item number both parts are about.
+const ITEM: i64 = 2026;
+/// Part two refuses inputs whose preimage splits into more intervals than this.
+const MAX_INTERVALS: usize = 1_000_000;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Op {
+    /// `acc = acc + X`
+    Add(i64),
+    /// `acc = X - acc`
+    SubFrom(i64),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Cond {
+    Always,
+    /// `if acc < Y`
+    Less(i64),
+    /// `if acc > Y`
+    Greater(i64),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Instr {
+    op: Op,
+    cond: Cond,
+}
+
+fn overflow() -> Error {
+    Error::Unsupported("a value overflows i64".to_string())
+}
+
+fn number(word: &str, line: &str) -> Result<i64, Error> {
+    match word.parse::<i64>() {
+        Ok(value) => Ok(value),
+        Err(_) => Err(Error::Input(format!("not an integer {word:?} in {line:?}"))),
+    }
+}
+
+fn parse_line(line: &str) -> Result<Instr, Error> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let bad = || Error::Input(format!("not an instruction: {line:?}"));
+    if words.len() != 5 && words.len() != 9 {
+        return Err(bad());
+    }
+    if words[0] != "acc" || words[1] != "=" {
+        return Err(bad());
+    }
+    let op = if words[2] == "acc" && words[3] == "+" {
+        Op::Add(number(words[4], line)?)
+    } else if words[3] == "-" && words[4] == "acc" {
+        Op::SubFrom(number(words[2], line)?)
+    } else {
+        return Err(bad());
+    };
+    let mut cond = Cond::Always;
+    if words.len() == 9 {
+        if words[5] != "if" || words[6] != "acc" {
+            return Err(bad());
+        }
+        let y = number(words[8], line)?;
+        cond = match words[7] {
+            "<" => Cond::Less(y),
+            ">" => Cond::Greater(y),
+            _ => return Err(bad()),
+        };
+    }
+    Ok(Instr { op, cond })
+}
+
+fn parse(input: &str) -> Result<Vec<Instr>, Error> {
+    let mut program = Vec::new();
+    for line in input.lines() {
+        let line = line.trim();
+        if !line.is_empty() {
+            program.push(parse_line(line)?);
+        }
+    }
+    Ok(program)
+}
+
+fn holds(cond: Cond, acc: i64) -> bool {
+    match cond {
+        Cond::Always => true,
+        Cond::Less(y) => acc < y,
+        Cond::Greater(y) => acc > y,
+    }
+}
+
+fn apply(op: Op, acc: i64) -> Result<i64, Error> {
+    let result = match op {
+        Op::Add(x) => acc.checked_add(x),
+        Op::SubFrom(x) => x.checked_sub(acc),
+    };
+    match result {
+        Some(value) => Ok(value),
+        None => Err(overflow()),
+    }
+}
+
+fn run(program: &[Instr], start: i64) -> Result<i64, Error> {
+    let mut acc = start;
+    for instr in program {
+        if holds(instr.cond, acc) {
+            acc = apply(instr.op, acc)?;
+        }
+    }
+    Ok(acc)
+}
+
+/// Sorts inclusive intervals and merges overlapping or touching ones.
+fn normalise(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    intervals.sort();
+    let mut merged: Vec<(i64, i64)> = Vec::new();
+    for (lo, hi) in intervals {
+        if let Some(last) = merged.last_mut() {
+            // `last.1 >= lo - 1`, written so that it cannot overflow.
+            if last.1 >= lo || last.1 + 1 == lo {
+                if hi > last.1 {
+                    last.1 = hi;
+                }
+                continue;
+            }
+        }
+        merged.push((lo, hi));
+    }
+    merged
+}
+
+/// The interval of accumulator values for which `cond` holds, as an inclusive `(lo, hi)`.
+fn cond_range(cond: Cond) -> (i64, i64) {
+    match cond {
+        Cond::Always => (i64::MIN, i64::MAX),
+        Cond::Less(y) => match y.checked_sub(1) {
+            Some(hi) => (i64::MIN, hi),
+            None => (0, -1), // empty
+        },
+        Cond::Greater(y) => match y.checked_add(1) {
+            Some(lo) => (lo, i64::MAX),
+            None => (0, -1),
+        },
+    }
+}
+
+/// The set of accumulator values before `instr` that end up in `set` after it.
+fn preimage(instr: Instr, set: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, Error> {
+    let (clo, chi) = cond_range(instr.cond);
+    let mut out = Vec::new();
+    for &(lo, hi) in set {
+        // Values where the instruction does not run stay as they are.
+        match instr.cond {
+            Cond::Always => {}
+            Cond::Less(y) => {
+                let a = if lo > y { lo } else { y };
+                if a <= hi {
+                    out.push((a, hi));
+                }
+            }
+            Cond::Greater(y) => {
+                let b = if hi < y { hi } else { y };
+                if lo <= b {
+                    out.push((lo, b));
+                }
+            }
+        }
+        // Values where it runs must land in [lo, hi].
+        let (plo, phi) = match instr.op {
+            Op::Add(x) => match (lo.checked_sub(x), hi.checked_sub(x)) {
+                (Some(a), Some(b)) => (a, b),
+                _ => return Err(overflow()),
+            },
+            Op::SubFrom(x) => match (x.checked_sub(hi), x.checked_sub(lo)) {
+                (Some(a), Some(b)) => (a, b),
+                _ => return Err(overflow()),
+            },
+        };
+        let a = if plo > clo { plo } else { clo };
+        let b = if phi < chi { phi } else { chi };
+        if a <= b {
+            out.push((a, b));
+        }
+    }
+    if out.len() > MAX_INTERVALS {
+        return Err(Error::Unsupported(format!(
+            "the preimage needs more than {MAX_INTERVALS} intervals"
+        )));
+    }
+    Ok(normalise(out))
+}
+
+fn part_one(input: &str) -> Result<i64, Error> {
+    run(&parse(input)?, ITEM)
+}
+
+fn part_two(input: &str) -> Result<u64, Error> {
+    let program = parse(input)?;
+    let mut set = vec![(ITEM, ITEM)];
+    let mut i = program.len();
+    while i > 0 {
+        i -= 1;
+        set = preimage(program[i], &set)?;
+    }
+    let mut count: u64 = 0;
+    for (lo, hi) in set {
+        // hi - lo can exceed i64 but not u64: the wrapped difference is exact as a u64.
+        let width = (hi.wrapping_sub(lo) as u64).checked_add(1);
+        count = match width.and_then(|w| count.checked_add(w)) {
+            Some(c) => c,
+            None => return Err(Error::Unsupported("the count overflows u64".to_string())),
+        };
+    }
+    Ok(count)
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let mut ok = true;
+    match part_one(&input) {
+        Ok(value) => println!("11 1 {value}"),
+        Err(error) => {
+            eprintln!("11 1 error: {error:?}");
+            ok = false;
+        }
+    }
+    match part_two(&input) {
+        Ok(value) => println!("11 2 {value}"),
+        Err(error) => {
+            eprintln!("11 2 error: {error:?}");
+            ok = false;
+        }
+    }
+    if !ok {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359
+";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(3545));
+}
+
+#[test]
+fn example_part_two() {
+    assert_eq!(part_two(EXAMPLE), Ok(40));
+}
+
+#[test]
+fn example_preimage_matches_brute_force() {
+    let program = parse(EXAMPLE).unwrap();
+    let mut count = 0;
+    for x in -10_000..10_000 {
+        if run(&program, x) == Ok(ITEM) {
+            count += 1;
+        }
+    }
+    assert_eq!(count, 40);
+}
+
+#[test]
+fn empty_program_is_the_identity() {
+    assert_eq!(part_one(""), Ok(2026));
+    assert_eq!(part_two("\n"), Ok(1));
+}
+
+#[test]
+fn guards_split_and_merge_values() {
+    // Above 2026 the two reflections cancel out; below 2026 only the second one runs, which
+    // sends the value above 2026. Only 2026 itself ends on 2026.
+    let program = "acc = 4052 - acc if acc > 2026\nacc = 4052 - acc if acc < 2026\n";
+    assert_eq!(part_two(program), Ok(1));
+    // 2025 is bumped up to 2026, and 2026 itself is left alone.
+    assert_eq!(part_two("acc = acc + 1 if acc < 2026\n"), Ok(2));
+}
+
+#[test]
+fn malformed_and_overflowing_input() {
+    assert!(matches!(part_one("acc = acc * 2"), Err(Error::Input(_))));
+    assert!(matches!(part_one("acc = acc + 1 if acc = 3"), Err(Error::Input(_))));
+    assert!(matches!(
+        part_one("acc = acc + 9223372036854775807"),
+        Err(Error::Unsupported(_))
+    ));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("  acc = acc + 1\r\n\r\nacc  =  10 - acc \r\n"), Ok(10 - 2027));
+}
