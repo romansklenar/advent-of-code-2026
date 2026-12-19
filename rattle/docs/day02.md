@@ -36,6 +36,11 @@ simulation, kept under `#[cfg(test)]`, on every program of up to six instruction
 O(n) for a program of n letters. `6n` is bounded by the input's length, so part two needs no
 overflow check.
 
+**Best variant:** best = reference, no `best.rt`. The reference changed only the whitespace
+contract (`is_whitespace` before). Separate builds put the old part two ahead (2.4 µs against
+3.8 µs), but in one binary that holds both, the reference took 2.2–3.3 µs and the old parse
+2.6 µs, depending on where it sits in the program: code layout, not the solution (warm `dayNN --bench` on the real input, the Rattle compiler at `-O3` without proofs in x86-64 Docker under Rosetta, old and new builds alternating, 2026-12-19, load 3.0–3.7; a proxy, not the proved builds on the VM).
+
 ## Proved correct (part one)
 
 Part one's core is plain Rattle with contracts, in [`day02/src/travel.rt`](../day02/src/travel.rt);

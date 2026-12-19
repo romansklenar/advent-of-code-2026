@@ -59,6 +59,10 @@ proofs, x86-64 Docker under Rosetta), load average about 4.4 with other
 sessions running; a day that does almost nothing takes about 20 ms there, so the new version is at
 that floor.
 
+**Best variant:** best = reference, no `best.rt`. All pairs of trees took 2.3 ms (part one) and
+2.9 ms (part two) per call against 43 µs and 0.98 ms (warm `--bench`, unproved build without
+`-O3` under Rosetta, 2026-12-19, load about 3.5).
+
 ## Rattle notes
 
 - `usize` coordinates throughout (the bounds keep every corner on the map, so nothing goes

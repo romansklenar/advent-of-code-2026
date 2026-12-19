@@ -31,6 +31,10 @@ The file is in the Rust dialect, so it is plain Rust apart from the first line: 
 compiles with `rustc` (`scripts/rustc-check.sh 01`), which checks the logic against the examples and
 the accepted answer before the Rattle compiler sees it.
 
+**Best variant:** best = reference, no `best.rt`. The sorting version was slower: 31–32 µs per
+part against 28–29 µs for the one-pass top three (warm `dayNN --bench` on the real input, the Rattle compiler at `-O3` without proofs in x86-64 Docker under Rosetta, old and new builds alternating, 2026-12-19, load 3.0–3.7; a proxy, not the proved builds on the VM); `rustc -O` agrees (36–38 µs against
+32–37 µs).
+
 ## Rattle notes
 
 - `HashMap` is the dialect's "loose" version (`std::lang::rust`), which has no laws, so Rattle

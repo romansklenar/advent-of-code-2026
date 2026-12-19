@@ -85,6 +85,13 @@ Run from `rattle/`.
     Rattle can prove. A day with contracts keeps the proved part in a plain-Rattle module
     (`#![dialect(Rattle)]`, e.g. `day02/src/travel.rt`) beside `specs/` and `proofs/` in AnTT; the
     dialect code calls it. `scripts/rustc-check.sh` cannot read such modules and skips those days.
+  - `part_one`/`part_two` implement the reference algorithm of
+    [`docs/algorithms.md`](../docs/algorithms.md), for the same-algorithm benchmark. A faster
+    solution of a part would go beside it as `part_one_best`/`part_two_best` in a Rust-dialect
+    module `dayNN/src/best.rt`, timed by `--bench` as an extra `NN P best <ns> ns/op` line. No day
+    has one: the earlier solutions that the reference replaced (days 1, 2, 3, 7, 10, 11) were
+    slower or, measured in one binary, no faster. So for the best-per-language benchmark Rattle's
+    best is its reference, and each `docs/dayNN.md` gives the numbers.
 - `dayNN/BUILD.bazel`: a `rattle_binary` (at O3) and a `rattle_test` for its tests.
 - `MODULE.bazel`: depends on Rattle through `toolchain`, a gitignored link to the `rattle/`
   folder of the checkout with the built compiler.

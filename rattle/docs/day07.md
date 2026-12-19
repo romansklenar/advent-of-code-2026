@@ -71,6 +71,11 @@ its last unknown location) and then a dense Gauss-Jordan over the unknowns conne
 location, which was O(u^3) for u unknowns and dominated the run time; it only reported
 contradictions inside the wanted location's component.
 
+**Best variant:** best = reference, no `best.rt`. Warm, the lazy scheme is about 3.5× faster than
+the incremental Gauss–Jordan that scanned every row: 0.31–0.32 ms per part against 1.10–1.12 ms
+(warm `dayNN --bench` on the real input, the Rattle compiler at `-O3` without proofs in x86-64 Docker under Rosetta, old and new builds alternating, 2026-12-19, load 3.0–3.7; a proxy, not the proved builds on the VM); `rustc -O` agrees (0.28 ms against 0.79 ms). The whole-process times above hide this
+behind Rosetta's start-up.
+
 The second example in the tests (`data/examples/07-2.txt`) is not from the puzzle text. In it,
 `X` only follows from a location defined twice, that location is at a half-integer position, and
 two locations define each other. Its expected values were worked out by hand.

@@ -62,6 +62,10 @@ Whole-process times on the real input (the Rattle compiler without proofs, x86-6
 Rosetta, other sessions running); a day that does almost nothing takes about
 20 ms there.
 
+**Best variant:** best = reference, no `best.rt`. Backward intervals took 3.4 ms per call for part
+two against 82 µs for the forward deltas (warm `--bench`, unproved build without `-O3` under
+Rosetta, 2026-12-19, load about 3.5); part one did not change.
+
 ## Proved correct (part one)
 
 Part one's machine is plain Rattle with contracts, in [`day11/src/machine.rt`](../day11/src/machine.rt)

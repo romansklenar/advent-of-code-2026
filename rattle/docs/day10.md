@@ -90,6 +90,12 @@ Limits (`Error::Unsupported`): robots sharing a compartment (both parts), a join
 | Hungarian assignment in part one | 46 ms (four runs) |
 | nearest shelter per robot | 43–48 ms (three of four runs; one outlier of 115 ms) |
 
+**Best variant:** best = reference, no `best.rt`. Part one ties (Hungarian 178–190 µs, nearest
+shelter 179–201 µs). Part two's search did not change (its robot loop only moved into
+`robots`); separate builds put the old one ahead (16.0–16.7 ms against 18.7–19.8 ms), but with
+both in one binary they took the same time (16.7–17.3 ms and 16.8–17.0 ms), so the gap was code
+layout (warm `dayNN --bench` on the real input, the Rattle compiler at `-O3` without proofs in x86-64 Docker under Rosetta, old and new builds alternating, 2026-12-19, load 3.0–3.7; a proxy, not the proved builds on the VM).
+
 ## Rattle notes
 
 - Uses `HashMap`, fixed-size arrays of `Vec` (`[Vec<Vec<u32>>; 4]`) and of `u32` (`[u32; 4]`),
