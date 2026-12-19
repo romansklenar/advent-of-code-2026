@@ -73,10 +73,10 @@ in an x86-64 Docker container under Rosetta on an Apple M4 Pro, three runs each,
 - The code uses `[usize; 4]` arrays iterated by reference, `iter().filter(..).count()` with a
   closure that captures `&self`, `Iterator::find` over a constant array, and `collect` into a
   `Vec<bool>`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`), before the framed grid: the program got
-  a verdict, so Rattle proved it safe (no undefined behaviour) with no contract and no proof by
-  hand, and the binary that runs is the verdict's. Its tests passed under `rattle_test`, and both
-  answers matched `data/answers.txt`. The current code has been built only without proofs
-  (`scripts/local.sh`); the proofs have not been re-run.
-- Run time on the real input, measured before the framed grid: 11 ms for the whole process, one
-  run on a 32-vCPU x86-64 cloud VM; provisional, not a benchmark.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
+  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
+  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
+  both answers match `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
+- Run time on the real input: 7 ms for the whole process (before the review against the
+  other ports: 11 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
+  benchmark.

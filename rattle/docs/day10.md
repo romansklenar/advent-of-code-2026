@@ -94,10 +94,10 @@ product beyond `u64`.
   vectors are built element by element rather than with `[expr; 4]`, which needs `Copy`.
 - `i64` arithmetic in the Hungarian algorithm is bounded by the sum of all finite costs; the
   product uses `checked_mul`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`), measured before this rewrite: the
-  program gets a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no
-  proof by hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
-  both answers match `data/answers.txt`. The rewritten program has been built only without proofs
-  (`scripts/local.sh`) so far.
-- Run time on the real input before this rewrite: 74 ms for the whole process, one run on a
-  32-vCPU x86-64 cloud VM; provisional, not a benchmark.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
+  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
+  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
+  both answers match `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
+- Run time on the real input: 23 ms for the whole process (before the review against the
+  other ports: 74 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
+  benchmark.

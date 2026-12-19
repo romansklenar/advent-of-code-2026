@@ -71,10 +71,10 @@ an off-centre door).
   a closure that returns a reference into a slice, `match` guards, `Iterator::zip`,
   `ok_or_else` and `str::starts_with` / `ends_with`.
 - `INF` is `u64::MAX` and is matched as a constant pattern in `fewest_steps`.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`), measured before this rewrite: the
-  program gets a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no
-  proof by hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
-  its answer matches `data/answers.txt`. The rewritten program has been built only without proofs
-  (`scripts/local.sh`) so far.
-- Run time on the real input before this rewrite: 30 ms for the whole process, one run on a
-  32-vCPU x86-64 cloud VM; provisional, not a benchmark.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
+  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
+  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
+  its answer matches `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
+- Run time on the real input: 26 ms for the whole process (before the review against the
+  other ports: 30 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
+  benchmark.

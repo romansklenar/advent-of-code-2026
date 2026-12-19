@@ -73,10 +73,10 @@ two locations define each other. Its expected values were worked out by hand.
 - The code uses `Option::ok_or_else` with a function name, `checked_neg`,
   `#[derive(Clone, Copy, PartialEq)]` on a struct, a tuple type alias, `HashMap<String, usize>`,
   `Vec::retain`, `last_mut`, sorting tuples and a `match` on a pair of `Option`s with guards.
-- Rattle build (compiler at commit `3237c14`, `o3 = True`), before this rewrite: the program got a
-  verdict, so Rattle proved it safe (no undefined behaviour) with no contract and no proof by hand,
-  and the binary that runs is the verdict's. Its tests passed under `rattle_test`, and both answers
-  matched `data/answers.txt`. The rewrite has been built only without proofs (`scripts/local.sh`)
-  so far; the proofs have not been re-run.
-- Run time on the real input, measured before this rewrite: 309 ms for the whole process, one run
-  on a 32-vCPU x86-64 cloud VM; provisional, not a benchmark.
+- Rattle build (compiler at commit `3237c14`, `o3 = True`) of the current code: the program gets
+  a verdict, so Rattle proves it safe (no undefined behaviour) with no contract and no proof by
+  hand, and the binary that runs is the verdict's. Its tests pass under `rattle_test`, and
+  both answers match `data/answers.txt` (`scripts/check.sh`, 2026-12-19).
+- Run time on the real input: 6 ms for the whole process (before the review against the
+  other ports: 309 ms), one run each on a 32-vCPU x86-64 cloud VM; provisional, not a
+  benchmark.
