@@ -44,6 +44,9 @@ on an x86-64 Linux VM:
   --image-family aoc-rattle --machine-type n2-standard-32 --subnet default --shielded-secure-boot
   --metadata enable-oslogin=TRUE --no-service-account --no-scopes --max-run-duration 6h
   --instance-termination-action STOP`. Its home folder holds the inputs (`~/aoc`, `~/bench`).
+- `scripts/build-image.sh` rebuilds that image from scratch (a temporary VM, `vm-setup.sh`,
+  `bench-setup.sh`, a first build of the port, then the image; about three hours). There is no
+  Dockerfile: the compiler needs x86-64 with AVX2 and 32 GiB to bootstrap, which is why a VM.
 - The inputs go to the VM; `data/answers.txt` and the puzzle texts never do. Answers are compared
   on this machine.
 
