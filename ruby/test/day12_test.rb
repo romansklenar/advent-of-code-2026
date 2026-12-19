@@ -19,7 +19,7 @@ class Day12Test < AdventOfCode::DayTest
   end
 
   def test_no_way_across
-    walled = schematic("T" => [%w[TT TT], %w[#.# ### #.#]])
+    walled = schematic("T" => [%w[TTT TTT TTT], %w[#.# ### #.#]])
 
     assert_part 1, nil, walled
     assert_part 1, nil, walled, 0
@@ -29,11 +29,16 @@ class Day12Test < AdventOfCode::DayTest
     assert_part 1, 0, schematic("T" => [%w[T], %w[.]])
   end
 
-  def test_open_corners_and_doors_off_centre
-    # Openings in the corners and next to them: a corner cell is a port of two sides.
-    input = schematic("T" => [%w[Ta aT], %w[..## #..# ...# .###]], "a" => [%w[aT TT], %w[#..# #... .#.. ..#.]])
+  # The model needs every block's only openings in the middle of its sides. An opening off the
+  # middle that leads to another opening on the border (a corner, a door of two sides, or a
+  # corridor to the middle door) is Unsupported; one that leads nowhere is harmless.
+  def test_doors_off_the_middle
+    [%w[..... #...# ..... ##.## ##.##], %w[#..## ##.## ..... ##.## ##.##]].each do |shape|
+      assert_part_raises 1, framed(shape), AdventOfCode::Unsupported
+    end
+    dead_end = framed(%w[#.#.# ##### ..... ##.## ##.##])
 
-    (0..2).each { |expansions| assert_part 1, brute_force(input, expansions), input, expansions }
+    assert_part 1, brute_force(dead_end, 0), dead_end, 0
   end
 
   def test_tolerates_crlf_and_extra_blank_lines
@@ -45,27 +50,45 @@ class Day12Test < AdventOfCode::DayTest
       "",
       schematic("a" => [%w[a], %w[.]]), # no room T
       schematic("T" => [%w[Tb TT], %w[.. ..]]), # unknown room b
-      schematic("T" => [%w[TT T], %w[.. ..]]), # template not square
-      schematic("T" => [%w[T], %w[.. ..]], "a" => [%w[a], %w[... ... ...]]), # shapes of different sizes
-      schematic("T" => [%w[T], %w[.x ..]]), # not a wall or floor
+      schematic("T" => [%w[TTT TT TTT], %w[... ... ...]]), # template not square
+      schematic("T" => [%w[T], %w[... ... ...]]), # template and shape of different sizes
+      schematic("T" => [%w[TT TT], %w[.. ..]]), # even: no middle
+      schematic("T" => [%w[T], %w[x]]), # not a wall or floor
       "Room \"T\":\n\nT\n", # no shape
       "Room T:\n\nT\n\n.\n", # header without quotes
       "#{schematic('T' => [%w[T], %w[.]])}\n#{schematic('T' => [%w[T], %w[#]])}" # T twice
     ].each { |malformed| assert_part_raises 1, malformed }
   end
 
-  def test_every_version_matches_brute_force_on_random_schematics
+  # Random schematics must match the brute force unless the model refuses them. Even with doors
+  # only in the middle of each shape's sides it may: on the next level up, a corner sub-block's
+  # doors sit off the middle of the bigger block's sides (the puzzle's input avoids that).
+  def test_matches_brute_force_on_random_schematics
     random = Random.new(2026)
-    100.times do
-      doors_anywhere = random.rand < 0.4
-      input = random_schematic(random, doors_anywhere:)
-      # Openings anywhere let the number of ports grow with every level: fewer expansions.
-      most = doors_anywhere ? 1 : 2
-      (0..most).each { |expansions| assert_part 1, brute_force(input, expansions), input, expansions }
+    outcomes = Hash.new(0)
+    150.times do
+      input = random_schematic(random, doors_anywhere: random.rand < 0.4)
+      (0..1).each do |expansions|
+        assert_part 1, brute_force(input, expansions), input, expansions
+        outcomes[:solved] += 1
+      rescue AdventOfCode::Unsupported
+        outcomes[:refused] += 1
+      end
     end
+
+    assert_operator outcomes[:solved], :>, 30
+    assert_operator outcomes[:refused], :>, 10
   end
 
   private
+
+  # Room T with the given 5x5 shape in the middle of a 5x5 template whose border holds only walls
+  # (a) except for corridors (b) to the middle doors, so that only T's shape decides.
+  def framed(shape)
+    template = %w[aabaa aabaa bbTbb aabaa aabaa]
+    corridor = %w[##.## ##.## ..... ##.## ##.##]
+    schematic("T" => [template, shape], "a" => [%w[aaaaa] * 5, %w[#####] * 5], "b" => [%w[aaaaa] * 5, corridor])
+  end
 
   # { name => [template lines, shape lines] } as puzzle input.
   def schematic(rooms)
@@ -73,16 +96,15 @@ class Day12Test < AdventOfCode::DayTest
          .join("\n")
   end
 
-  # 1 to 4 rooms (one of them T), templates 1x1 to 3x3, shapes 3x3 to 6x6. A shape has one door
-  # in the middle of each side like the puzzle's (sometimes walled up), or openings anywhere on
-  # its border.
+  # 1 to 4 rooms (one of them T), templates and shapes 3x3 or 5x5. A shape has one door in the
+  # middle of each side like the puzzle's (sometimes walled up), or openings anywhere on its
+  # border.
   def random_schematic(random, doors_anywhere:)
     names = %w[T a b c].first(random.rand(1..4))
-    template_size = random.rand(1..3)
-    shape_size = random.rand(3..6)
+    size = [3, 5].sample(random:)
     rooms = names.to_h do |name|
-      template = Array.new(template_size) { Array.new(template_size) { names.sample(random:) }.join }
-      [name, [template, random_shape(random, shape_size, doors_anywhere)]]
+      template = Array.new(size) { Array.new(size) { names.sample(random:) }.join }
+      [name, [template, random_shape(random, size, doors_anywhere)]]
     end
     schematic(rooms)
   end

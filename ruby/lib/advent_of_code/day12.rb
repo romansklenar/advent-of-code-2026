@@ -1,52 +1,68 @@
 # frozen_string_literal: true
 
+require_relative "limits"
+
 module AdventOfCode
   # Day 12: Unfathomable Workshop. Every room type has a template (a square grid of room names)
   # and a shape (a square grid of walls and floor). The workshop is room "T"'s template expanded
   # eight times (every name replaced by that room's template), then every name drawn as its
-  # shape. Part one: the fewest steps from the left edge of that map to its right edge. Our map
-  # is 19**10 cells wide, so it is never built. Notes and measurements: docs/day12.md.
+  # shape. Part one: the fewest steps from the left edge of that map to its right edge. The map
+  # is far too big to build. Notes and measurements: docs/day12.md.
   #
-  # A block of level 0 is a room's shape; a block of level L is its template filled with blocks
-  # of level L - 1. From outside, a block is only its ports (floor cells on its border that lead
-  # to another port) and the walking distances between them: its Summary. Each level's
-  # summaries are composed from the level below, so ten levels of small graphs replace the map.
+  # A block of level 0 is one cell of a shape, a block of level 1 a shape, a block of level L a
+  # template filled with blocks of level L - 1. Every block has a door in the middle of each
+  # side, and from outside it is only the steps between those four doors: a 4 x 4 matrix,
+  # computed from the matrices one level down. That holds while no other opening on a block's
+  # border connects to a second one; every block built is checked, and an input that breaks it
+  # is Unsupported (the shared reference, from the Go and Rattle ports; docs/algorithms.md).
   module Day12
     START = "T"
     EXPANSIONS = 8
-    # Sides of a block. Opposite sides add up to 3.
+    # Sides of a block, in the order of the door matrices. Opposite sides add up to 3.
     TOP = 0
     LEFT = 1
     RIGHT = 2
     BOTTOM = 3
     HEADER = /\ARoom "(.)":\z/
+    # [rows, columns] to the neighbouring sub-block across each side.
+    STEP = [[-1, 0], [0, -1], [0, 1], [1, 0]].freeze
+
+    # Level 0: a floor cell's four doors are the cell itself, 0 steps apart; a wall's are
+    # unreachable (nil) from each other.
+    CELLS = { "." => Array.new(4) { Array.new(4, 0) }, "#" => Array.new(4) { Array.new(4) } }.freeze
 
     Room = Struct.new(:template, :shape)
 
     module_function
 
-    # Levels 1 to `expansions` for every room; the top level (the whole map) only for START.
+    # Door matrices bottom up, only for the rooms that room T's map really contains at each level;
+    # the map itself is room T at the top level. nil when no path crosses it.
     def part_one(input, expansions = EXPANSIONS)
       rooms = parse(input)
-      below = levels(rooms, expansions) { |template, summaries| Composer.new(template, summaries).summary }
-      Composer.new(rooms.fetch(START).template, below).summary.crossing
-    end
+      top = expansions + 2
+      doors = {}
+      needed(rooms, top).each_with_index do |names, level|
+        next if level.zero? # cells, not rooms
 
-    # The first straightforward version: graph nodes named [row, col, port] in Hashes, Dijkstra
-    # from every outer port, every room on every level.
-    def part_one_naive(input, expansions = EXPANSIONS)
-      summaries = levels(parse(input), expansions + 1) { |template, below| NaiveComposer.new(template, below).summary }
-      summaries.fetch(START).crossing
-    end
-
-    # The summaries of every room after `count` levels of composing (level 0: the shapes).
-    def levels(rooms, count)
-      summaries = rooms.transform_values { |room| Summary.of_shape(room.shape) }
-      count.times do
-        below = summaries
-        summaries = rooms.transform_values { |room| yield room.template, below }
+        below = doors
+        doors = names.to_h do |name|
+          room = rooms[name]
+          plan = level == 1 ? room.shape.map { |row| row.chars.map { CELLS[it] } } : blocks(room.template, below)
+          [name, Block.new(plan).doors]
+        end
       end
-      summaries
+      doors.fetch(START)[LEFT][RIGHT]
+    end
+
+    # The door matrices of the rooms a template names, as a grid.
+    def blocks(template, doors) = template.map { |row| row.chars.map { doors.fetch(it) } }
+
+    # For every level 0..top, the names of the rooms that occur as a block of that level in room
+    # T's map (level 0, the cells, has none).
+    def needed(rooms, top)
+      levels = [[START]]
+      (top - 1).times { levels.unshift(levels.first.flat_map { rooms[it].template.join.chars }.uniq) }
+      levels.unshift([])
     end
 
     # Rooms by name. Paragraphs come in threes: `Room "X":`, its template, its shape.
@@ -63,212 +79,182 @@ module AdventOfCode
       rooms
     end
 
+    # Every template and shape is n x n for one odd n, so that every side has a middle.
     def validate(rooms)
-      templates = rooms.values.map(&:template)
-      shapes = rooms.values.map(&:shape)
-      raise ArgumentError, "grids must be square and all the same size" unless uniform?(templates) && uniform?(shapes)
-      raise ArgumentError, "a shape holds only # and ." unless shapes.join.delete("#.").empty?
-      raise ArgumentError, "a template names an unknown room" unless templates.join.chars.uniq.all? { rooms.key?(it) }
+      grids = rooms.values.flat_map(&:to_a) # templates and shapes
+      raise ArgumentError, "every grid must be n x n, with the same odd n" unless odd_squares?(grids)
+      raise ArgumentError, "a shape holds only # and ." unless rooms.values.map(&:shape).join.delete("#.").empty?
+
+      names = rooms.values.map(&:template).join.chars.uniq
+      raise ArgumentError, "a template names an unknown room" unless names.all? { rooms.key?(it) }
     end
 
-    def uniform?(grids)
+    def odd_squares?(grids)
       size = grids.first.size
-      size.positive? && grids.all? { |grid| grid.size == size && grid.all? { |line| line.size == size } }
+      size.odd? && grids.all? { |grid| grid.size == size && grid.all? { |line| line.size == size } }
     end
 
-    # What a block looks like from outside: `ports` are [side, offset along that side] pairs,
-    # `distances[i][j]` the steps from port i to port j inside the block (nil: unreachable).
-    # A port that leads to no other port is a dead end from outside, so it is dropped.
-    class Summary
-      attr_reader :size, :ports, :distances
-
-      def initialize(size, ports, distances)
-        live = ports.each_index.select { |i| distances[i].each_with_index.any? { |steps, j| steps && j != i } }
-        @size = size
-        @ports = live.map { |i| ports[i] }
-        @distances = live.map { |i| live.map { |j| distances[i][j] } }
+    # A block made of an n x n grid of sub-blocks (`plan`, their door matrices). Its graph has a
+    # node for every door of every sub-block: node `cell * 4 + side`, cells numbered row by row.
+    # Inside a sub-block its matrix gives the steps between its doors; the facing doors of two
+    # neighbouring sub-blocks are one step apart.
+    class Block
+      def initialize(plan)
+        @size = plan.size
+        @cells = plan.flatten(1)
       end
 
-      # Level 0: a breadth-first search over the shape's floor from every floor cell on its border.
-      # (A floor cell in a corner is a port of both its sides.) Cells are numbered row by row and
-      # `floor` tells which are floor: ten times faster than a Hash of [row, col] (docs/day12.md).
-      def self.of_shape(shape)
-        size = shape.size
-        floor = shape.join.chars.map { it == "." }
-        cells = (TOP..BOTTOM).to_a.product((0...size).to_a).to_h { |port| [port, cell(*port, size)] }
-        cells.select! { |_, cell| floor[cell] }
-        distances = cells.map do |_, start|
-          steps = flood(floor, size, start)
-          cells.map { |_, cell| steps[cell] }
+      # The steps between the block's four middle doors (nil: unreachable), from Dijkstra over
+      # the graph from three of them: the steps are symmetric, and the diagonal is never read.
+      def doors
+        raise Unsupported, "a block is passable through a doorway off the middle of a side" if side_door?
+
+        matrix = Array.new(4) { Array.new(4) }
+        (TOP...BOTTOM).each do |from|
+          steps = shortest_steps(door(from))
+          ((from + 1)..BOTTOM).each { |to| matrix[from][to] = matrix[to][from] = steps[door(to)] }
         end
-        new(size, cells.keys, distances)
-      end
-
-      # The cell at `offset` along `side` of a size x size grid. Cells are numbered row by row.
-      def self.cell(side, offset, size)
-        case side
-        when TOP then offset
-        when LEFT then offset * size
-        when RIGHT then (offset * size) + size - 1
-        else ((size - 1) * size) + offset
-        end
-      end
-
-      # Steps from `start` to every cell (nil: a wall, or floor it cannot reach).
-      def self.flood(floor, size, start)
-        steps = Array.new(floor.size)
-        steps[start] = 0
-        queue = [start]
-        until queue.empty?
-          cell = queue.shift
-          neighbours(cell, size).each do |neighbour|
-            next if steps[neighbour] || !floor[neighbour]
-
-            steps[neighbour] = steps[cell] + 1
-            queue << neighbour
-          end
-        end
-        steps
-      end
-
-      def self.neighbours(cell, size)
-        row, col = cell.divmod(size)
-        [(cell - size if row.positive?), (cell + size if row < size - 1),
-         (cell - 1 if col.positive?), (cell + 1 if col < size - 1)].compact
-      end
-
-      # The fewest steps from a port on the left to a port on the right, nil if there is none.
-      def crossing
-        lefts = ports.each_index.select { |i| ports[i][0] == LEFT }
-        rights = ports.each_index.select { |i| ports[i][0] == RIGHT }
-        lefts.product(rights).filter_map { |from, to| distances[from][to] }.min
-      end
-    end
-
-    # One block of the next level: a graph of every port of every sub-block, joined by the
-    # distances inside each sub-block and by one step between facing ports of neighbours.
-    # Dijkstra from the ports on the outer border gives the new block's Summary.
-    class Composer
-      def initialize(template, below)
-        @blocks = template.map { |names| names.each_char.map { |name| below.fetch(name) } }
-        # Nodes are numbered: the ports of the sub-block at (row, col) are @first[row][col] + i.
-        @count = 0
-        @first = @blocks.map do |line|
-          line.map do |block|
-            first = @count
-            @count += block.ports.size
-            first
-          end
-        end
-      end
-
-      def summary
-        outer = outer_ports.sort!
-        sub_size = @blocks[0][0].size
-        Summary.new(@blocks.size * sub_size, outer.map(&:first), distances(graph, outer.map(&:last)))
+        matrix
       end
 
       private
 
-      def node(row, col, port) = @first[row][col] + port
-      def table = Array.new(@count)
+      # The node of the door in the middle of `side`.
+      def door(side) = border_node(side, @size / 2)
 
-      # { node => [[neighbour, steps], ...] }
-      def graph
-        edges = table
-        each_port do |block, row, col, i|
-          from = node(row, col, i)
-          list = edges[from] ||= []
-          block.distances[i].each_with_index { |steps, j| list << [node(row, col, j), steps] if steps && j != i }
-          to = facing(row, col, block.ports[i]) or next
-          list << [to, 1]
-          (edges[to] ||= []) << [from, 1]
-        end
-        edges
+      # The node of the `offset`-th sub-block door along `side` of the block's border.
+      def border_node(side, offset)
+        cell = case side
+               when TOP then offset
+               when LEFT then offset * @size
+               when RIGHT then (offset * @size) + @size - 1
+               else ((@size - 1) * @size) + offset
+               end
+        (cell * 4) + side
       end
 
-      def each_port
-        @blocks.each_with_index do |line, row|
-          line.each_with_index { |block, col| block.ports.each_index { |i| yield block, row, col, i } }
-        end
+      # The door facing `side` of sub-block `cell` across their shared side, nil on the border.
+      def facing(cell, side)
+        row, col = cell.divmod(@size)
+        down, right = STEP[side]
+        row += down
+        col += right
+        ((((row * @size) + col) * 4) + 3 - side) if row.between?(0, @size - 1) && col.between?(0, @size - 1)
       end
 
-      # The neighbour's port facing `port` across a right or bottom side, or nil. (Each link is
-      # made once, from its left or upper end.)
-      def facing(row, col, port)
-        side, offset = port
-        return unless [RIGHT, BOTTOM].include?(side)
-
-        row, col = side == RIGHT ? [row, col + 1] : [row + 1, col]
-        return unless row < @blocks.size && col < @blocks.size
-
-        j = @blocks[row][col].ports.index([3 - side, offset])
-        node(row, col, j) if j
-      end
-
-      # [[side, offset], node] for every port on the border of the whole block.
-      def outer_ports
-        last = @blocks.size - 1
-        ports = []
-        each_port do |block, row, col, i|
-          side, offset = block.ports[i]
-          along, across = [TOP, BOTTOM].include?(side) ? [col, row] : [row, col]
-          next unless across == ([TOP, LEFT].include?(side) ? 0 : last)
-
-          ports << [[side, (along * block.size) + offset], node(row, col, i)]
-        end
-        ports
-      end
-
-      # Dijkstra from every outer port but the last: the graph is undirected, so the last row
-      # of the distance matrix is its last column.
-      def distances(edges, nodes)
-        rows = nodes[0...-1].map do |source|
-          steps = shortest_steps(edges, source)
-          nodes.map { |target| steps[target] }
-        end
-        rows << (rows.map(&:last) << 0) unless nodes.empty?
-        rows
-      end
-
-      # Steps from `source` to every node (nil: unreachable). The queue is sorted by steps.
-      def shortest_steps(edges, source)
-        steps = table
+      # Steps from `source` to every node (nil: unreachable). Ruby's integers never overflow, so
+      # every distance taken from the queue is checked against 64 bits like the other ports'.
+      def shortest_steps(source)
+        steps = Array.new(@cells.size * 4)
         steps[source] = 0
-        queue = [[0, source]]
+        queue = Heap.new
+        queue.push(0, source)
         until queue.empty?
-          distance, node = queue.shift
-          next if distance > steps[node]
+          distance, node = queue.pop
+          next if Int64.check(distance) > steps[node] # queued again with fewer steps
 
-          edges[node].each do |neighbour, weight|
+          each_edge(node) do |neighbour, weight|
             candidate = distance + weight
             next if steps[neighbour] && steps[neighbour] <= candidate
 
             steps[neighbour] = candidate
-            push(queue, candidate, neighbour)
+            queue.push(candidate, neighbour)
           end
         end
         steps
       end
 
-      # Keeps the queue sorted: a new entry goes after the entries with as many steps or fewer.
-      def push(queue, steps, node)
-        queue.insert(queue.bsearch_index { |(queued, _)| queued > steps } || queue.size, [steps, node])
+      # Yields [neighbour, steps] for every edge from `node`: to the other doors of its sub-block,
+      # and across to the facing door of the neighbouring one.
+      def each_edge(node)
+        cell, side = node.divmod(4)
+        inside = @cells[cell][side]
+        4.times { |other| yield (cell * 4) + other, inside[other] if other != side && inside[other] }
+        across = facing(cell, side)
+        yield across, 1 if across
+      end
+
+      # Whether a door on the block's border other than the four middle ones connects to another
+      # border door. If none does, a path never enters or leaves the block anywhere else, so the
+      # four middle doors describe it completely.
+      def side_door?
+        groups = connected_doors
+        border = (TOP..BOTTOM).flat_map { |side| (0...@size).map { |offset| [border_node(side, offset), offset] } }
+        border.group_by { |node, _| groups.find(node) }.each_value.any? do |doors|
+          doors.size > 1 && doors.any? { |_, offset| offset != @size / 2 }
+        end
+      end
+
+      # The doors in groups that are connected (union-find): inside a sub-block, and across.
+      def connected_doors
+        groups = UnionFind.new(@cells.size * 4)
+        @cells.each_with_index do |matrix, cell|
+          4.times { |from| 4.times { |to| groups.union((cell * 4) + from, (cell * 4) + to) if matrix[from][to] } }
+          [RIGHT, BOTTOM].each { |side| (across = facing(cell, side)) && groups.union((cell * 4) + side, across) }
+        end
+        groups
       end
     end
 
-    # The first version: nodes are [row, col, port] arrays kept in Hashes, and every outer port
-    # gets its own Dijkstra.
-    class NaiveComposer < Composer
+    # Disjoint sets of the integers 0...size, for `Block#side_door?`.
+    class UnionFind
+      def initialize(size)
+        @parent = Array.new(size) { it }
+      end
+
+      def find(node)
+        node = @parent[node] = @parent[@parent[node]] while @parent[node] != node # path halving
+        node
+      end
+
+      def union(first, second)
+        @parent[find(first)] = find(second)
+      end
+    end
+
+    # A binary min-heap of [distance, node] pairs, smallest distance on top, for Dijkstra
+    # (Ruby has no priority queue in its core library, and Spinel no gems).
+    class Heap
+      def initialize
+        @items = []
+      end
+
+      def empty? = @items.empty?
+
+      def push(distance, node)
+        @items << [distance, node]
+        child = @items.size - 1
+        while child.positive?
+          parent = (child - 1) / 2
+          break if @items[parent][0] <= @items[child][0]
+
+          @items[parent], @items[child] = @items[child], @items[parent]
+          child = parent
+        end
+      end
+
+      # The pair with the smallest distance, removed.
+      def pop
+        top = @items.first
+        last = @items.pop
+        return top if @items.empty?
+
+        @items[0] = last
+        sift_down
+        top
+      end
+
       private
 
-      def node(row, col, port) = [row, col, port]
-      def table = {}
+      # Moves the top pair down below every smaller child: the nearer of the two children each time.
+      def sift_down
+        parent = 0
+        while (child = (2 * parent) + 1) < @items.size
+          child += 1 if child + 1 < @items.size && @items[child + 1][0] < @items[child][0]
+          break if @items[parent][0] <= @items[child][0]
 
-      def distances(edges, nodes)
-        nodes.map do |source|
-          steps = shortest_steps(edges, source)
-          nodes.map { |target| steps[target] }
+          @items[parent], @items[child] = @items[child], @items[parent]
+          parent = child
         end
       end
     end
