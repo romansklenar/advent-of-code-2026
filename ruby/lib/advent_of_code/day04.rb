@@ -9,19 +9,30 @@ module AdventOfCode
   # Notes and measurements: docs/day04.md.
   module Day04
     UNKNOWN = "?".ord
+    WHITESPACE = " \t\r\n\f\v"
+    NOT_IN_A_BARCODE = "^roygbv?#{WHITESPACE}".freeze
 
     module_function
 
-    # Identical barcodes repeat a lot (1 880 distinct of 4 038 lines), so each is solved once.
-    def part_one(input) = input.split.tally.sum { |barcode, count| min_period(barcode) * count }
+    # Every line on its own, repeated barcodes too: the shared reference algorithm solves each
+    # line (docs/day04.md). An empty document sums to 0.
+    def part_one(input) = checked(input).split.sum { |barcode| min_period(barcode) }
 
     # nil for an empty document: there is no barcode to print.
-    def part_two(input) = min_period(input.delete(" \t\r\n"))
+    def part_two(input) = min_period(checked(input).delete(WHITESPACE))
 
     # The first straightforward version: every period is checked position by position from the
     # left, remembering the color seen in each residue class.
-    def part_one_naive(input) = input.split.sum { |barcode| min_period_naive(barcode) }
-    def part_two_naive(input) = min_period_naive(input.split.join)
+    def part_one_naive(input) = checked(input).split.sum { |barcode| min_period_naive(barcode) }
+    def part_two_naive(input) = min_period_naive(checked(input).split.join)
+
+    # One barcode per line; blank lines, surrounding spaces and CRLF are skipped. Any character
+    # but the six colors, `?` and whitespace is malformed input (one `count` over the whole text).
+    def checked(input)
+      raise ArgumentError, "a barcode holds only roygbv and ?" unless input.count(NOT_IN_A_BARCODE).zero?
+
+      input
+    end
 
     def min_period(barcode)
       (1..barcode.size).find { |period| fits?(barcode, period) }
@@ -48,32 +59,6 @@ module AdventOfCode
           return false if byte != color
         end
         index += period
-      end
-      true
-    end
-
-    # Speed-first twins of part_one / part_two (2.2x faster in part one, 1.7x in part two on
-    # the real input, see docs/day04.md): the same search, but both loops over periods and
-    # offsets are `while` loops, so no block is called and none is left with `return`.
-    def part_one_fast(input) = input.split.tally.sum { |barcode, count| min_period_fast(barcode) * count }
-    def part_two_fast(input) = min_period_fast(input.delete(" \t\r\n"))
-
-    def min_period_fast(barcode)
-      period = 1
-      while period <= barcode.size
-        return period if fits_fast?(barcode, period)
-
-        period += 1
-      end
-      nil
-    end
-
-    def fits_fast?(barcode, period)
-      offset = 0
-      while offset < period
-        return false unless one_color?(barcode, offset, period)
-
-        offset += 1
       end
       true
     end

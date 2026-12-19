@@ -36,6 +36,10 @@ class Day04Test < AdventOfCode::DayTest
     assert_part 2, nil, "\n\n"
   end
 
+  def test_rejects_unknown_characters
+    ["rgx", "rg\nr-g", "r g?\n#"].product([1, 2]).each { |input, part| assert_part_raises part, input }
+  end
+
   def test_tolerates_whitespace_crlf_and_a_missing_final_newline
     input = "rgbrgbrgbr\r\n \r\n?rv\t\r\n???"
 
@@ -69,7 +73,7 @@ class Day04Test < AdventOfCode::DayTest
   private
 
   def assert_min_period(expected, barcode)
-    %i[min_period min_period_naive min_period_fast].each { |method| assert_answer expected, method, barcode }
+    %i[min_period min_period_naive].each { |method| assert_answer expected, method, barcode }
   end
 
   # `base` repeated, most positions made unreadable, cut into lines of 1 to 8 characters.
