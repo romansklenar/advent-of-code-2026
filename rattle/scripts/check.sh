@@ -10,6 +10,8 @@ set -euo pipefail
 
 port=$(cd "$(dirname "$0")/.." && pwd)
 data=${AOC_DATA:-$port/../data}
+# In a git worktree the gitignored inputs live in the main checkout.
+[ -f "$data/answers.txt" ] || data="$(cd "$port" && cd "$(git rev-parse --git-common-dir)/.." && pwd)/data"
 # shellcheck source=/dev/null
 [ -f "$port/vm.env" ] && . "$port/vm.env"
 : "${RATTLE_PROJECT:?set it in rattle/vm.env}" "${RATTLE_ZONE:?}" "${RATTLE_VM:?}"
