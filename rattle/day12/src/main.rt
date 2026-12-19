@@ -67,17 +67,16 @@ struct Schematic {
 
 /// The room name of a header line such as `Room "T":`.
 fn header(line: &str) -> Option<char> {
-    let chars: Vec<char> = line.chars().collect();
-    if chars.len() == 9 && line.starts_with("Room \"") && line.ends_with("\":") {
-        Some(chars[6])
-    } else {
-        None
+    let mut name = line.strip_prefix("Room \"")?.strip_suffix("\":")?.chars();
+    match (name.next(), name.next()) {
+        (Some(c), None) => Some(c),
+        _ => None,
     }
 }
 
 fn parse(input: &str) -> Result<Schematic, Error> {
     let mut names: Vec<char> = Vec::new();
-    let mut bodies: Vec<Vec<String>> = Vec::new();
+    let mut bodies: Vec<Vec<&str>> = Vec::new();
     for line in input.lines() {
         let line = line.trim();
         if line.is_empty() {
@@ -87,7 +86,7 @@ fn parse(input: &str) -> Result<Schematic, Error> {
             names.push(name);
             bodies.push(Vec::new());
         } else if let Some(body) = bodies.last_mut() {
-            body.push(line.to_string());
+            body.push(line);
         } else {
             return Err(Error::Input(format!("text before the first room: {line:?}")));
         }
@@ -189,7 +188,8 @@ fn facing(n: usize, cell: usize, side: usize) -> Option<usize> {
 /// inside a child its matrix gives the weights, and facing ports of neighbours are 1 apart.
 fn block_matrix(name: char, plan: &[Vec<usize>], below: &[Matrix], n: usize) -> Result<Matrix, Error> {
     let nodes = n * n * 4;
-    let inside = |cell: usize| -> &Matrix { &below[plan[cell / n][cell % n]] };
+    let children: Vec<&Matrix> = plan.iter().flatten().map(|&child| &below[child]).collect();
+    let inside = |cell: usize| -> &Matrix { children[cell] };
     // Which border ports connect? Per union-find root: how many border ports, and whether one of
     // them is off a side's middle.
     let mut parent: Vec<usize> = (0..nodes).collect();

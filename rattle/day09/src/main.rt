@@ -278,8 +278,13 @@ fn choose(board: &Board) -> Option<usize> {
 fn part_two(input: &str) -> Result<i64, Error> {
     // A board that the cell rule alone refutes is malformed, as in part one; a contradiction found
     // later, through the loop rule or in the search, only means that no single loop exists.
-    parse(input, false)?.propagate()?;
-    let board = parse(input, true)?;
+    let mut board = parse(input, true)?;
+    if board.propagate().is_err() {
+        // The loop rule only adds deductions, so the cell rule alone can refute the board only
+        // when this fails: tell the two apart.
+        parse(input, false)?.propagate()?;
+        return Err(Error::NoAnswer);
+    }
     if board.traces == 0 {
         return Err(Error::NoAnswer);
     }

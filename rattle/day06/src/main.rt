@@ -59,14 +59,10 @@ fn parse(input: &str) -> Result<(Vec<i64>, Vec<Vec<usize>>), Error> {
         }
         let mut idx: Vec<usize> = Vec::new();
         for id in names {
-            let i = match index.get(&id) {
-                Some(&i) => i,
-                None => {
-                    index.insert(id, ids.len());
-                    ids.push(id);
-                    ids.len() - 1
-                }
-            };
+            let i = *index.entry(id).or_insert_with(|| {
+                ids.push(id);
+                ids.len() - 1
+            });
             idx.push(i);
         }
         for k in 1..idx.len() {

@@ -130,13 +130,11 @@ fn press(button: &Button, value: u64) -> Option<u64> {
         Button::Divide(a) => Some(value / *a),
         Button::Replace(from, to) => {
             let d = digits_of(value, 10);
-            let mut out = Vec::new();
+            let mut out = Vec::with_capacity(d.len() * to.len());
             let mut i = 0;
             while i < d.len() {
-                if i + from.len() <= d.len() && d[i..i + from.len()] == from[..] {
-                    for &b in to {
-                        out.push(b);
-                    }
+                if d[i..].starts_with(from) {
+                    out.extend_from_slice(to);
                     i += from.len();
                 } else {
                     out.push(d[i]);
@@ -145,7 +143,18 @@ fn press(button: &Button, value: u64) -> Option<u64> {
             }
             value_of(&out)
         }
-        Button::Octal => value_of(&digits_of(value, 8)),
+        Button::Octal => {
+            // The octal digits as decimal places, highest last.
+            let (mut v, mut place, mut out) = (value, 1u64, 0u64);
+            loop {
+                out = out.checked_add((v % 8).checked_mul(place)?)?;
+                v /= 8;
+                if v == 0 {
+                    return Some(out);
+                }
+                place = place.checked_mul(10)?;
+            }
+        }
         Button::Backspace => Some(value / 10),
     }
 }
