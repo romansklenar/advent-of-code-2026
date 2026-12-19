@@ -7,14 +7,16 @@ advent_of_code::include_solution!(day11 = "../src/bin/11.rs");
 
 fn bench_day11(c: &mut Criterion) {
     let input = advent_of_code::bench_input(11, None);
-    // All versions must agree before comparing their speed.
-    assert_eq!(day11::part_two(&input), day11::part_two_naive(&input));
+    // Both versions must agree before comparing their speed.
+    assert!(
+        day11::part_two(&input) == day11::part_two_naive(&input),
+        "part_two differs from part_two_naive"
+    );
 
     let mut group = c.benchmark_group("day11");
     advent_of_code::bench_fns!(
         group,
         &input,
-        day11::parse,
         day11::part_one,
         day11::part_two_naive,
         day11::part_two,
