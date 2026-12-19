@@ -248,7 +248,7 @@ The solution does not use ActiveSupport.
 ## Sequential re-measurement
 
 The valid numbers after code review and `/simplify` (2026-12-09, benchmarks one after another) are
-in [`benchmarks.md`](benchmarks.md), including a comparison with Rust.
+in [`docs/benchmarks.md`](../../docs/benchmarks.md), including a comparison with Rust.
 
 ## Spinel: verified
 

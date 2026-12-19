@@ -3,9 +3,8 @@
 Measured on 2026-12-19, 13:27–14:09 UTC, on a dedicated x86-64 cloud VM (32 vCPU, Intel Xeon
 2.80 GHz, 125 GiB, Ubuntu 24.04) that ran nothing else: one language after another, with the load
 average at about 1.0 (the benchmark itself) for every step except the start of Go's (1-minute load
-2.2, falling to 1.1; the toolchains had just been built). Earlier comparisons
-(`go/docs/benchmarks.md`, `ruby/docs/benchmarks.md`) were taken on an Apple M4 Pro at load 4–7
-with other sessions running; these numbers are comparable only with each other.
+2.2, falling to 1.1; the toolchains had just been built). It replaces the earlier per-language
+comparisons, which were taken on an Apple M4 Pro at load 4–7 with other sessions running.
 
 | Language | Version | Warm harness |
 |---|---|---|

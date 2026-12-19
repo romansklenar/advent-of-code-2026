@@ -69,7 +69,7 @@ in the worst case: Hamiltonian cycles are NP-complete in general).
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
-The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 Go 1.27.5, Apple M4 Pro, real input (140 × 140), `go test -bench . -benchmem`, load average
 ≈ 11–17 (other agents running, so **provisional**):

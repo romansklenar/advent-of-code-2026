@@ -127,7 +127,7 @@ in 1.47 M for the optimised version.
 **Why it went (readability pass, 2026-12-12).** The user's rule since that day: readability
 mostly outweighs speed, and a `_fast` twin stays only for a substantial measured gain. This one
 gained 1.14× measured alone, but 1.03× in the harness order and 1.04× in the sequential
-re-measurement ([`benchmarks.md`](benchmarks.md): 152 vs 158 ms), 1.07× in Spinel (87.5 vs
+re-measurement (152 vs 158 ms), 1.07× in Spinel (87.5 vs
 93.4 ms, [`spinel.md`](spinel.md)). For that it needed about 40 lines (`FastComposer` and `part_one_fast`), an encoding to decode
 (`key / count`, `key % count`) and an overflow caveat in Spinel (the packed key reached
 6.3 · 10¹⁷, 14.7× below 2⁶³). Removed; the numbers above stay as history.
@@ -251,7 +251,7 @@ steps.
 ## Sequential re-measurement
 
 The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
-10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`docs/benchmarks.md`](../../docs/benchmarks.md)
 and [`spinel.md`](spinel.md).
 That re-measurement predates the readability pass of 2026-12-12: its `part_one_fast` row is of
 the removed variant; `part_one` itself did not change.

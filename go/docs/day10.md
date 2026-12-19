@@ -113,7 +113,7 @@ Single warm runs per region, the mean of 5, load average 10–16, so **provision
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
-The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 Go 1.27.5, Apple M4 Pro, real input, `go test -bench . -benchmem -count 3`. Load average 14 → 22
 during the run (other agents, and our own naive measurement in the background), so these numbers

@@ -183,7 +183,7 @@ for a substantial measured gain; at about 1.2× or less it goes.
 - **`part_two_fast` / `BroadcastFast` removed** (rejected for readability). It repeated
   `broadcast`, `unpack` and `estimate` as `while` loops over per-robot tables, about 55 lines, for
   1.11–1.15× in the provisional runs above, 1.19× in the sequential re-measurement (60.6 vs
-  72.3 ms, [`benchmarks.md`](benchmarks.md)) and about 1.0× in Spinel (65.5 vs 67.4 ms,
+  72.3 ms) and about 1.0× in Spinel (65.5 vs 67.4 ms,
   [`spinel.md`](spinel.md)). The earlier code comment and this doc said 1.11× ("~11 % faster"),
   from the loaded runs; the old numbers stay in the tables above as history.
 - **The dense Array for ≤ 2²² positions stays.** It is one line (`positions <= DENSE ? Array.new
@@ -283,7 +283,7 @@ better estimate.
 ## Sequential re-measurement
 
 The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
-10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`docs/benchmarks.md`](../../docs/benchmarks.md)
 and [`spinel.md`](spinel.md).
 That re-measurement predates the readability pass of 2026-12-12: its `part_two_fast` row is of
 the removed variant; `part_two` itself did not change.

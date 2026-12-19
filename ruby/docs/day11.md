@@ -236,7 +236,7 @@ which is all regular expressions.
 ## Sequential re-measurement
 
 The numbers above were taken while other agents were running. The valid ones (2026-12-12, days
-10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`benchmarks.md`](benchmarks.md)
+10–12 one after another, including CRuby + YJIT vs. Spinel) are in [`docs/benchmarks.md`](../../docs/benchmarks.md)
 and [`spinel.md`](spinel.md).
 That re-measurement predates the readability pass of 2026-12-12: its `part_two` row (10.8 ms)
 is the version with the frame; today's `part_two` takes about 25 ms (see "Readability pass").

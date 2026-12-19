@@ -255,7 +255,7 @@ For later AOT compilation we need to check (we do not yet know what Spinel suppo
 ## Sequential re-measurement
 
 The valid numbers after code review and `/simplify` (2026-12-09, benchmarks one after another)
-are in [`benchmarks.md`](benchmarks.md), including the comparison with Rust.
+are in [`docs/benchmarks.md`](../../docs/benchmarks.md), including the comparison with Rust.
 
 ## Spinel: verified
 

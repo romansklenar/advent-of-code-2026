@@ -43,7 +43,7 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
-The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 Go 1.27.5, Apple M4 Pro, real input (141 × 141), `go test -bench -benchmem
 -count 3`, load average ≈ 20 (other agents running in parallel), so **provisional**:

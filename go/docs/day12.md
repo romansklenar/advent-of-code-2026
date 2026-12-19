@@ -77,7 +77,7 @@ Complexity: levels × rooms × (k² union-find + up to 3 Dijkstras on 4k² nodes
 ## Measurements
 
 The numbers below were taken while the day was written (often under load from parallel agents).
-The valid cross-language table, measured sequentially after review: [`benchmarks.md`](benchmarks.md).
+The cross-language comparison, measured on one quiet machine: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 
 Go 1.27.5, Apple M4 Pro, real input, `make bench DAY=12` (`-benchmem`), load average 13–15 (other
 agents running, so provisional):

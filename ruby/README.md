@@ -32,7 +32,7 @@ on a quiet machine, and record the load average (`uptime`) with the numbers. Num
 other work runs are provisional.
 
 Sequential measurements of every day and a comparison with the Rust solutions:
-[`docs/benchmarks.md`](docs/benchmarks.md). Lessons learnt: [`docs/lessons.md`](docs/lessons.md).
+[`../docs/benchmarks.md`](../docs/benchmarks.md). Lessons learnt: [`docs/lessons.md`](docs/lessons.md).
 
 ## Layout and conventions
 

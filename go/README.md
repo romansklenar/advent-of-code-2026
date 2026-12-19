@@ -36,7 +36,7 @@ Benchmarks run on the real input, or on the example when it is missing (CI). Mea
 benchmarks one after another on a quiet machine and record the load average (`uptime`) with the
 numbers; numbers taken while other work runs are provisional.
 
-Results and the comparison with Rust and Ruby (warm, cold, PGO): [`docs/benchmarks.md`](docs/benchmarks.md).
+The comparison with the other languages: [`../docs/benchmarks.md`](../docs/benchmarks.md).
 Community Go solutions compared with ours: [`docs/community.md`](docs/community.md). Lessons
 learnt: [`docs/lessons.md`](docs/lessons.md).
 

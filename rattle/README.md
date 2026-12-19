@@ -26,16 +26,7 @@ A proof is only as good as its spec, so a spec should be simpler and more obviou
 code: day 2's walks where its code uses a formula; day 11's is close to its code, so that proof
 mostly rules out overflow and slips.
 
-| Day | Run time | Day | Run time | Day | Run time |
-|---|---|---|---|---|---|
-| 01 | 2 ms | 05 | 2 ms | 09 | 7 ms |
-| 02 | 1 ms | 06 | 2 ms | 10 | 23 ms |
-| 03 | 11 ms | 07 | 6 ms | 11 | 8 ms |
-| 04 | 2 ms | 08 | 1 ms | 12 | 26 ms |
-
-These are whole-process times on the real input, from one run of the proved O3 builds on a 32-vCPU
-x86-64 cloud VM (2026-12-19, after the review against the other ports), so they are provisional
-and not a benchmark.
+Measured times, with the other languages: [`docs/benchmarks.md`](../docs/benchmarks.md).
 
 ## Why a remote machine
 

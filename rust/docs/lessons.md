@@ -225,4 +225,4 @@ The Go port (days 1–12, standard library only, with PGO and cold-start measure
 comparison of all three languages (warm and cold times, lines of code) are in
 [`go/docs/lessons.md`](../../go/docs/lessons.md); why the experiment exists and what it produced
 is in [`README.md`](../../README.md); Rust timings from the same run as Go are in
-[`benchmarks.md`](benchmarks.md).
+[`docs/benchmarks.md`](../../docs/benchmarks.md).

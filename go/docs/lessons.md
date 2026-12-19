@@ -5,7 +5,7 @@ and Ruby versions, following the same process as the Ruby port: a reference day 
 agents that first had to reach the accepted answers with their own naive solution and only then
 could read the other ports' docs (never their sources), then `/code-review`, `/simplify`,
 sequential measurement, a comparison with community solutions and adopting what held up.
-Numbers are in [`benchmarks.md`](benchmarks.md) and `dayNN.md`; the comparison in
+Numbers are in [`docs/benchmarks.md`](../../docs/benchmarks.md) and `dayNN.md`; the comparison in
 [`community.md`](community.md). Lessons from the other ports:
 [Rust](../../rust/docs/lessons.md), [Ruby](../../ruby/docs/lessons.md).
 
