@@ -15,14 +15,15 @@ enum Error {
     NoAnswer,
     /// A malformed input: a token that is not a known button, or `[/0]`.
     Input(String),
-    /// A well-formed input whose answer does not fit a `u64` (a value too large in part one).
+    /// A well-formed input beyond `u64`: a button's number, or a value or the sum in part one.
     Unsupported(String),
 }
 
 #[derive(Debug, PartialEq)]
 enum Button {
-    /// `[A]`: append the digits of `A` (replace a displayed 0).
-    Append(Vec<u8>),
+    /// `[A]`: append the digits of `A`, as `value * shift + a` with `shift` = 10 to the number of
+    /// digits, so leading zeros in `A` count and a displayed 0 is simply replaced.
+    Append { a: u64, shift: u64 },
     /// `[*A]`
     Multiply(u64),
     /// `[/A]`, rounded down; `A > 0`.
@@ -35,19 +36,9 @@ enum Button {
     Backspace,
 }
 
-/// The ASCII digits of `text`, or `None` if it is empty or holds anything else.
-fn digits(text: &[u8]) -> Option<Vec<u8>> {
-    if text.is_empty() {
-        return None;
-    }
-    let mut out = Vec::new();
-    for &b in text {
-        if b < b'0' || b > b'9' {
-            return None;
-        }
-        out.push(b);
-    }
-    Some(out)
+/// Is `text` a non-empty run of ASCII digits?
+fn is_digits(text: &[u8]) -> bool {
+    !text.is_empty() && text.iter().all(u8::is_ascii_digit)
 }
 
 /// The number written by ASCII `digits` (leading zeros allowed), `None` on `u64` overflow.
@@ -59,13 +50,13 @@ fn value_of(digits: &[u8]) -> Option<u64> {
     Some(value)
 }
 
-/// The decimal digits of `value` ("0" for 0).
-fn digits_of(value: u64) -> Vec<u8> {
+/// The ASCII digits of `value` in `base` (2..=10), "0" for 0.
+fn digits_of(value: u64, base: u64) -> Vec<u8> {
     let mut out = Vec::new();
     let mut v = value;
     loop {
-        out.push(b'0' + (v % 10) as u8);
-        v /= 10;
+        out.push(b'0' + (v % base) as u8);
+        v /= base;
         if v == 0 {
             break;
         }
@@ -76,28 +67,34 @@ fn digits_of(value: u64) -> Vec<u8> {
 
 fn parse_button(token: &str) -> Result<Button, Error> {
     let bad = || Error::Input(format!("not a button: {token:?}"));
+    let too_big = || Error::Unsupported(format!("a number beyond u64: {token:?}"));
     let bytes = token.as_bytes();
     let n = bytes.len();
     if n < 3 || bytes[0] != b'[' || bytes[n - 1] != b']' {
         return Err(bad());
     }
-    let inner = &bytes[1..n - 1];
-    if inner == b"oct" {
+    let inner = &token[1..n - 1];
+    let text = inner.as_bytes();
+    if inner == "oct" {
         return Ok(Button::Octal);
     }
-    if inner == b"bksp" {
+    if inner == "bksp" {
         return Ok(Button::Backspace);
     }
-    if inner[0] == b'*' || inner[0] == b'/' {
-        let operand = match digits(&inner[1..]) {
-            Some(d) => d,
-            None => return Err(bad()),
-        };
-        let a = match value_of(&operand) {
-            Some(a) => a,
-            None => return Err(bad()),
-        };
-        if inner[0] == b'*' {
+    if let Some(arrow) = inner.find("->") {
+        let (from, to) = (&text[..arrow], &text[arrow + 2..]);
+        if !is_digits(from) || !is_digits(to) {
+            return Err(bad());
+        }
+        return Ok(Button::Replace(from.to_vec(), to.to_vec()));
+    }
+    if text[0] == b'*' || text[0] == b'/' {
+        let operand = &text[1..];
+        if !is_digits(operand) {
+            return Err(bad());
+        }
+        let a = value_of(operand).ok_or_else(too_big)?;
+        if text[0] == b'*' {
             return Ok(Button::Multiply(a));
         }
         if a == 0 {
@@ -105,23 +102,15 @@ fn parse_button(token: &str) -> Result<Button, Error> {
         }
         return Ok(Button::Divide(a));
     }
-    let mut arrow = None;
-    for i in 0..inner.len() - 1 {
-        if inner[i] == b'-' && inner[i + 1] == b'>' {
-            arrow = Some(i);
-            break;
-        }
+    if !is_digits(text) {
+        return Err(bad());
     }
-    if let Some(i) = arrow {
-        return match (digits(&inner[..i]), digits(&inner[i + 2..])) {
-            (Some(from), Some(to)) => Ok(Button::Replace(from, to)),
-            _ => Err(bad()),
-        };
+    let a = value_of(text).ok_or_else(too_big)?;
+    let mut shift: u64 = 1;
+    for _ in text {
+        shift = shift.checked_mul(10).ok_or_else(too_big)?;
     }
-    match digits(inner) {
-        Some(d) => Ok(Button::Append(d)),
-        None => Err(bad()),
-    }
+    Ok(Button::Append { a, shift })
 }
 
 fn parse(input: &str) -> Result<Vec<Button>, Error> {
@@ -136,21 +125,11 @@ fn parse(input: &str) -> Result<Vec<Button>, Error> {
 /// `u64`.
 fn press(button: &Button, value: u64) -> Option<u64> {
     match button {
-        Button::Append(a) => {
-            if value == 0 {
-                value_of(a)
-            } else {
-                let mut d = digits_of(value);
-                for &b in a {
-                    d.push(b);
-                }
-                value_of(&d)
-            }
-        }
+        Button::Append { a, shift } => value.checked_mul(*shift)?.checked_add(*a),
         Button::Multiply(a) => value.checked_mul(*a),
         Button::Divide(a) => Some(value / *a),
         Button::Replace(from, to) => {
-            let d = digits_of(value);
+            let d = digits_of(value, 10);
             let mut out = Vec::new();
             let mut i = 0;
             while i < d.len() {
@@ -166,32 +145,9 @@ fn press(button: &Button, value: u64) -> Option<u64> {
             }
             value_of(&out)
         }
-        Button::Octal => {
-            let mut octal = Vec::new();
-            let mut v = value;
-            loop {
-                octal.push(b'0' + (v % 8) as u8);
-                v /= 8;
-                if v == 0 {
-                    break;
-                }
-            }
-            octal.reverse();
-            value_of(&octal)
-        }
+        Button::Octal => value_of(&digits_of(value, 8)),
         Button::Backspace => Some(value / 10),
     }
-}
-
-fn sum(values: &[u64]) -> Result<u64, Error> {
-    let mut total: u64 = 0;
-    for &v in values {
-        total = match total.checked_add(v) {
-            Some(t) => t,
-            None => return Err(Error::Unsupported("the sum overflows u64".to_string())),
-        };
-    }
-    Ok(total)
 }
 
 fn part_one(input: &str) -> Result<u64, Error> {
@@ -203,10 +159,8 @@ fn part_one(input: &str) -> Result<u64, Error> {
         let mut next = Vec::new();
         for &value in &frontier {
             for button in &buttons {
-                let after = match press(button, value) {
-                    Some(v) => v,
-                    None => return Err(Error::Unsupported("a value overflows u64".to_string())),
-                };
+                let after = press(button, value)
+                    .ok_or_else(|| Error::Unsupported("a value overflows u64".to_string()))?;
                 if seen.insert(after) {
                     next.push(after);
                 }
@@ -214,8 +168,13 @@ fn part_one(input: &str) -> Result<u64, Error> {
         }
         frontier = next;
     }
-    let values: Vec<u64> = seen.into_iter().collect();
-    sum(&values)
+    let mut total: u64 = 0;
+    for value in seen {
+        total = total
+            .checked_add(value)
+            .ok_or_else(|| Error::Unsupported("the sum overflows u64".to_string()))?;
+    }
+    Ok(total)
 }
 
 /// The largest value a four-digit screen can show.
@@ -227,9 +186,10 @@ fn part_two(input: &str) -> Result<u64, Error> {
     seen[0] = true;
     let mut queue: VecDeque<u64> = VecDeque::new();
     queue.push_back(0);
-    let mut values = Vec::new();
+    // At most 10^4 values of at most 9999 each: the sum fits.
+    let mut total: u64 = 0;
     while let Some(value) = queue.pop_front() {
-        values.push(value);
+        total += value;
         for button in &buttons {
             // A press that would not fit the screen does nothing.
             if let Some(after) = press(button, value) {
@@ -240,7 +200,7 @@ fn part_two(input: &str) -> Result<u64, Error> {
             }
         }
     }
-    sum(&values)
+    Ok(total)
 }
 
 fn report(part: u8, answer: Result<u64, Error>) -> bool {
@@ -296,6 +256,9 @@ fn button_examples() {
     assert_eq!(press(&Button::Backspace, 26), Some(2));
     assert_eq!(press(&Button::Backspace, 2), Some(0));
     assert_eq!(press(&Button::Backspace, 0), Some(0));
+    // Leading zeros of an appended number count.
+    assert_eq!(press(&parse_button("[05]").unwrap(), 3), Some(305));
+    assert_eq!(press(&parse_button("[05]").unwrap(), 0), Some(5));
     // Leading zeros collapse after a replacement.
     assert_eq!(press(&parse_button("[1->0]").unwrap(), 112), Some(2));
     assert_eq!(press(&parse_button("[12->3]").unwrap(), 1212), Some(33));
@@ -313,9 +276,14 @@ fn malformed_and_overflowing_input() {
     assert!(matches!(part_one("[/0]"), Err(Error::Input(_))));
     assert!(matches!(part_one("[1->]"), Err(Error::Input(_))));
     assert!(matches!(part_one("[]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[*3x]"), Err(Error::Input(_))));
+    assert!(matches!(part_one("[1-9]"), Err(Error::Input(_))));
     assert!(matches!(part_one("[9999999] [*9999999]"), Err(Error::Unsupported(_))));
     // Part two caps the screen, so the same buttons are fine there.
     assert_eq!(part_two("[9999999] [*9999999]"), Ok(0));
+    // A button whose number does not fit a u64 is beyond the solution in both parts.
+    assert!(matches!(part_two("[*99999999999999999999]"), Err(Error::Unsupported(_))));
+    assert!(matches!(part_two("[00000000000000000001]"), Err(Error::Unsupported(_))));
 }
 
 #[test]
