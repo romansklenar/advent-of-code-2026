@@ -27,7 +27,7 @@ module AdventOfCode
     module_function
 
     def part_one(input) = unless_contradiction { Board.new(input).deduce.print_time }
-    def part_two(input) = unless_contradiction { Circuit.new(input).repair.print_time }
+    def part_two(input) = unless_contradiction { only_loop(Circuit.new(input)) }
 
     # The straightforward version of part one, an independent cross-check: every tile keeps a
     # list of the shapes it could still be; sweep the grid dropping shapes no neighbour agrees
@@ -41,7 +41,17 @@ module AdventOfCode
     end
 
     # The straightforward version of part two: the same rules, deduced by whole-grid sweeps.
-    def part_two_naive(input) = unless_contradiction { SweepingCircuit.new(input).repair.print_time }
+    def part_two_naive(input) = unless_contradiction { only_loop(SweepingCircuit.new(input)) }
+
+    # The print time of the one loop the circuit can be repaired into; nil when there is none
+    # (also on a board without free tiles), or more than one (the shared reference counts up to
+    # two, docs/algorithms.md).
+    def only_loop(circuit)
+      return unless circuit.free_tiles?
+
+      loops = circuit.repairs(2)
+      loops.first.print_time if loops.one?
+    end
 
     # A board that contradicts itself has no answer: nil.
     def unless_contradiction
@@ -133,6 +143,8 @@ module AdventOfCode
         self
       end
 
+      def free_tiles? = !@free.empty?
+
       def print_time
         @free.sum do |tile|
           row = (tile / @width) - 1 # minus the frame; `/` and `%` allocate no pair like `divmod`
@@ -223,24 +235,33 @@ module AdventOfCode
         @ends = @ends.dup
       end
 
-      # Deduces; when the rules run out, tries the first open link as a link on a copy. If the
-      # copy runs into a contradiction, that link must be cut here, and deduction goes on.
-      def repair
+      # Up to `wanted` complete boards (one loop through every free tile) this one can become.
+      # Deduces; when the rules run out, takes the first open link and tries both ways: as a link
+      # on a copy, then cut here, where deduction goes on. A contradiction ends that branch.
+      def repairs(wanted)
+        found = []
         loop do
           deduce
-          return self if @links == @free.size
+          return found << self if @links == @free.size
 
           tile = @open.index(&:positive?)
           dir = DIRECTIONS.find { |direction| @open[tile].anybits?(direction) }
-          begin
-            return dup.link(tile, dir).repair
-          rescue Contradiction
-            cut(tile, dir)
-          end
+          found.concat(linked_repairs(tile, dir, wanted - found.size))
+          return found if found.size == wanted
+
+          cut(tile, dir)
         end
+      rescue Contradiction
+        found
       end
 
       private
+
+      def linked_repairs(tile, dir, wanted)
+        dup.link(tile, dir).repairs(wanted)
+      rescue Contradiction
+        []
+      end
 
       # The loop rule. Linked traces form separate paths. A link may close a path into a loop
       # only when that loop covers every free tile, so a link between the two ends of a path is

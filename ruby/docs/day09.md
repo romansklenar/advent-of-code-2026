@@ -25,7 +25,22 @@ Examples: three boards in `data/examples/09.txt`, `09-2.txt` and `09-3.txt` (290
 1,853,455 and 662,985 / 50,104 / 2,663,193). The real input has 140 × 140 tiles:
 584 obstructions, 5,784 known traces and 13,232 damaged tiles.
 
+## Shared reference algorithm (2026-12-19)
+
+`part_one` / `part_two` are the shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)):
+the edge-state design below. One change: **the fallback counts up to two solutions.** When
+deduction runs out, `Circuit#repairs` tries the first open link both ways (linked on a copy, cut
+here) and stops at the second complete board; part two answers only when there is exactly one
+loop, else nil (before, the first loop found was the answer). A board without free tiles has no
+loop either: nil in part two (was 0), as in the Go port. Part two's naive version counts the
+same way. On our input deduction settles almost everything, so proving uniqueness costs nothing
+measurable.
+
+Timing: our own warm loop under CRuby + YJIT, one process per run, before and after on the same day, load average 3.4–4.2 with other agents running, so provisional: part 1 7.4 → 7.3 ms, part 2 8.5 → 8.6 ms.
+
 ## The Ruby solution
+
+*This section still describes the design; the fallback now counts solutions (see the section above).*
 
 ### Key idea: we decide links, not shapes
 
@@ -172,6 +187,8 @@ grid, in each one a lookup in the neighbour's list for every tile × shape × di
 because of Ruby details.
 
 ## Tests
+
+*Since 2026-12-19: `test_several_loops_have_no_answer`, and the random-loop test expects nil where the hidden board allows several loops (and checks that some do).*
 
 `bundle exec rake test TEST=test/day09_test.rb` (12 tests, ~100,000 assertions, ~0.25 s).
 Every test that checks an answer (`assert_part`, `assert_versions_agree`) runs for both the

@@ -73,9 +73,16 @@ class Day09Test < AdventOfCode::DayTest
     }.each_value { |board| assert_part 2, nil, board }
   end
 
+  # Part two needs the one loop: a board that allows several has no answer.
+  def test_several_loops_have_no_answer
+    assert_part 2, 5 + (7 * 1001) + (11 * 2) + (13 * 1002), "..\n.." # only F7 / LJ fits
+    assert_part 2, nil, "....\n" * 4
+    assert_equal 2, solution::Circuit.new("....\n" * 4).repairs(2).size
+  end
+
   def test_only_obstructions
-    assert_part 1, 0, "##\n##\n"
-    assert_part 2, 0, "##\n##\n"
+    assert_part 1, 0, "##\n##\n" # nothing to print
+    assert_part 2, nil, "##\n##\n" # no loop at all
   end
 
   def test_tolerates_blank_lines_and_crlf
@@ -94,16 +101,23 @@ class Day09Test < AdventOfCode::DayTest
   def test_optimised_matches_naive_on_random_loops
     random = Random.new(2026)
     guessed = 0
+    ambiguous = 0
     120.times do
       drawn = random_loop(random, random.rand(1..5), random.rand(1..5))
       board = hide(drawn, random, [0, 0.3, 0.6, 0.8, 0.95].sample(random:))
 
       assert_versions_agree board
-      assert_repaired board
+      if solution::Circuit.new(board).repairs(2).one?
+        assert_repaired board
+      else # the drawn loop is one of several: no answer
+        assert_part 2, nil, board
+        ambiguous += 1
+      end
       guessed += 1 if solution::Circuit.new(board).deduce.to_s.include?(".")
     end
 
     assert_operator guessed, :>, 10, "the random boards should also exercise the backtracking"
+    assert_predicate ambiguous, :positive?, "some random boards should allow several loops"
   end
 
   private
@@ -172,7 +186,10 @@ class Day09Test < AdventOfCode::DayTest
   # and known traces are kept, every free tile links two neighbours that link back, one walk
   # visits every free tile, and the print time adds up.
   def assert_repaired(board)
-    repaired = solution::Circuit.new(board).repair.to_s.split("\n").map(&:chars)
+    repairs = solution::Circuit.new(board).repairs(2)
+
+    assert_equal 1, repairs.size, "the loop must be unique"
+    repaired = repairs.first.to_s.split("\n").map(&:chars)
     free = assert_keeps_given(board.split.map(&:chars), repaired)
     free.each { |tile| assert_links_back repaired, tile }
     assert_equal free.size, loop_length(repaired, free.first) unless free.empty?
