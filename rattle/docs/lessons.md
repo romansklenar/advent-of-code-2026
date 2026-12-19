@@ -1,109 +1,141 @@
-# Lessons from the Rattle port
+# What we learnt: the Rattle port (2026-12-19)
 
-What Rattle (and getting it to run at all) taught us, in the order we met it.
+Days 1–12 written again from scratch in Rattle's Rust dialect on 2026-12-19, after the Rust, Ruby
+and Go versions. Rattle is a research preview whose compiler proves a program safe down to the x86
+executable, and, with contracts, correct. The process: bootstrap the compiler on a cloud VM; while
+it built, three agents wrote days 2–12 against plain `rustc`; then the proved builds, a review
+against the other ports, proofs of correctness for four days, the shared reference algorithm per
+day ([`docs/algorithms.md`](../../docs/algorithms.md)) with each port's best solution beside it,
+a performance review, and the measurements in [`docs/benchmarks.md`](../../docs/benchmarks.md).
+Lessons from the other ports: [Rust](../../rust/docs/lessons.md), [Ruby](../../ruby/docs/lessons.md),
+[Go](../../go/docs/lessons.md).
 
-## Getting a compiler
+## 0. The ports side by side
 
-- **No releases, x86-64 Linux with AVX2 only.** The compiler has to be bootstrapped from source:
-  Cargo builds AnTT, AnTT runs a small compiler written in AnTT, and the real compiler then rebuilds
-  itself until two O3 builds match byte for byte. On a 32-vCPU cloud VM (128 GiB) that took about
-  2.5 hours, faster than the README's 4–6 hours on 12 cores. Stage 0 (Cargo) took about 10 minutes
-  and ends in a long single-threaded link.
-- **The bootstrap cannot resume.** `bootstrap.sh` deletes `build/stage1` to `build/stage5` when it
-  starts, so an interrupted run starts again (only Cargo's stage 0 is reused). A VM time limit has
-  to cover the whole run.
-- **A cloud VM's maximum run duration cannot change while it runs.** Stopping it to change the limit
-  kills the bootstrap, so set the limit before starting, or stop early, while little is lost.
-- **Rattle's bootstrap needs nothing exotic:** gcc, git, rustup and Bazelisk installed as `bazel`.
-  We pin Bazelisk by its SHA-256 and Rattle by its commit (`scripts/vm-setup.sh`).
+The comparison of all ports (results, method, what is common to them) is in the repository root:
+[`README.md`](../../README.md) and [`docs/benchmarks.md`](../../docs/benchmarks.md). This page keeps
+what is specific to Rattle.
 
-## Building from another Bazel module
+## 1. What a verdict buys, and what it does not
 
-- Rattle's own `.bazelrc` sets `@rules_rust` options, which an outside module cannot see
-  ("No repository visible as '@rules_rust'"). An outside module's `.bazelrc` only imports the
-  user's options, as `rattle/tests/outside` does.
-- `proved` is a rule attribute (`proved = False`), not a command-line flag; there is no
-  `--@rattle//bazel:proved`. For builds without proofs, `rattle build --unproved` is the tool.
-- The first build checks the logic, `core` and `std` once (a few minutes); after that a day's
-  verdict takes seconds. Each `rattle_binary` also declares `NAME.tests`, so a `rattle_test`
-  can point at a binary crate.
-- A proved binary is "compiled whole, by its verdict": `bazel-bin/dayNN/dayNN` is byte for byte
-  the `dayNN.verdict` file, so the program that ran is the one that was proved safe.
-
-## The Rust dialect
-
-- **`#![dialect(Rust)]` code is plain Rust,** so `rustc` compiles it once that line is dropped.
-  Checking each day with `rustc` against the examples and `data/answers.txt` before Rattle saw it
-  let three agents write days 2–12 while the compiler was still bootstrapping. When the compiler
-  was ready, all twelve days built, got verdicts, passed their tests and matched every answer on
-  the first try.
-- Nothing that we flagged as a risk failed: `HashMap`/`HashSet`/`BTreeMap`, `VecDeque`,
-  `BinaryHeap<Reverse<..>>`, closures that capture `&mut`, slice equality, `?` on `Option`,
-  `u64::MAX` in a pattern, `#[allow(dead_code)]` (lint attributes are erased).
-- A verdict for dialect code says only that the program is safe: in the dialect overflow and bad
-  indices panic, so the proof is about memory safety, not the answers. Proving an answer correct
-  needs plain Rattle with contracts (later work).
-- There is no `include_str!`, so tests embed the examples as `#[cfg(test)] const` strings.
-
-## A fast loop without the VM
-
-- The bootstrapped `rattle` is a static x86-64 executable, and Rosetta on Apple silicon provides
-  AVX2 (checked with a small program that runs `vpaddd ymm`; Docker's QEMU emulation did not report
-  AVX2). In an x86-64 container under Rosetta an unproved build of a day takes about 0.5 s
-  (0.01 s natively), and all 23 answers match. `scripts/local.sh` is the everyday loop; the VM is
-  needed only for proofs.
-- Remote round trips cost little (`gcloud compute ssh` is about 0.5 s a call); what makes a VM loop
-  slow is rebuilding and re-uploading, so the local Rosetta loop replaced the planned rsync and
-  connection-reuse work on `scripts/check.sh`.
-
-## Proving answers correct
-
+- **Safety comes for free; correctness costs a spec.** Every day is in the Rust dialect and gets a
+  verdict with no contract and no proof by hand: no undefined behaviour, the binary that runs is
+  byte for byte the one that was proved (`dayNN` = `dayNN.verdict`). That says nothing about the
+  answers. Four days (2, 4, 8, 11) also prove part of an answer correct, in plain-Rattle modules
+  with contracts, specs and proofs in AnTT.
 - **A proof is only as good as its spec.** Day 2's first spec repeated the code's formula, so the
-  proof showed little beyond "no overflow". The second spec models the puzzle literally (the
-  robot steps waypoint by waypoint) and is checked against the puzzle's own examples by
-  computation (`example : travel [ … ] ≡ 16 = refl`), so a wrong spec fails the build too. The
-  proof then bridges the walk to the code's arithmetic with two small lemmas.
+  proof showed little beyond "no overflow". The second spec models the puzzle literally (the robot
+  steps waypoint by waypoint) and is checked against the puzzle's own examples by computation
+  (`example : travel [ … ] ≡ 16 = refl`), so a wrong spec fails the build too. Rule since then: the
+  spec must be simpler and more obviously right than the code; where it is not (day 11 part one,
+  whose code is close to its semantics), say so in the doc.
+- **Not every day is worth proving.** The specs follow easily from the puzzles; the proofs do not.
+  Days with a literal spec and a clever implementation (2, 4, 8) were worth it; day 3 would need a
+  combinatorial bijection between sets of four trees and the code's enumeration, and the search
+  days (7, 9, 10, 12) proofs of optimality or of an elimination — hours to days each.
 - **Break the code on purpose** after a proof passes: a contract can be too weak and still prove.
-  Every proof here was checked against two mutations that the build had to refuse.
-- **The default tactic does most of the work.** Day 2's `distance`, day 11's `holds`, `apply` and
-  `run` needed nothing but a loop invariant. What it does not do is instantiate a quantified
-  `ensures` (`(p : ℕ) → …`): that took a two-line answer with `let step = known.distance.ensures.value …`.
-  A `grind` over a whole invariant hit its depth limit; proving the tuple's parts one by one, with
-  `grind only (…)` and the facts each needs, worked.
-- **Plain Rattle and the dialect mix per module.** The proved part is a `#![dialect(Rattle)]`
-  module; the dialect parses and calls it, and can build and match its types (`Instr { op, cond }`).
-- **Finding names:** importing a name that does not exist lists the names that begin alike
-  (`from Rattle.day11.types use machine-zzz`). An enum `machine::Op`'s type is `machine-Op` and its
-  variants are plain `Add`, `SubFrom`. The integer comparison the compiler emits, `integer_lt`, is
-  the logic's `ltb_ℤ` (from `RattleIntegers.Integer`) renamed, so a spec writes `ltb_ℤ`.
-- **Small gaps:** a constant that holds tuples needs `const_eval = True` on its rule, but only once
-  the tests are built (`day09`); `grep -r` misses the logic's files, which are links (`grep -R`).
+  Every proof here was checked against two mutations that the build had to refuse — and a mutation
+  must change behaviour (a first day-4 mutation sat in a branch that returned `false` anyway).
 
-## After comparing with the other ports
+## 2. Getting a compiler at all
 
-- A review against the Rust, Go and Ruby solutions found two real bugs (day 9 gave `NoAnswer` for
-  malformed input that only propagation detects; day 8 refused a one-letter seed outright) and the
-  big speed-up: day 7's dense Gauss–Jordan became an incremental sparse one (309 → 6 ms on the VM).
-- Readability first: day 10's array store for joint states saved about 8 ms under Rosetta for some
-  30 lines; natively the plain `HashMap` was even faster (23 against 27 ms), so the array went.
+- **No releases, x86-64 Linux with AVX2 only, 32 GiB to bootstrap.** Cargo builds AnTT, AnTT runs a
+  small compiler written in AnTT, and the real compiler rebuilds itself until two O3 builds match
+  byte for byte. On a 32-vCPU cloud VM that took about 2.5 hours (the README says 4–6 hours on
+  12 cores). The bootstrap cannot resume (it deletes its stages at start), and a VM's maximum run
+  duration cannot change while it runs — set the limit before starting.
+- **Keep the result as an image, not as a disk.** The bootstrapped VM became an image (about
+  10.6 GB compressed) with the compiler, the Bazel cache and every language's toolchain; a new VM
+  starts from it in a minute, and the disk can be deleted between uses.
+  `scripts/build-image.sh` rebuilds the image from scratch.
+- **The compiler is static, and Rosetta has AVX2.** So it also runs in an x86-64 Docker container
+  on Apple silicon (Docker's QEMU emulation did not report AVX2). An unproved build takes about
+  0.5 s there (0.01 s natively), so the everyday loop needs no VM: `scripts/local.sh`. The VM is
+  for proofs (`scripts/check.sh`, `scripts/prove.sh`) and quiet measurements.
 
-## Days 4 and 8
+## 3. Writing it in the Rust dialect
 
-- **No `requires` on what the dialect calls.** Dialect code cannot prove a precondition, so a proved
-  function it calls returns `Option` instead and says `None` only outside what it handles (day 8's
-  `letter_at`), or needs no precondition at all (day 4's `shortest`).
-- **Mutations must change behaviour.** A first day-4 mutation put `first = colour` into a branch
-  that returns `false` anyway, so it "passed"; the real bug (comparing with the previous position,
-  even a `?`) was refused at once.
-- **Helpers for invariants and lemmas** go in a spec submodule (`specs/Classes.antt`, with
-  `pub mod Classes` as the *first* line of `specs/Lib.antt`), and longer lemmas in
-  `proofs/Grow.antt` (`pub mod Grow` in `proofs/Lib.antt`). A lemma stated over plain numbers and
-  lists, with the invariant written out, can be checked on its own and then applied to `known.…`.
-- **What the tactic did alone was a surprise**: day 8's binary search, both loop measures and every
-  overflow check, and day 4's `false` branch with its witnesses. Hand-written: one loop step each,
-  and day 8's final answer.
+- **Dialect code is plain Rust,** so `rustc` compiles it once the first line is dropped
+  (`scripts/rustc-check.sh`). Checking every day with `rustc` against the examples and the
+  accepted answers let three agents write days 2–12 while the compiler was still bootstrapping;
+  when it was ready, all twelve days built, got verdicts, passed their tests and matched every
+  answer on the first try.
+- **The library was enough.** Nothing flagged as a risk failed: `HashMap`, `HashSet`, `BTreeMap`,
+  `VecDeque`, `BinaryHeap<Reverse<..>>`, closures capturing `&mut`, slice equality, `?` on
+  `Option`, and later `strip_prefix`, `extend_from_slice`, `HashMap::entry`. Gaps: no
+  `include_str!` (tests embed the examples as constants), a constant holding tuples needs
+  `const_eval = True` on its rule, and `rattle build` has no `--tests` option.
+- **Plain Rattle and the dialect mix per module.** A proved part is a `#![dialect(Rattle)]` module
+  that the dialect calls; it may not have a `requires`, because dialect code cannot prove one, so
+  it returns `Option` and says `None` only outside what it handles (day 8's `letter_at`).
+
+## 4. Proofs in practice
+
+- **The default tactic does most of the work.** It proved, unaided, day 8's binary search, every
+  loop measure and overflow check, and day 4's `false` branch with its witnesses. By hand: a loop
+  invariant per loop, one loop step per proved function, and day 8's final answer.
+- **What it does not do:** instantiate a quantified `ensures` (`(p : ℕ) → …`: a two-line answer
+  with `let step = known.distance.ensures.value …`), or `grind` a whole invariant at once (prove
+  the tuple's parts one by one with `grind only (…)`). A lemma stated over plain numbers and lists,
+  with the invariant written out, can be checked alone and then applied to `known.…`.
+- **Finding names:** importing a name that does not exist lists those that begin alike
+  (`from Rattle.day11.types use machine-zzz`); `machine::Op`'s type is `machine-Op`, its variants
+  plain `Add`; the compiler's `integer_lt` is the logic's `ltb_ℤ` renamed; `grep -R`, not
+  `grep -r`, because the logic's files are links.
 - **Syntax that bit:** a clause of several lines starts below its `{`; a `.rt` clause names AnTT
-  functions only after `ghost { from native.List use get_or };`; `rw` as a `let` needs a type; a
-  proof by `rw e refl` fails where the goal is `≤` (use `rw e omega`); native `n + 0` and
-  `suc n - 1` do not compute, so recursion goes on `zero`/`suc` and `suc n - 1 ≡ n` comes from
-  `omega`.
+  functions only after `ghost { from native.List use get_or };`; `rw` as a `let` needs a type;
+  `rw e refl` fails on a `≤` goal (`rw e omega`); native `n + 0` and `suc n - 1` do not compute;
+  `pub mod Classes` must be the first line of `specs/Lib.antt`.
+
+## 5. Speed
+
+- **Warm, Rattle is the slowest of the compiled ports, usually 2–4× behind Rust** on comparable
+  parts (before the reference rewrite: 64.6 ms over all 23 parts against Rust's 51.3 ms and Go's
+  47.3 ms), but it has the fastest start-up of all: a whole day often runs in under 1 ms in its own
+  process.
+- **The algorithm beats the language, again.** The review against the other ports turned day 7's
+  dense elimination into a sparse one (309 → 6 ms on the VM); the reference algorithms took day 3
+  from 11 to 3 ms and day 11 from 8 to 1 ms. Rattle's best variant is its reference on every day:
+  no earlier version was repeatably faster.
+- **Readability first, measured.** Day 10's array store for joint states saved about 8 ms under
+  Rosetta for some 30 lines; natively the plain `HashMap` was even faster (23 against 27 ms), so
+  the array went. The performance review kept only changes that read as well (day 9: the
+  cell-rule pass only on failure, −45 %).
+
+## 6. Measurement: first be clear about what is measured
+
+- **Three different builds.** `scripts/local.sh` builds without `-O3` under Rosetta, Bazel builds
+  with `o3 = True` natively; a ranking can flip between them (day 2 and day 10 part two did), and
+  in a separate binary the code layout alone moved day 10 by about 15 %. Only the proved O3 build
+  on the quiet VM counts.
+- **A shared Mac is no benchmark.** With other agents running the load average reached 4–46; every
+  number taken there is a ratio within one run at best. The cross-language tables were measured
+  one language after another on the VM at load about 1.
+- **Whole-process time is mostly start-up for small days.** Rosetta adds about 20 ms per process;
+  `dayNN --bench` (the shared `aoc` crate) times one call in a running process instead.
+
+## 7. Working with agents
+
+- **Parallel agents need a quick, local oracle.** `rustc-check.sh` and the accepted answers let
+  agents work without the compiler and without the VM; the main session then verified every
+  claim (tests, answers, a scan for leaked answers) before committing per day.
+- **Shared files need one owner.** Agents changed only their own port; root docs, CI and scripts
+  stayed with the main session, and an agent's "no changes outside my folder" was checked with
+  `git status`, not trusted.
+- **The privacy scan must know every notation.** A scan for answers in plain and comma-formatted
+  form missed day 6's `(x, y)` in another port's notes and Czech space-separated thousands in old
+  history; both were found later, removed, and the history was rewritten. Benchmark logs print
+  answers too, so they stay out of the repository.
+
+## 8. Sandbox, cloud and tools
+
+- **`$TMPDIR` differs inside and outside the sandbox.** A command run outside it read the wrong
+  `$TMPDIR`, found nothing and overwrote four files with a header; git restored them. Use fixed
+  paths in commands that leave the sandbox.
+- **zsh does not split variables into words** (`gcloud … $G` failed; a list of files became one
+  path); scripts that need it run under `bash -c`, and macOS's bash 3.2 has no associative arrays.
+- **The working directory moves.** A `cd` in one command carries to the next, so relative paths and
+  `cd ..` went wrong several times; absolute paths avoid it.
+- **The cloud project's policies shape the VM:** Shielded VM with Secure Boot is required, a VM gets
+  no service account and uses OS Login, and no project names go into the repository (`vm.env` is
+  gitignored).
