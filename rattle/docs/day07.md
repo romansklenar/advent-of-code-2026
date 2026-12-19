@@ -40,7 +40,7 @@ parts:
 - Every pivot row has coefficient 1 at its pivot and no other pivot. So a new equation is reduced
   only by the pivots among its own terms; the subtracted rows bring in free locations only.
 - What is left picks a pivot, a ±1 coefficient where there is one (dividing by it keeps integers
-  integers), is divided by it and is subtracted from the older rows that mention the pivot.
+  integers), is divided by it and is subtracted from the older rows that mention the pivot (found by scanning every row, O(rows) per pivot).
 - An equation that reduces to `0 = c` with `c != 0` is a contradiction, wherever it is in the
   system: `Error::Input`.
 - A location is determined when its pivot row has a single entry; its right-hand side is then the

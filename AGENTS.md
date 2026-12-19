@@ -13,6 +13,7 @@ day 12 has only part one.
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM (warm and whole-process); scripts in `rattle/scripts/bench-*` |
+| `docs/algorithms.md` | Proposal: one reference algorithm per day, for a same-algorithm benchmark |
 | `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job; Rattle has none (a hosted runner cannot bootstrap its compiler) |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and

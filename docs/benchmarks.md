@@ -79,14 +79,19 @@ ActiveSupport; CRuby + YJIT itself starts in about 48 ms on this machine.
 - **Day 3:** Rattle loops over every pair of trees and looks the other two corners up
   (O(trees²)); Rust reads trees from per-row bit masks (part one: pairs in a row; part two: rows,
   columns and diagonals as masks). The 154× of part one is the algorithm, not the language.
-- **Day 7:** Rust resolves statement by statement; Go and Rattle run Gauss–Jordan elimination
-  (Rattle a sparse, incremental one) on the whole input.
-- **Day 10 part two:** all use A* with a bucket queue, but with different lower bounds and state
-  stores (Rust: an array for states of up to 22 bits, else an `FxHashMap`; Rattle: a `HashMap`, and
-  pair tables only up to 4096 entries, as in Go).
+- **Day 1:** Rust counts in a dense array when the IDs are small and keeps three slots; Rattle
+  sorts all `(count, id)` pairs.
+- **Day 7:** Rust resolves statement by statement in part one and uses union-find with sparse
+  elimination in part two; Go and Rattle run Gauss–Jordan elimination (Rattle a sparse,
+  incremental one) on the whole input in both parts.
+- **Day 10 part two:** all use A* with a bucket queue, but with different lower bounds: Go and
+  Rattle the max of single-robot and pair tables of up to 4096 entries, Ruby pair tables of up to
+  1024, Rust the farthest robot only (no pair tables), which is the main reason for its lag there.
+  The state stores differ too (Rust and Go an array for small states, Rattle a `HashMap`).
 - **Day 11 part two:** Go counts forwards with a few hundred boundary deltas; Rust, Ruby and
   Rattle go backwards over tens of thousands of intervals, which is why Go is 30–50× faster there.
 
 So the totals say more about the solutions than about the languages. A same-algorithm comparison
-needs one reference algorithm per day, implemented in every port.
+needs one reference algorithm per day, implemented in every port: the proposal is in
+[`algorithms.md`](algorithms.md).
 
