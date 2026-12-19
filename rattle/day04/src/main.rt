@@ -1,0 +1,166 @@
+#![dialect(Rust)]
+
+//! Day 4: Perilous Pier. A barcode of six colours with illegible `?` positions is printed by
+//! repeating a list of instructions; find the shortest list that matches every legible colour.
+//! Part one sums this over every line, part two treats the whole document as one barcode.
+
+use std::io::Read;
+
+#[derive(Debug, PartialEq)]
+enum Error {
+    /// A well-formed input without an answer: an empty barcode (part two).
+    NoAnswer,
+    /// A malformed input: a character that is neither a colour nor `?`.
+    Input(String),
+    /// A well-formed input whose answer does not fit a `u64`.
+    Unsupported(String),
+}
+
+const UNKNOWN: u8 = b'?';
+
+fn check(byte: u8) -> Result<u8, Error> {
+    match byte {
+        b'r' | b'o' | b'y' | b'g' | b'b' | b'v' | b'?' => Ok(byte),
+        _ => Err(Error::Input(format!("not a colour: {:?}", byte as char))),
+    }
+}
+
+/// Every non-blank line as a barcode, without surrounding whitespace.
+fn barcodes(input: &str) -> Result<Vec<Vec<u8>>, Error> {
+    let mut codes = Vec::new();
+    for line in input.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut code = Vec::new();
+        for b in line.bytes() {
+            code.push(check(b)?);
+        }
+        codes.push(code);
+    }
+    Ok(codes)
+}
+
+/// Can a list of `period` instructions print `code`? Every residue class mod `period` must hold
+/// at most one legible colour. `?` matches anything but is not transitive, so each legible colour
+/// is compared with the first legible colour of its class, never with its neighbour.
+fn fits(code: &[u8], period: usize, first: &mut Vec<u8>) -> bool {
+    first.clear();
+    for _ in 0..period {
+        first.push(UNKNOWN);
+    }
+    for (i, &colour) in code.iter().enumerate() {
+        if colour == UNKNOWN {
+            continue;
+        }
+        let slot = i % period;
+        if first[slot] == UNKNOWN {
+            first[slot] = colour;
+        } else if first[slot] != colour {
+            return false;
+        }
+    }
+    true
+}
+
+/// The fewest instructions that print `code`: the smallest fitting period, at least 1.
+fn shortest(code: &[u8]) -> u64 {
+    let mut first = Vec::new();
+    let mut period = 1;
+    while period < code.len() && !fits(code, period, &mut first) {
+        period += 1;
+    }
+    period as u64
+}
+
+fn part_one(input: &str) -> Result<u64, Error> {
+    let mut total: u64 = 0;
+    for code in barcodes(input)? {
+        total = match total.checked_add(shortest(&code)) {
+            Some(t) => t,
+            None => return Err(Error::Unsupported("the total overflows u64".to_string())),
+        };
+    }
+    Ok(total)
+}
+
+fn part_two(input: &str) -> Result<u64, Error> {
+    let mut code = Vec::new();
+    for line in barcodes(input)? {
+        for b in line {
+            code.push(b);
+        }
+    }
+    if code.is_empty() {
+        return Err(Error::NoAnswer);
+    }
+    Ok(shortest(&code))
+}
+
+fn report(part: u8, answer: Result<u64, Error>) -> bool {
+    match answer {
+        Ok(value) => {
+            println!("04 {part} {value}");
+            true
+        }
+        Err(error) => {
+            eprintln!("04 {part} error: {error:?}");
+            false
+        }
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    if let Err(error) = std::io::stdin().read_to_string(&mut input) {
+        eprintln!("cannot read standard input: {error}");
+        std::process::exit(2);
+    }
+    let one = report(1, part_one(&input));
+    let two = report(2, part_two(&input));
+    if !(one && two) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+const EXAMPLE: &str = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???";
+
+#[cfg(test)]
+const EXAMPLE_TWO: &str = "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n";
+
+#[test]
+fn example_part_one() {
+    assert_eq!(part_one(EXAMPLE), Ok(16));
+}
+
+#[test]
+fn example_lines() {
+    assert_eq!(part_one("rgbrgbrgbr"), Ok(3));
+    assert_eq!(part_one("?rv"), Ok(2));
+    // Comparing neighbours one period apart would wrongly accept a period of 1 here.
+    assert_eq!(part_one("o??v???y"), Ok(5));
+    assert_eq!(part_one("??bg?v??"), Ok(4));
+    assert_eq!(part_one("??b?????"), Ok(1));
+    assert_eq!(part_one("???"), Ok(1));
+}
+
+#[test]
+fn example_part_two() {
+    assert_eq!(part_two(EXAMPLE_TWO), Ok(16));
+}
+
+#[test]
+fn empty_and_malformed_input() {
+    assert_eq!(part_one(""), Ok(0));
+    assert_eq!(part_two("\n\n"), Err(Error::NoAnswer));
+    assert!(matches!(part_one("rgx"), Err(Error::Input(_))));
+    assert!(matches!(part_two("r g"), Err(Error::Input(_))));
+}
+
+#[test]
+fn whitespace_is_tolerated() {
+    assert_eq!(part_one("\r\n  rgbrgbrgbr\r\n\r\n?rv\r\n"), Ok(5));
+    assert_eq!(part_two("rg\r\nbr\r\ngb\r\n"), Ok(3));
+}
