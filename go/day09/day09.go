@@ -12,13 +12,347 @@ import (
 	"github.com/romansklenar/advent-of-code-2026/go/internal/aoc"
 )
 
-// PartOne sums the print times of the traces whose shape follows from the local rules.
-func PartOne(input string) (int, error) { return solveFast(input, false) }
+// PartOne sums the print times of the traces whose shape follows from the local rules: the edge
+// states after propagation (see edgeBoard). No board at all is an empty sum, 0.
+func PartOne(input string) (int, error) {
+	b, ok, err := parseEdges(input, false)
+	if err != nil {
+		return 0, err
+	}
+	if !ok || !b.propagate() {
+		return 0, aoc.ErrNoAnswer // the given tiles contradict each other
+	}
+	return b.printTime(), nil
+}
 
-// PartTwo sums the print times of the single closed loop through every trace.
-func PartTwo(input string) (int, error) { return solveFast(input, true) }
+// PartTwo sums the print times of the single closed loop through every trace: propagation with
+// the loop rule, then a depth-first search over copies of the board where it stalls, which stops
+// at the second loop (more than one loop, like none, has no answer).
+func PartTwo(input string) (int, error) {
+	b, ok, err := parseEdges(input, true)
+	if err != nil {
+		return 0, err
+	}
+	if !ok || b.traces == 0 {
+		return 0, aoc.ErrNoAnswer
+	}
+	stack := []*edgeBoard{b}
+	var solution *edgeBoard
+	for len(stack) > 0 {
+		b := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if !b.propagate() {
+			continue
+		}
+		e := b.choose()
+		if e < 0 { // every edge is known: one loop through every trace (set refuses shorter ones)
+			if solution != nil {
+				return 0, aoc.ErrNoAnswer // not unique
+			}
+			solution = b
+			continue
+		}
+		offBoard := b.clone()
+		if offBoard.set(e, off) {
+			stack = append(stack, offBoard)
+		}
+		if b.set(e, on) {
+			stack = append(stack, b)
+		}
+	}
+	if solution == nil {
+		return 0, aoc.ErrNoAnswer
+	}
+	return solution.printTime(), nil
+}
 
-// PartOneNaive is the first straightforward version: sweep the whole board until nothing changes.
+// The reference: one state per edge between neighbouring cells (unknown, on, off), as in the
+// Rust, Ruby and Rattle ports. A trace has exactly two edges on, so a cell with two edges on
+// turns its unknown edges off, and a cell with only two edges left that are not off turns them
+// on (degree-2 propagation, a LIFO work queue of cells). For part two, every path of on-edges
+// knows its far end: an edge that would join the two ends of a path is turned off unless the
+// loop would hold every trace.
+const (
+	unknown = iota
+	on
+	off
+)
+
+// Directions, in the order of a cell's edge list.
+const (
+	up = iota
+	down
+	left
+	right
+)
+
+// shape is a trace tile: the tile, the two directions it links and its print time.
+type shape struct {
+	tile   byte
+	d1, d2 int
+	time   int
+}
+
+var shapes = [6]shape{{'|', up, down, 2}, {'-', left, right, 3}, {'F', down, right, 5}, {'7', down, left, 7},
+	{'L', up, right, 11}, {'J', up, left, 13}}
+
+// edgeBoard is the grid framed by a ring of obstructions, so that every trace has four
+// neighbours. Edge c joins cell c to its right neighbour, edge n+c (n cells in all) to the one
+// below.
+type edgeBoard struct {
+	width      int    // cells per framed row
+	blocked    []bool // obstructions, the frame included
+	edge       []uint8
+	singleLoop bool    // part two: refuse a loop that misses some trace
+	degree     []uint8 // edges on per cell
+	end        []int   // for a cell that ends a path of on-edges, the cell at the other end
+	onCount    int     // edges on in total
+	traces     int     // trace cells
+	queue      []int   // cells to re-examine
+}
+
+// edges are the edges of a trace cell, in direction order.
+func (b *edgeBoard) edges(cell int) [4]int {
+	n := len(b.blocked)
+	return [4]int{n + cell - b.width, n + cell, cell - 1, cell}
+}
+
+// endsOf are the two cells an edge joins.
+func (b *edgeBoard) endsOf(e int) (int, int) {
+	n := len(b.blocked)
+	if e < n {
+		return e, e + 1
+	}
+	return e - n, e - n + b.width
+}
+
+// set gives edge e a state and queues its cells; false on a contradiction (the edge already has
+// the other state, a third edge on at a cell, or a loop too early in part two).
+func (b *edgeBoard) set(e int, value uint8) bool {
+	if b.edge[e] == value {
+		return true
+	}
+	if b.edge[e] != unknown {
+		return false
+	}
+	b.edge[e] = value
+	x, y := b.endsOf(e)
+	b.queue = append(b.queue, x, y)
+	if value == off {
+		return true
+	}
+	if b.degree[x] >= 2 || b.degree[y] >= 2 {
+		return false
+	}
+	ex, ey := b.pathEnd(x), b.pathEnd(y)
+	b.degree[x]++
+	b.degree[y]++
+	b.onCount++
+	if ex == y { // this edge closes a loop: fine only if the loop holds every trace
+		return !b.singleLoop || b.onCount == b.traces
+	}
+	b.end[ex], b.end[ey] = ey, ex
+	if b.singleLoop && b.onCount+1 < b.traces {
+		// Joining the two ends of this path would close a loop too early.
+		if closing := b.between(ex, ey); closing >= 0 && closing != e {
+			return b.set(closing, off)
+		}
+	}
+	return true
+}
+
+// pathEnd is the far end of the path of on-edges that ends at cell (the cell itself when no
+// edge is on yet).
+func (b *edgeBoard) pathEnd(cell int) int {
+	if b.degree[cell] == 0 {
+		return cell
+	}
+	return b.end[cell]
+}
+
+// between is the edge between two cells if they are neighbours, else -1.
+func (b *edgeBoard) between(x, y int) int {
+	for _, e := range b.edges(x) {
+		if p, q := b.endsOf(e); p == y || q == y {
+			return e
+		}
+	}
+	return -1
+}
+
+// propagate applies "every trace links exactly two neighbours" until the queue is empty; false
+// on a contradiction.
+func (b *edgeBoard) propagate() bool {
+	for len(b.queue) > 0 {
+		cell := b.queue[len(b.queue)-1]
+		b.queue = b.queue[:len(b.queue)-1]
+		if b.blocked[cell] {
+			continue
+		}
+		edges := b.edges(cell)
+		ons, unknowns := 0, 0
+		for _, e := range edges {
+			switch b.edge[e] {
+			case on:
+				ons++
+			case unknown:
+				unknowns++
+			}
+		}
+		if ons > 2 || ons+unknowns < 2 {
+			return false
+		}
+		if unknowns == 0 || (ons < 2 && ons+unknowns > 2) {
+			continue
+		}
+		fill := uint8(on)
+		if ons == 2 {
+			fill = off
+		}
+		for _, e := range edges {
+			if b.edge[e] == unknown && !b.set(e, fill) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// choose is an unknown edge to branch on: preferably one at the end of a path with only two ways
+// on, else the first unknown edge; -1 when every edge is known.
+func (b *edgeBoard) choose() int {
+	fallback := -1
+	for cell, blocked := range b.blocked {
+		if blocked {
+			continue
+		}
+		var open []int
+		for _, e := range b.edges(cell) {
+			if b.edge[e] == unknown {
+				open = append(open, e)
+			}
+		}
+		if len(open) == 0 {
+			continue
+		}
+		if b.degree[cell] == 1 && len(open) == 2 {
+			return open[0]
+		}
+		if fallback < 0 {
+			fallback = open[0]
+		}
+	}
+	return fallback
+}
+
+func (b *edgeBoard) clone() *edgeBoard {
+	c := *b
+	c.edge = slices.Clone(b.edge)
+	c.degree = slices.Clone(b.degree)
+	c.end = slices.Clone(b.end)
+	c.queue = slices.Clone(b.queue)
+	return &c
+}
+
+// printTime sums the print times of the traces whose two on-edges are known; rows and columns
+// count from 0 inside the frame.
+func (b *edgeBoard) printTime() int {
+	total := 0
+	for cell, blocked := range b.blocked {
+		if blocked || b.degree[cell] != 2 {
+			continue
+		}
+		edges := b.edges(cell)
+		for _, s := range shapes {
+			if b.edge[edges[s.d1]] == on && b.edge[edges[s.d2]] == on {
+				r, c := cell/b.width-1, cell%b.width-1
+				total += s.time * (1 + r + 1000*c)
+			}
+		}
+	}
+	return total
+}
+
+// parseEdges reads the rows into a framed board, then turns off the edges towards obstructions
+// and fixes the edges of the known traces; ok is false when those contradict each other.
+func parseEdges(input string, singleLoop bool) (b *edgeBoard, ok bool, err error) {
+	lines, err := rows(input)
+	if err != nil {
+		return nil, false, err
+	}
+	cols := 0
+	if len(lines) > 0 {
+		cols = len(lines[0])
+	}
+	width := cols + 2
+	n := (len(lines) + 2) * width
+	tiles := make([]byte, n)
+	for i := range tiles {
+		tiles[i] = '#'
+	}
+	for r, line := range lines {
+		copy(tiles[(r+1)*width+1:], line)
+	}
+	// Every edge changes state at most once and then queues its two cells, and parsing queues
+	// every cell once more: 5n entries in all, so the queue never grows.
+	b = &edgeBoard{width: width, blocked: make([]bool, n), edge: make([]uint8, 2*n),
+		singleLoop: singleLoop, degree: make([]uint8, n), end: make([]int, n),
+		queue: make([]int, 0, 5*n)}
+	for cell, tile := range tiles {
+		b.blocked[cell] = tile == '#'
+		if !b.blocked[cell] {
+			b.traces++
+		}
+	}
+	for cell, tile := range tiles {
+		if b.blocked[cell] {
+			continue
+		}
+		edges := b.edges(cell)
+		neighbours := [4]int{cell - width, cell + width, cell - 1, cell + 1}
+		known := slices.IndexFunc(shapes[:], func(s shape) bool { return s.tile == tile })
+		for d := range 4 {
+			if b.blocked[neighbours[d]] && !b.set(edges[d], off) {
+				return nil, false, nil // a trace points at an obstruction or off the board
+			}
+			if known >= 0 {
+				state := uint8(off)
+				if d == shapes[known].d1 || d == shapes[known].d2 {
+					state = on
+				}
+				if !b.set(edges[d], state) {
+					return nil, false, nil
+				}
+			}
+		}
+		b.queue = append(b.queue, cell)
+	}
+	return b, true, nil
+}
+
+// rows reads the board's rows (both versions). Blank lines and whitespace around the board and
+// around each row, and \r\n, are tolerated; a blank line inside the board is a row of the wrong
+// length. Tiles other than # . | - F 7 L J are malformed. No board at all is no rows.
+func rows(input string) ([]string, error) {
+	var lines []string
+	for line := range strings.Lines(strings.TrimSpace(input)) {
+		line = strings.TrimSpace(line)
+		if len(lines) > 0 && len(line) != len(lines[0]) {
+			return nil, aoc.Inputf("row %d has %d tiles, want %d", len(lines)+1, len(line), len(lines[0]))
+		}
+		for i := range len(line) {
+			if strings.IndexByte("#.|-F7LJ", line[i]) < 0 {
+				return nil, aoc.Inputf("unknown tile %q", line[i])
+			}
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
+}
+
+// PartOneNaive is the first straightforward version: candidate shapes per cell as a 6-bit mask,
+// swept over the whole board until nothing changes. It reasons about cells instead of edges, so
+// it is an independent check of the reference.
 func PartOneNaive(input string) (int, error) { return deduced(input) }
 
 // PartTwoNaive is the first straightforward version of part two: sweeps, then a full walk of the
@@ -26,8 +360,8 @@ func PartOneNaive(input string) (int, error) { return deduced(input) }
 // that stalls.
 func PartTwoNaive(input string) (int, error) { return loop(input) }
 
-// Directions are bits; shapes are indices 0..5, and a cell holds the set of shapes it may still be
-// as a 6-bit mask. An obstruction is a wall (mask 0, never a trace).
+// The naive versions: directions are bits; shapes are indices 0..5, and a cell holds the set of
+// shapes it may still be as a 6-bit mask. An obstruction is a wall (mask 0, never a trace).
 const (
 	north = 1 << iota
 	east
@@ -61,28 +395,23 @@ func opposite(d int) int { return (d + 2) % 4 }
 type board struct {
 	h, w  int
 	masks []uint8    // candidate shapes per cell; 0 for a wall (and only for a wall)
-	nbr   [][4]int32 // neighbour indices N, E, S, W; -1 for the edge or a wall (naive only)
+	nbr   [][4]int32 // neighbour indices N, E, S, W; -1 for the edge or a wall
 	// traces is the number of non-wall cells.
 	traces int
 }
 
-// parse reads the rows. Blank lines and whitespace around the board and around each row, and
-// \r\n, are tolerated; a blank line inside the board is a row of the wrong length. An empty board
-// has no answer.
+// parse reads the rows into candidate masks (the naive versions).
 func parse(input string) (*board, error) {
-	var lines []string
-	for line := range strings.Lines(strings.TrimSpace(input)) {
-		lines = append(lines, strings.TrimSpace(line))
+	lines, err := rows(input)
+	if err != nil {
+		return nil, err
 	}
-	if len(lines) == 0 {
-		return nil, aoc.ErrNoAnswer
+	b := &board{h: len(lines)}
+	if b.h > 0 {
+		b.w = len(lines[0])
 	}
-	b := &board{h: len(lines), w: len(lines[0])}
 	b.masks = make([]uint8, b.h*b.w)
 	for r, line := range lines {
-		if len(line) != b.w {
-			return nil, aoc.Inputf("row %d has %d tiles, want %d", r+1, len(line), b.w)
-		}
 		for c := range len(line) {
 			i := r*b.w + c
 			switch ch := line[c]; ch {
@@ -91,11 +420,7 @@ func parse(input string) (*board, error) {
 				b.masks[i] = allShapes
 				b.traces++
 			default:
-				s := strings.IndexByte(string(shapeChars[:]), ch)
-				if s < 0 {
-					return nil, aoc.Inputf("unknown tile %q", ch)
-				}
-				b.masks[i] = 1 << s
+				b.masks[i] = 1 << strings.IndexByte(string(shapeChars[:]), ch)
 				b.traces++
 			}
 		}
@@ -328,229 +653,4 @@ func (b *board) forbidShortLoops(masks []uint8) (ok, changed bool) {
 		}
 	}
 	return true, changed
-}
-
-// The optimised version: a work queue instead of sweeps, and for part two the loop rule kept up to
-// date incrementally. Every connection that becomes forced joins two chains; the two outer ends of
-// every chain know each other (end) and the chain's length (size, valid at the ends). Joining is
-// O(1), and only the new pair of ends can now close a short loop.
-type solver struct {
-	b      *board
-	w      int      // row length of the padded grid: the board plus a frame of walls
-	off    [4]int32 // index offsets of the neighbours N, E, S, W
-	masks  []uint8  // padded; 0 for walls and the frame
-	conn   []uint8  // directions already joined into chains (loop rule only)
-	end    []int32  // for a chain end: the other end; a lone cell is its own end
-	size   []int32  // for a chain end: the number of cells on the chain
-	queue  []int32
-	queued []bool
-	loop   bool
-}
-
-// newSolver copies the board into a grid with a frame of walls, so that every cell has four
-// neighbours at fixed offsets and a wall needs no test: its mask 0 points nowhere.
-func newSolver(b *board, loop bool) *solver {
-	w := b.w + 2
-	n := (b.h + 2) * w
-	s := &solver{b: b, w: w, off: [4]int32{int32(-w), 1, int32(w), -1},
-		masks: make([]uint8, n), queue: make([]int32, 0, n), queued: make([]bool, n), loop: loop}
-	for r := range b.h {
-		copy(s.masks[(r+1)*w+1:], b.masks[r*b.w:(r+1)*b.w])
-	}
-	if loop {
-		s.conn = make([]uint8, n)
-		s.end = make([]int32, n)
-		s.size = make([]int32, n)
-		for i := range s.end {
-			s.end[i], s.size[i] = int32(i), 1
-		}
-	}
-	for i, m := range s.masks {
-		if m != 0 {
-			s.push(int32(i))
-		}
-	}
-	return s
-}
-
-func (s *solver) push(i int32) {
-	if !s.queued[i] {
-		s.queue = append(s.queue, i)
-		s.queued[i] = true
-	}
-}
-
-// set stores a smaller mask for cell i and queues it and its neighbours that are traces.
-func (s *solver) set(i int32, m uint8) {
-	s.masks[i] = m
-	s.push(i)
-	for _, o := range s.off {
-		if s.masks[i+o] != 0 {
-			s.push(i + o)
-		}
-	}
-}
-
-// allow[d][n] is board.prune's rule as a table: the shapes a cell may keep when its neighbour in
-// direction d has the mask n.
-var allow [4][64]uint8
-
-func init() {
-	for d := range 4 {
-		back := with[opposite(d)]
-		for n := range 64 {
-			switch {
-			case uint8(n)&back == 0:
-				allow[d][n] = allShapes &^ with[d]
-			case uint8(n)&^back == 0:
-				allow[d][n] = with[d]
-			default:
-				allow[d][n] = allShapes
-			}
-		}
-	}
-}
-
-// mustGo[m] is the set of directions that every shape in m has.
-var mustGo [64]uint8
-
-func init() {
-	for m := range 64 {
-		for d := range 4 {
-			if uint8(m)&^with[d] == 0 {
-				mustGo[m] |= 1 << d
-			}
-		}
-	}
-}
-
-// prune is board.prune on the padded grid, without branches.
-func (s *solver) prune(i int32) uint8 {
-	return s.masks[i] & allow[0][s.masks[i+s.off[0]]] & allow[1][s.masks[i+1]] &
-		allow[2][s.masks[i+s.off[2]]] & allow[3][s.masks[i-1]]
-}
-
-// run empties the queue; false on a contradiction.
-func (s *solver) run() bool {
-	for len(s.queue) > 0 {
-		i := s.queue[len(s.queue)-1]
-		s.queue = s.queue[:len(s.queue)-1]
-		s.queued[i] = false
-		m := s.prune(i)
-		if m == 0 {
-			return false
-		}
-		if m != s.masks[i] {
-			s.set(i, m)
-		}
-		if !s.loop {
-			continue
-		}
-		// Directions every remaining shape has, and that are not joined yet.
-		for forced := mustGo[m] &^ s.conn[i]; forced != 0; forced &= forced - 1 {
-			if !s.join(i, bits.TrailingZeros8(forced)) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// join connects cell i to its neighbour in direction d (prune guarantees it is a trace).
-func (s *solver) join(i int32, d int) bool {
-	j := i + s.off[d]
-	s.conn[i] |= 1 << d
-	s.conn[j] |= 1 << opposite(d)
-	s.push(j)
-	a, c := s.end[i], s.end[j] // the far ends of the two chains
-	if a == j {
-		// Closes a loop: fine only through every trace. A guard: the short-loop rule below removes
-		// such an edge as soon as the chain's ends become neighbours, so it is not reached.
-		return int(s.size[i]) == s.b.traces
-	}
-	n := s.size[i] + s.size[j]
-	s.end[a], s.end[c] = c, a
-	s.size[a], s.size[c] = n, n
-	if int(n) == s.b.traces {
-		return true
-	}
-	for e, o := range s.off {
-		if a+o == c && s.conn[a]&(1<<e) == 0 { // a–c would close a short loop
-			ma, mc := s.masks[a]&^with[e], s.masks[c]&^with[opposite(e)]
-			if ma == 0 || mc == 0 {
-				return false
-			}
-			s.set(a, ma)
-			s.set(c, mc)
-		}
-	}
-	return true
-}
-
-// cost is board.cost on the padded grid.
-func (s *solver) cost() int {
-	total := 0
-	for i, m := range s.masks {
-		total += printTime(m, i/s.w-1, i%s.w-1)
-	}
-	return total
-}
-
-func (s *solver) clone() *solver {
-	t := *s
-	t.masks = slices.Clone(s.masks)
-	t.conn = slices.Clone(s.conn)
-	t.end = slices.Clone(s.end)
-	t.size = slices.Clone(s.size)
-	t.queue = slices.Clone(s.queue)
-	t.queued = slices.Clone(s.queued)
-	return &t
-}
-
-func solveFast(input string, loop bool) (int, error) {
-	b, err := parse(input)
-	if err != nil {
-		return 0, err
-	}
-	if loop && b.traces == 0 {
-		return 0, aoc.ErrNoAnswer
-	}
-	s := newSolver(b, loop)
-	if !loop {
-		if !s.run() {
-			return 0, aoc.ErrNoAnswer
-		}
-		return s.cost(), nil
-	}
-	found, total := s.search(0, 0)
-	if found != 1 {
-		return 0, aoc.ErrNoAnswer
-	}
-	return total, nil
-}
-
-// search is the fallback when propagation stalls (it does not on the real input): guess a shape
-// for an open cell on a copy, counting completions up to two.
-func (s *solver) search(found, total int) (int, int) {
-	if !s.run() {
-		return found, total
-	}
-	best, bestCount := int32(-1), 7
-	for i, m := range s.masks {
-		if c := bits.OnesCount8(m); c > 1 && c < bestCount {
-			best, bestCount = int32(i), c
-		}
-	}
-	if best < 0 {
-		if found == 0 {
-			total = s.cost()
-		}
-		return found + 1, total
-	}
-	for m := s.masks[best]; m != 0 && found < 2; m &= m - 1 {
-		t := s.clone()
-		t.set(best, m&-m)
-		found, total = t.search(found, total)
-	}
-	return found, total
 }

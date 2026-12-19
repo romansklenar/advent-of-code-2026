@@ -1,7 +1,6 @@
 package day09
 
 import (
-	"math/bits"
 	"math/rand/v2"
 	"strings"
 	"testing"
@@ -38,9 +37,9 @@ func TestEmptyBoards(t *testing.T) {
 	// Only obstructions: nothing to print in part one, no loop in part two.
 	partOne.Expect(t, "##\n##\n", 0)
 	partTwo.ExpectErr(t, "##\n##\n", aoc.ErrNoAnswer)
-	// No board at all: no answer (as on days 1–7 and 10).
+	// No board at all: nothing to print (an empty sum) and no loop.
 	for _, input := range []string{"", "\n\n", " \r\n"} {
-		partOne.ExpectErr(t, input, aoc.ErrNoAnswer)
+		partOne.Expect(t, input, 0)
 		partTwo.ExpectErr(t, input, aoc.ErrNoAnswer)
 	}
 }
@@ -191,17 +190,10 @@ func TestOptimisedMatchesNaiveOnRandomInputs(t *testing.T) {
 				t.Errorf("PartTwo(%q) = %d, the drawn loop costs %d", input, got, want)
 			}
 		}
-		// Count the boards where propagation alone leaves open cells, so we know the random set
-		// exercises the backtracking fallback.
-		b, _ := parse(input)
-		s := newSolver(b, true)
-		if s.run() {
-			for _, m := range s.masks {
-				if bits.OnesCount8(m) > 1 {
-					searched++
-					break
-				}
-			}
+		// Count the boards where propagation alone leaves unknown edges, so we know the random
+		// set exercises the depth-first search.
+		if b, ok, _ := parseEdges(input, true); ok && b.propagate() && b.choose() >= 0 {
+			searched++
 		}
 	}
 	if searched < 20 || answered < 20 {
