@@ -61,8 +61,8 @@ Benchmark one thing after another on a quiet machine and record the load average
   digits the virtual machine raises `SystemLimitError`; `Aoc.Part` turns that into `:unsupported`, so solutions ignore it.
 - No `rescue` in a solution. `Aoc.Text.to_number/1` has the only one, for speed.
 - Read words with `Aoc.Text.words/1` and `lines_of_words/1`, numbers with `to_number/1`, which also accepts a sign
-  (`+7`); other
-  text by matching on the binary. No regular expressions, no `String.split/1` or `String.trim/1`, which know Unicode.
+  (`+7`); other text by matching on the binary. No regular expressions, no `String.split/1` or `String.trim/1`, which
+  know Unicode.
 - `Map` and `MapSet` in the reference, also where other ports have an array. Their order is not defined: neither a
   result nor the amount of work may depend on it. Up to 32 keys a map happens to iterate in ascending order, which hides
   such a mistake: test with more.
