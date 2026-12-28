@@ -28,7 +28,7 @@ Adopted on 2026-12-19.
 | 2 | 2 | Closed form over the colour counts | Every port already did it |
 | 3 | 1 | A tree lookup by cell + sorted tree columns per row, pairs within a row | Portable; per-row bit masks are faster but need wide words |
 | 3 | 2 | The same lookup, a pruned search over the square's other corners | Masks with popcount are about 3× faster in Rust but need bignums in Ruby |
-| 4 | 1+2 | Try p = 1, 2, …, check each residue class against its first legible colour | Simplest; parsing dominates everywhere |
+| 4 | 1+2 | Try p = 1, 2, …, check each residue class against its first legible colour | Simplest; parsing is the larger share in Swift and Kotlin, but under a fifth in Ruby and Python |
 | 5 | 1 | Three levels with the default set, one shared `press` | Simple and exact |
 | 5 | 2 | BFS over 0..=9999 with a `bool` array | The puzzle bounds the domain, so the array is not a trick |
 | 6 | 1 | Row-by-row layout of the grid (Rattle: two searches from corners) + a full grid check, then the middle cell | Parsing is O(V + E) anyway; the same validation everywhere |
@@ -64,7 +64,8 @@ The algorithms agree; these edges of the contract still differ between the ports
 
 - **Which error kind:** for ambiguous day 6 anchors, a non-integer day 7 result, and contradictory
   or non-unique day 9 boards, Go and Ruby report "no answer" where Rattle reports "unsupported" or
-  "malformed". Swift, Kotlin and Python side with Go and Ruby.
+  "malformed". Swift, Kotlin and Python side with Go and Ruby. Contradictory lines on day 7 are "no answer" (nil) in Ruby
+  and malformed in Go, Swift, Kotlin and Python.
 - **Empty input:** day 3 gives 0 in Ruby and "no answer" elsewhere; day 6 is malformed in Rattle and
   "no answer" elsewhere; day 9 gives 0 in part one and "no answer" in part two in Go, Rattle,
   Swift, Kotlin and Python, but raises in Ruby and panics in Rust; day 12 raises in Ruby, is malformed in Go and "no
