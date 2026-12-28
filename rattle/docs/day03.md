@@ -1,7 +1,9 @@
 # Day 3: Foggy Forest (Rattle)
 
 Solution: [`day03/src/main.rt`](../day03/src/main.rt) · other languages:
-[Rust](../../rust/docs/day03.md), [Ruby](../../ruby/docs/day03.md), [Go](../../go/docs/day03.md)
+[Rust](../../rust/docs/day03.md), [Go](../../go/docs/day03.md), [Swift](../../swift/docs/day03.md),
+[Kotlin](../../kotlin/docs/day03.md), [Python](../../python/docs/day03.md),
+[Ruby](../../ruby/docs/day03.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

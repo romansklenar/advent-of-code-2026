@@ -1,7 +1,9 @@
 # Day 5: Rhythmic Factory (Rattle)
 
 Solution: [`day05/src/main.rt`](../day05/src/main.rt) · other languages:
-[Rust](../../rust/docs/day05.md), [Ruby](../../ruby/docs/day05.md), [Go](../../go/docs/day05.md)
+[Rust](../../rust/docs/day05.md), [Go](../../go/docs/day05.md), [Swift](../../swift/docs/day05.md),
+[Kotlin](../../kotlin/docs/day05.md), [Python](../../python/docs/day05.md),
+[Ruby](../../ruby/docs/day05.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

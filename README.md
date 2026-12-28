@@ -1,8 +1,8 @@
 # 🎄 Advent of Code 2026
 
-Solutions for [Advent of Code 2026](https://adventofcode.com/2026) (12 days, 24 stars) in six
+Solutions for [Advent of Code 2026](https://adventofcode.com/2026) (12 days, 24 stars) in seven
 languages, written as an experiment: the same puzzles solved from scratch in Rust, Ruby, Go, Rattle,
-Swift and Kotlin, to compare what the algorithm, the language and the compiler each contribute, and how AI
+Swift, Kotlin and Python, to compare what the algorithm, the language and the compiler each contribute, and how AI
 agents handle such a project.
 
 | Language | Directory | Notes |
@@ -13,6 +13,7 @@ agents handle such a project.
 | Rattle | [`rattle/`](./rattle/) | Re-solved from scratch in [Rattle](https://github.com/anthropics/rattle)'s Rust dialect; every day proved safe by the compiler, four days' answers proved correct; built on an x86-64 VM or under Rosetta. Notes in [`rattle/docs/`](./rattle/docs/) |
 | Swift | [`swift/`](./swift/) | Re-solved from scratch, standard library only; naive twins, Swift Testing, its own benchmark command. Notes in [`swift/docs/`](./swift/docs/) |
 | Kotlin | [`kotlin/`](./kotlin/) | Re-solved from scratch, common standard library only; the same sources on the JVM and as a Kotlin/Native program; naive twins, its own benchmark with a stated warm-up. Notes in [`kotlin/docs/`](./kotlin/docs/) |
+| Python | [`python/`](./python/) | Re-solved from scratch, standard library only, exact integers; naive twins, strict types, its own benchmark, with and without CPython's JIT. Notes in [`python/docs/`](./python/docs/) |
 
 All languages share [`data/`](./data/): the examples are committed, the personal inputs, puzzle
 texts and accepted answers are not (AoC asks people not to publish them).
@@ -24,6 +25,7 @@ cd go && make check && go run ./cmd/solve 1          # Go
 cd rattle && scripts/local.sh                        # Rattle (Docker; proofs: scripts/check.sh on the VM)
 cd swift && make check && make solve DAYS=1          # Swift
 cd kotlin && scripts/toolchain.sh && make check       # Kotlin (JDK and Gradle into kotlin/.toolchain, with mise)
+cd python && scripts/toolchain.sh && make check       # Python (Python, ruff and mypy into python/.toolchain, with mise)
 ```
 
 ## Why
@@ -48,17 +50,20 @@ cd kotlin && scripts/toolchain.sh && make check       # Kotlin (JDK and Gradle i
 6. **Kotlin sixth, a language on a virtual machine.** The code starts slowly and is compiled while it runs. The
    questions were what the warm-up costs, how fast it gets, and what the same sources do as an ahead-of-time
    compiled Kotlin/Native program.
+7. **Python seventh, the language most people solve these puzzles in.** Interpreted, with exact integers and a large
+   standard library. The questions were how far good library functions carry an interpreter, and what the experimental
+   JIT of CPython adds.
 
 The questions behind it: **how much do the algorithm, the language and the compiler each
 matter? What does each language cost in code, speed and effort? And how well do AI agents
-handle such a project when they write the code under strict rules?** All six ports were
+handle such a project when they write the code under strict rules?** All seven ports were
 written by AI agents (Claude Code), with a human deciding, reviewing and setting the rules.
 
 ## How
 
 The same rules applied to every port:
 
-- **From scratch, not translated.** Each Ruby, Go, Rattle, Swift and Kotlin agent first had to reach the
+- **From scratch, not translated.** Each Ruby, Go, Rattle, Swift, Kotlin and Python agent first had to reach the
   accepted answers with its own solution, never reading the other ports' code. Each language
   therefore found its own algorithms, and the solutions check one another. (The shared reference
   algorithms came later, on purpose, for the same-algorithm benchmark.)
@@ -67,7 +72,7 @@ The same rules applied to every port:
   the oracle. Tests and benchmarks check that they agree, also on seeded random inputs. CI runs
   these checks on the examples.
 - **An accepted-answers check per language** (`rust/tests/answers.rs`,
-  `ruby/test/answers_test.rb`, Go's `TestAcceptedAnswers`, Swift's `AnswersTests.swift`, Kotlin's `acceptedAnswers`, Rattle's `scripts/local.sh` and
+  `ruby/test/answers_test.rb`, Go's `TestAcceptedAnswers`, Swift's `AnswersTests.swift`, Kotlin's `acceptedAnswers`, Python's `test_accepted_answers`, Rattle's `scripts/local.sh` and
   `scripts/check.sh`). It re-runs every part on the private input against the gitignored
   `data/answers.txt`, so no refactoring can silently change an answer.
 - **Measure, don't guess.** Every optimisation is recorded with before/after numbers, rejected
@@ -99,16 +104,19 @@ default hashes with SipHash); with each language's best, Rust, Go, Rattle and Ko
 keeps up on the days that compute and falls behind on the days that mostly read text. Kotlin needs seconds to warm up and
 is then close to Swift; as a native program it starts in 2 ms instead of 71, but computes 2.6× slower.
 
+Python is not in the tables yet: it will be measured on the VM together with the next ports. Provisional numbers are in
+[`python/docs/lessons.md`](python/docs/lessons.md).
+
 ## Outputs
 
 | What | Where |
 |---|---|
-| Solutions, tests, benchmarks | [`rust/`](rust/), [`ruby/`](ruby/), [`go/`](go/), [`rattle/`](rattle/), [`swift/`](swift/), [`kotlin/`](kotlin/) |
-| Per-day notes: the task in our own words, algorithm, measurements, rejected attempts | `rust/docs/dayNN.md`, `ruby/docs/dayNN.md`, `go/docs/dayNN.md`, `rattle/docs/dayNN.md`, `swift/docs/dayNN.md`, `kotlin/docs/dayNN.md` |
-| Lessons per language | [`rust/docs/lessons.md`](rust/docs/lessons.md), [`ruby/docs/lessons.md`](ruby/docs/lessons.md), [`go/docs/lessons.md`](go/docs/lessons.md), [`rattle/docs/lessons.md`](rattle/docs/lessons.md), [`swift/docs/lessons.md`](swift/docs/lessons.md), [`kotlin/docs/lessons.md`](kotlin/docs/lessons.md) |
+| Solutions, tests, benchmarks | [`rust/`](rust/), [`ruby/`](ruby/), [`go/`](go/), [`rattle/`](rattle/), [`swift/`](swift/), [`kotlin/`](kotlin/), [`python/`](python/) |
+| Per-day notes: the task in our own words, algorithm, measurements, rejected attempts | `rust/docs/dayNN.md`, `ruby/docs/dayNN.md`, `go/docs/dayNN.md`, `rattle/docs/dayNN.md`, `swift/docs/dayNN.md`, `kotlin/docs/dayNN.md`, `python/docs/dayNN.md` |
+| Lessons per language | [`rust/docs/lessons.md`](rust/docs/lessons.md), [`ruby/docs/lessons.md`](ruby/docs/lessons.md), [`go/docs/lessons.md`](go/docs/lessons.md), [`rattle/docs/lessons.md`](rattle/docs/lessons.md), [`swift/docs/lessons.md`](swift/docs/lessons.md), [`kotlin/docs/lessons.md`](kotlin/docs/lessons.md), [`python/docs/lessons.md`](python/docs/lessons.md) |
 | Reference algorithm per day | [`docs/algorithms.md`](docs/algorithms.md) (what every port's `part_one`/`part_two` implements) |
 | Benchmark tables | [`docs/benchmarks.md`](docs/benchmarks.md) (same algorithm and best per language, on one machine) |
-| Comparison with community solutions | [`ruby/docs/community.md`](ruby/docs/community.md), [`go/docs/community.md`](go/docs/community.md), [`swift/docs/community.md`](swift/docs/community.md), [`kotlin/docs/community.md`](kotlin/docs/community.md), [`rust/docs/lessons.md`](rust/docs/lessons.md) §6 (a human Rust expert) |
+| Comparison with community solutions | [`ruby/docs/community.md`](ruby/docs/community.md), [`go/docs/community.md`](go/docs/community.md), [`swift/docs/community.md`](swift/docs/community.md), [`kotlin/docs/community.md`](kotlin/docs/community.md), [`python/docs/community.md`](python/docs/community.md), [`rust/docs/lessons.md`](rust/docs/lessons.md) §6 (a human Rust expert) |
 | Rules for contributors and agents | [`AGENTS.md`](AGENTS.md) |
 | How to add another language, step by step | [`docs/adding-a-language.md`](docs/adding-a-language.md) |
 
@@ -119,4 +127,4 @@ is then close to Swift; as a native program it starts in 2 ms instead of 71, but
 - The same-algorithm table compares languages on one algorithm per day; the best-per-language
   table compares complete solutions, algorithms included.
 - Defaults count: the default hash maps differ (Rattle's uses a fixed seed, Rust's SipHash resists
-  crafted keys), and Ruby computes with exact integers where the others use checked 64-bit ones.
+  crafted keys), and Ruby and Python compute with exact integers where the others use checked 64-bit ones.

@@ -1,7 +1,9 @@
 # Day 9: Peaceful Parlor (Rattle)
 
 Solution: [`day09/src/main.rt`](../day09/src/main.rt) · other languages:
-[Rust](../../rust/docs/day09.md), [Ruby](../../ruby/docs/day09.md), [Go](../../go/docs/day09.md)
+[Rust](../../rust/docs/day09.md), [Go](../../go/docs/day09.md), [Swift](../../swift/docs/day09.md),
+[Kotlin](../../kotlin/docs/day09.md), [Python](../../python/docs/day09.md),
+[Ruby](../../ruby/docs/day09.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

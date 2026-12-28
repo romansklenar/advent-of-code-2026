@@ -2,8 +2,9 @@
 
 Solution: [`Day03.swift`](../Sources/AdventOfCode/Day03/Day03.swift) · tests:
 [`Day03Tests.swift`](../Tests/AdventOfCodeTests/Day03Tests.swift) · other languages:
-[Rust](../../rust/docs/day03.md), [Go](../../go/docs/day03.md), [Ruby](../../ruby/docs/day03.md),
-[Rattle](../../rattle/docs/day03.md)
+[Rust](../../rust/docs/day03.md), [Go](../../go/docs/day03.md),
+[Kotlin](../../kotlin/docs/day03.md), [Python](../../python/docs/day03.md),
+[Ruby](../../ruby/docs/day03.md), [Rattle](../../rattle/docs/day03.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

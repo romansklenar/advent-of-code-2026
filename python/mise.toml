@@ -1,0 +1,6 @@
+# Installed by scripts/toolchain.sh into python/.toolchain/ (gitignored), not into the system.
+[tools]
+python = "3.15.3"
+
+[settings]
+python.compile = false

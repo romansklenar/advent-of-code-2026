@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the benchmark VM (Ubuntu 24.04, after vm-setup.sh): installs every language's toolchain
-# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Ruby 4.1.0 (YJIT) with mise, Rust stable
+# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Python 3.15.3, Ruby 4.1.0 (YJIT) with mise, Rust stable
 # (rustup is there already), and Spinel at the commit the Ruby port's CI uses. Writes ~/BENCH-READY or
 # ~/BENCH-FAILED.
 set -euxo pipefail
@@ -13,6 +13,9 @@ JDK_VERSION=25.0.5.1_2
 JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
 GRADLE_VERSION=9.8.1
 GRADLE_SHA256=dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f
+PYTHON_VERSION=3.15.3
+PYTHON_BUILD=20261215
+PYTHON_SHA256=8b24d2ebd7326059c68fabc9101526523421fc54b3a56e89e77b113111677da5
 rm -f ~/BENCH-READY ~/BENCH-FAILED
 trap 'echo "exit $?" > ~/BENCH-FAILED' ERR
 export DEBIAN_FRONTEND=noninteractive
@@ -51,6 +54,15 @@ if [ ! -x "/opt/gradle-$GRADLE_VERSION/bin/gradle" ]; then
   sudo python3 -m zipfile -e /tmp/gradle.zip /opt && sudo chmod +x "/opt/gradle-$GRADLE_VERSION/bin/gradle"
   rm /tmp/gradle.zip
 fi
+# Python: the build that mise installs too (PGO and LTO, the JIT built in but off)
+if [ ! -x /opt/python/bin/python3 ]; then
+  curl -fsSL -o /tmp/python.tgz \
+    "https://github.com/astral-sh/python-build-standalone/releases/download/$PYTHON_BUILD/cpython-$PYTHON_VERSION+$PYTHON_BUILD-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+  echo "$PYTHON_SHA256  /tmp/python.tgz" | sha256sum -c -
+  sudo mkdir -p /opt/python && sudo tar -C /opt/python --strip-components=1 -xzf /tmp/python.tgz
+  rm /tmp/python.tgz
+fi
+PYTHON_JIT=1 /opt/python/bin/python3 -c 'import sys; print(sys.version); assert sys._jit.is_enabled()'
 # Rust (stable, for the Rust port and Ruby's YJIT)
 . ~/.cargo/env
 rustup toolchain install stable --profile minimal

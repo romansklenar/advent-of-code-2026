@@ -2,7 +2,9 @@
 
 Solution: [`day05/day05.go`](../day05/day05.go) · tests and benchmarks:
 [`day05/day05_test.go`](../day05/day05_test.go) · other languages:
-[Rust](../../rust/docs/day05.md), [Ruby](../../ruby/docs/day05.md)
+[Rust](../../rust/docs/day05.md), [Swift](../../swift/docs/day05.md),
+[Kotlin](../../kotlin/docs/day05.md), [Python](../../python/docs/day05.md),
+[Ruby](../../ruby/docs/day05.md), [Rattle](../../rattle/docs/day05.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -10,7 +12,7 @@ Solution: [`day05/day05.go`](../day05/day05.go) · tests and benchmarks:
 
 A display shows a number, starting at 0. The input is one row of buttons in square brackets:
 `[A]` appends the digits of A (on a display showing 0 it replaces the 0), `[*A]` multiplies,
-`[/A]` divides rounding down, `[A->B]` replaces every digit A by B in the decimal display (leading
+`[/A]` divides rounding down, `[A->B]` replaces the digits A by B wherever they occur in the decimal display (leading
 zeros disappear, `[1->0]` on 101 gives 0), `[oct]` shows the octal digits of the value as a decimal
 number, `[bksp]` drops the last digit (one digit left gives 0). Part one: the sum of the distinct
 values reachable in at most three presses, 0 included. Part two: the sum of every value reachable
