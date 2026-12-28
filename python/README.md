@@ -56,8 +56,9 @@ Benchmark one thing after another on a quiet machine and record the load average
 - **Integers are exact**, as in the Ruby port: where the other ports refuse what leaves 64 bits, Python goes on. No floats:
   `//` and `math.isqrt`, not `/` and `sqrt`; exact fractions are `fractions.Fraction`.
 - Read words with `words` and `lines_of_words` and numbers with `to_number` (`aoc/text.py`), which also accepts a sign
-  (`+7`); maps line by line with `split("\n")`. Not with `split()`, `splitlines()`, `strip()` or `int()` on text from
-  the input: they know the blanks and digits of every script, and `int` reads `1_000`.
+  (`+7`); rows of a map
+  that may hold no blanks also with `words`, other maps line by line with `split("\n")`. Not with `split()`, `splitlines()`, `strip()` or `int()` on text from
+  the input: they know the blanks and digits of every script, and `int` reads `1_000`. Day 2 has a rule of its own, the same in every port.
 - Nothing depends on the order of a set, which for strings changes with every run. Dicts keep the order of insertion.
 - No recursion whose depth grows with the input: Python stops at about 1000 calls.
 - Annotate everything (`mypy --strict`); no `Any`, `cast` or `type: ignore` in a solution.

@@ -1,12 +1,15 @@
 import io
+import subprocess
+import sys
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from aoc import bench, data
 from aoc.__main__ import main
 from aoc.errors import AocError, Malformed, NoAnswer, Unsupported
-from aoc.puzzle import Day, Part
+from aoc.puzzle import DAY_NUMBERS, Day, Part, load_day
 from aoc.text import lines_of_words, require_only, to_number, words
 from tests import support
 
@@ -107,3 +110,14 @@ class CommandTest(unittest.TestCase):
         self.assertFalse(self.bench_check(failing(no_answer), failing(no_answer), real=True))
         self.assertTrue(self.bench_check(failing(no_answer), failing(no_answer), real=False))
         self.assertFalse(self.bench_check(failing(KeyError()), failing(KeyError()), real=False))
+
+
+class RegistryTest(unittest.TestCase):
+    def test_every_day_has_both_parts_except_the_last(self) -> None:
+        self.assertEqual([len(load_day(number).parts) for number in DAY_NUMBERS], [2] * 11 + [1])
+        self.assertEqual([load_day(number).number for number in DAY_NUMBERS], list(DAY_NUMBERS))
+
+    def test_every_module_can_be_imported_first(self) -> None:
+        """A day and its best version import each other."""
+        for path in Path(bench.__file__).parent.glob("day*_best.py"):
+            subprocess.run([sys.executable, "-c", f"import aoc.{path.stem}"], check=True)
