@@ -38,13 +38,11 @@ Blank lines, blanks around a line and `\r\n` do not matter.
 - **The check:** four doors describe a block only if no other opening on its border leads to one more opening. The
   reference walks everything that can be reached from each such opening and refuses the input if it gets out again. Dead
   ends are fine. No union-find is needed, as such a walk stops at the first way out (as in Kotlin).
-- **Best:** the same blocks and the same contract, almost 7 times faster, with two changes:
-  - all the ways through the inner blocks of a block are in one flat list with one entry per door. An entry holds only
-    the ways that exist, and a way already includes the step to the next block, so the search meets half as many doors;
-  - doors wait in a plain queue instead of a heap. A door waits again when a shorter way to it turns up.
+- **Best:** the same blocks, search and contract, about 4 times faster. All the ways through the inner blocks of a block
+  are in one flat list with one entry per door. An entry holds only the ways that exist, and a way already includes the
+  step to the next block, so the search meets half as many doors.
 
-Cost of the reference: levels × rooms × three searches over 4n² doors, each with a heap. The queue has a worse bound
-(doors × ways between them); the mazes of the puzzle have few loops.
+Cost of both: levels × rooms × three searches over 4n² doors, each with a heap.
 
 ## What Python brought
 
@@ -55,7 +53,7 @@ Cost of the reference: levels × rooms × three searches over 4n² doors, each w
 - **`heapq`** saves the heap that Go, Swift, Kotlin and Ruby write by hand.
 - **`dict.fromkeys("".join(…))`** lists the different names in the order of the text; a set would change its order with
   every run.
-- **A `for` loop over a list that grows** is the whole queue of the best version. For a list this is well defined.
+- **A `for` loop over a list that grows** is the whole queue of the naive version. For a list this is well defined.
 - **`lazy from … import` (new in 3.15)** lets the best version take the parser from `day12.py`, which itself imports the
   best version. The name is only looked up at the first use, so neither module has to come first.
 - **The generator `_ways`** serves both the check and Dijkstra, and reads well, but every door costs a resumed generator
@@ -71,11 +69,10 @@ load average 6.2 to 7.0 (other agents working), so **provisional**:
 | naive | refuses | | |
 | **reference** | **214–225 ms** | | 213–236 ms |
 | a queue in place of the heap, nothing else | 165–170 ms | 1.3× faster | 166–171 ms |
-| flat lists, with `heapq` | 51–53 ms | 4.2× faster | 50–52 ms |
-| **best:** flat lists and a queue | **31–33 ms** | **6.8× faster** | 31–32 ms |
+| **best:** flat lists, with `heapq` | **51–53 ms** | **4.2× faster** | 50–52 ms |
+| flat lists and a queue | 31–33 ms | 6.8× faster | 31–32 ms |
 
-As in Kotlin, the queue alone brings little; most of the gain comes from the flat lists. The final code, two rounds
-under a load average of 11 to 12: 215–217 ms and 31 ms.
+**Best** is the third line. As in Kotlin, a queue alone brings little; most of the gain comes from the flat lists.
 
 In a profile of the reference (cProfile, which slows down small calls) nearly all the time is in Dijkstra: its loop, the
 generator and the heap.
@@ -83,7 +80,10 @@ generator and the heap.
 ## Rejected attempts
 
 - **Only the queue** in the reference: not twice as fast, and no longer the shared algorithm.
-- **Flat lists with `heapq`:** 1.6 times slower than the queue and no shorter.
+- **Flat lists and a plain queue,** in which a door waits again when a shorter way to it turns up, was the first best
+  version, 1.6 times faster than the heap on the real input. But its bound is worse (doors × ways between them), and the
+  review built rooms that reach it, with short expensive ways beside long cheap ones: 26 s and 948 MB for 82 kB of input,
+  where the reference took 0.9 s. With the heap best takes 0.5 s and 40 MB there.
 
 Not tried: keeping the layout of a block from one level to the next, as the same doors are mostly connected on every
 level; joining corridors and cutting dead ends before the search, as Swift's notes suggest. Both need more code and a
@@ -99,7 +99,6 @@ expansions, with a check that answers, `NoAnswer` and `Unsupported` all occur mo
 
 Checked by breaking the code:
 
-- a door never waits again in the queue: only the random schematics fail, not the real input;
 - no check of the openings, in either version: its own test and the random schematics fail;
 - a step between blocks that costs two, or one search too few: the example and several other tests fail;
 - the heap used as a stack: the random schematics and the real input fail;

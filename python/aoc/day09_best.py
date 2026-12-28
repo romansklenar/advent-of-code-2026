@@ -22,7 +22,7 @@ lazy from aoc.day09 import (
 MAX_ROUNDS = 200
 
 
-class _Sides(NamedTuple):
+class Sides(NamedTuple):
     """Two maps: of the tiles with this property on the side below, and on the side to the right. The other two
     sides of a tile belong to its neighbours."""
 
@@ -37,7 +37,7 @@ class _Sides(NamedTuple):
 def part_one_best(text: str) -> int:
     tiles, width = parse(text)
     traces = _map(tiles, ALL_SIDES)
-    deduced = _deduce(traces, width, _Sides(0, 0), _possible(tiles, width), iter(range(MAX_ROUNDS)))
+    deduced = _deduce(traces, width, Sides(0, 0), _possible(tiles, width), iter(range(MAX_ROUNDS)))
     if deduced is None:
         return part_one(text)
     return _print_time(deduced[0], len(tiles) // width, width)
@@ -48,10 +48,10 @@ def part_two_best(text: str) -> int:
     search."""
     tiles, width = parse(text)
     traces = _map(tiles, ALL_SIDES)
-    joined, possible = _Sides(0, 0), _possible(tiles, width)
+    joined, possible = Sides(0, 0), _possible(tiles, width)
     missing = traces.bit_count()  # joins until the circuit is complete
     other_end: dict[int, int] = {}  # of each path of joined traces
-    rounds = iter(range(MAX_ROUNDS))
+    rounds = iter(range(MAX_ROUNDS))  # one iterator, so that all calls of _deduce share the limit
     while deduced := _deduce(traces, width, joined, possible, rounds):
         before = joined
         joined, possible = deduced
@@ -69,11 +69,11 @@ def part_two_best(text: str) -> int:
                 raise NoAnswer("no traces")
             return _print_time(joined, len(tiles) // width, width)
         # A path that is still open here lacks some traces, so its ends must not be joined to each other.
-        closing = _Sides(
+        closing = Sides(
             sum(1 << first for first, last in other_end.items() if last == first + width),
             sum(1 << first for first, last in other_end.items() if last == first + 1),
         )
-        still_possible = _Sides(
+        still_possible = Sides(
             possible.down & (joined.down | ~closing.down), possible.right & (joined.right | ~closing.right)
         )
         if still_possible == possible:
@@ -83,8 +83,8 @@ def part_two_best(text: str) -> int:
 
 
 def _deduce(
-    traces: int, width: int, joined: _Sides, possible: _Sides, rounds: Iterator[int]
-) -> tuple[_Sides, _Sides] | None:
+    traces: int, width: int, joined: Sides, possible: Sides, rounds: Iterator[int]
+) -> tuple[Sides, Sides] | None:
     """A trace with only two possible sides has both joined; one with two sides joined has no others.
 
     None when the rounds run out: each costs a whole board, however little it decides, so a long chain of deductions
@@ -94,14 +94,14 @@ def _deduce(
         if at_least_two != traces:
             raise NoAnswer("a trace connects to fewer than two neighbours")
         only_two = at_least_two & ~_three_of(*possible.around(width))
-        now_joined = _Sides(
+        now_joined = Sides(
             joined.down | possible.down & (only_two | only_two >> width),
             joined.right | possible.right & (only_two | only_two >> 1),
         )
         if _three_of(*now_joined.around(width)):
             raise NoAnswer("a trace connects to more than two neighbours")
         full = _two_of(*now_joined.around(width))
-        now_possible = _Sides(
+        now_possible = Sides(
             now_joined.down | possible.down & ~(full | full >> width),
             now_joined.right | possible.right & ~(full | full >> 1),
         )
@@ -120,9 +120,9 @@ def _three_of(a: int, b: int, c: int, d: int) -> int:
     return a & b & (c | d) | (a | b) & c & d
 
 
-def _possible(tiles: str, width: int) -> _Sides:
+def _possible(tiles: str, width: int) -> Sides:
     """A side is possible when both neighbours may connect there."""
-    return _Sides(
+    return Sides(
         _map(tiles, DOWN) & _map(tiles, UP) >> width,
         _map(tiles, RIGHT) & _map(tiles, LEFT) >> 1,
     )
@@ -142,7 +142,7 @@ def _tiles(tile_map: int) -> Iterator[int]:
         tile = digits.find("1", tile + 1)
 
 
-def _print_time(joined: _Sides, height: int, width: int) -> int:
+def _print_time(joined: Sides, height: int, width: int) -> int:
     """Adds up the position factors bit by bit: for each binary digit of the row and of the column, it counts the
     traces that have the digit."""
     up, right, down, left = joined.around(width)

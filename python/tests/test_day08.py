@@ -2,11 +2,9 @@ import random
 import time
 
 from aoc import data
-from aoc.day08 import DAY, letter_at
+from aoc.day08 import DAY, SHIFT, letter_at
 from aoc.errors import Malformed, NoAnswer, Unsupported
 from tests import support
-
-PART_TWO_SHIFT = 10**14
 
 
 def notes(seed: str, start: int | str, length: int | str) -> str:
@@ -45,7 +43,7 @@ class Day08Test(support.DayTest):
         seed = "abcdefg"
         for step in (14_142_136, 14_500_000):
             last = len(seed) + step * (step + 1) // 2
-            self.expect_agreement(2, notes(seed, last - PART_TWO_SHIFT - 3, 8))
+            self.expect_agreement(2, notes(seed, last - SHIFT - 3, 8))
 
     def test_positions_beyond_64_bits(self) -> None:
         # The letters around the end of a step mirror the ones it copied, 2 * step - 1 back to step.
@@ -56,7 +54,7 @@ class Day08Test(support.DayTest):
             next_copied = "".join(letter_at(position, seed) for position in range(2 * step + 1, 2 * step - 2, -1))
             text = notes(seed, last - 4, 8)
             self.expect(1, text, copied + next_copied, naive_may_refuse=True)
-            text = notes(seed, last - 4 - PART_TWO_SHIFT, 8)
+            text = notes(seed, last - 4 - SHIFT, 8)
             self.expect(2, text, copied + next_copied, naive_may_refuse=True)
 
     def test_seed_of_one_letter(self) -> None:
@@ -129,7 +127,7 @@ class Day08Test(support.DayTest):
             seed = "".join(rng.choices("abcdefgh", k=rng.randint(1, 8)))
             text = notes(seed, rng.randint(1, 3000), rng.randint(0, 40))
             self.expect_agreement(1, text)
-            outcomes.add(type(DAY.parts[0].reference.outcome(text)))
+            outcomes.add(type(self.outcome(1, text)))
             if count % 25 == 0:
                 self.expect_agreement(2, notes(seed, rng.randint(1, 10**13), rng.randint(0, 40)))
         self.assertEqual(outcomes, {str, NoAnswer})

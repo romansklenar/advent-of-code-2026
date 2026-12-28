@@ -18,6 +18,7 @@ are solved together. Errors:
 
 - a line of another form, a name not in the capital letters A to Z, or lines that contradict each other, also far from
   the wanted location or when that one is missing: `Malformed`;
+- a location that comes to depend on more than 100 others: `Unsupported` (see Measurements);
 - a wanted location that is missing (also in an empty input), not uniquely determined, or not at whole coordinates:
   `NoAnswer`.
 
@@ -79,6 +80,11 @@ average 10 to 11:
 | 20 000 | refuses | 104 ms |
 | 40 000 | refuses | 203 ms |
 
+**Dense systems.** When most lines are `between` two random locations, every solution mentions many others, and the
+numerators and denominators grow, as nothing limits them. Without a limit 400 such lines took 1.3 s and 800 lines 17.5 s
+(at most 75 and 153 locations in one equation). So the reference refuses beyond 100, at once in these cases. The real
+input stays far below. The ports with 64-bit fractions refuse such systems when a number no longer fits.
+
 ## Rejected attempts
 
 - **Everything in `Fraction`** would need no mixed type, but each operation makes a new object and reduces it.
@@ -92,7 +98,7 @@ Not tried: integer rows with a common denominator, which would avoid `Fraction` 
 `make test FILTER=day07`: both examples (`07-2.txt` is our own; the puzzle has none for part two); lines read
 backwards; locations that refer to each other, also with thirds; halves on the way and as a result; a location twice
 in a line; missing and undetermined locations; repeated lines that agree or contradict each other; blanks, `\r\n` and
-signs; malformed lines; numbers beyond 64 bits; chains of 10 000 links forwards, in the stale order above, shuffled, with
+signs; malformed lines; numbers beyond 64 bits; dense systems below and beyond the limit; chains of 10 000 links forwards, in the stale order above, shuffled, with
 the repeated line and with a false one (reference only); 1500 seeded random maps, some with a false line, on which both
 versions agree and any answer without a false line must be the place the lines were made from; the accepted answers.
 

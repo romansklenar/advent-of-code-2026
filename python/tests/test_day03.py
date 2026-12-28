@@ -58,7 +58,7 @@ class Day03Test(support.DayTest):
         self.expect(support.BOTH, "\r\n ##\r\n\n\t## \r\n", 1)
 
     def test_malformed_maps(self) -> None:
-        for text in ("##\n#", "#\n##", "##\n##\n.", "##\n#x", "##\n#\u00a0", "##\n#＃"):
+        for text in ("##\n#", "#\n##", "##\n##\n.", "##\n#x", "##\n#\u00a0", "##\n#＃", "##\u00a0##"):
             self.expect_error(support.BOTH, text, Malformed)
 
     def test_random_maps(self) -> None:
@@ -73,7 +73,7 @@ class Day03Test(support.DayTest):
             if rng.random() < 0.1:
                 text = text[1:]  # a shorter first row, or none
             self.expect_agreement(support.BOTH, text)
-            parallel, any_rotation = (part.reference.outcome(text) for part in DAY.parts)
+            parallel, any_rotation = (self.outcome(part, text) for part in support.BOTH)
             outcomes.add(type(any_rotation))
             tilted_only += isinstance(parallel, str) and parallel != any_rotation
         self.assertEqual(outcomes, {str, NoAnswer, Malformed})

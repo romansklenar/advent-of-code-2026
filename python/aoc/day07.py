@@ -19,6 +19,10 @@ type Row = dict[str, Fraction]
 
 AXES = ("x", "y")  # in lower case, so no location has such a name
 ZERO = Fraction()
+MOST_TERMS = 100
+"""The reference gives up when a solution mentions more locations: such systems take cubic time, and their numbers
+grow."""
+NAIVE_LINES = 2000
 
 
 def part_one_naive(text: str) -> str:
@@ -29,15 +33,16 @@ def part_two_naive(text: str) -> str:
     return _locate_naive(text, "X")
 
 
-def _locate_naive(text: str, wanted: str, max_lines: int = 2000) -> str:
+def _locate_naive(text: str, wanted: str) -> str:
     """Textbook Gauss-Jordan elimination: a newly solved location disappears from all the earlier rows at once."""
-    if text.count("\n") >= max_lines:
-        raise Unsupported(f"more than {max_lines} lines")
+    if text.count("\n") >= NAIVE_LINES:
+        raise Unsupported(f"more than {NAIVE_LINES} lines")
     rows: dict[str, Row] = {}  # each equals zero and has the factor 1 at the location it is solved for
     for equation in _parse(text):
         row = {name: Fraction(factor) for name, factor in equation.items()}
-        for name in [name for name in equation if name in rows]:
-            row = _eliminate(name, row, rows[name])
+        for name in equation:
+            if name in rows:
+                row = _eliminate(name, row, rows[name])
         unsolved = [name for name in row if name not in AXES]
         if unsolved:
             new = unsolved[0]
@@ -78,6 +83,8 @@ def _locate(text: str, wanted: str) -> str:
             # Dividing by 1 or -1 keeps integers integers, and those are much faster than fractions.
             name = next((name for name in unsolved if abs(equation[name]) == 1), unsolved[0])
             solutions[name] = _solve_for(name, equation)
+            if len(equation) > MOST_TERMS:
+                raise Unsupported(f"a location depends on more than {MOST_TERMS} others")
         elif equation:
             raise Malformed("the instructions contradict each other")
     location: Terms = {wanted: 1}

@@ -8,12 +8,13 @@ from aoc.errors import Malformed, Unsupported
 from aoc.puzzle import Day, Part
 from aoc.text import lines_of_words, to_number
 
-_ITEM = 2026
+ITEM = 2026
+NAIVE_RANGES = 200_000
 
-type _Pairs = list[tuple[int, int]]
+type Pairs = list[tuple[int, int]]
 
 
-class _Instruction(NamedTuple):
+class Instruction(NamedTuple):
     """`acc = number - acc` if it mirrors, else `acc = acc + number`."""
 
     mirrors: bool
@@ -21,11 +22,20 @@ class _Instruction(NamedTuple):
     relation: str = ""  # "<" or ">"; empty when the instruction always runs
     limit: int = 0
 
+    def applies_to(self, acc: int) -> bool:
+        match self.relation:
+            case "<":
+                return acc < self.limit
+            case ">":
+                return acc > self.limit
+            case _:
+                return True
 
-def part_two_naive(text: str, max_ranges: int = 200_000) -> int:
+
+def part_two_naive(text: str, max_ranges: int = NAIVE_RANGES) -> int:
     """Goes backwards: which values does the rest of the program turn into the item number? They are kept as sorted
     ranges `(low, high)` with gaps between them. An instruction can double their number, hence the limit."""
-    ranges = [(_ITEM, _ITEM)]
+    ranges = [(ITEM, ITEM)]
     for mirrors, number, relation, limit in reversed(_parse(text)):
         before = []
         for low, high in ranges:
@@ -45,10 +55,10 @@ def part_two_naive(text: str, max_ranges: int = 200_000) -> int:
 
 
 def part_one(text: str) -> int:
-    acc = _ITEM
-    for mirrors, number, relation, limit in _parse(text):
-        if not relation or (acc < limit if relation == "<" else acc > limit):
-            acc = number - acc if mirrors else acc + number
+    acc = ITEM
+    for instruction in _parse(text):
+        if instruction.applies_to(acc):
+            acc = instruction.number - acc if instruction.mirrors else acc + instruction.number
     return acc
 
 
@@ -57,18 +67,18 @@ def part_two(text: str) -> int:
     changes `(at, by)`, "from the value `at` upwards, `by` more starts"."""
     program = _parse(text)
     # No instruction changes the distance from 0 by more than its number, so no start farther away can end at the item.
-    reach = _ITEM + sum(abs(instruction.number) for instruction in program)
+    reach = ITEM + sum(abs(instruction.number) for instruction in program)
     changes = [(-reach, 1), (reach + 1, -1)]
     for mirrors, number, relation, limit in program:
         moving, resting = _split(changes, relation, limit)
         # In a mirror a rise between at - 1 and at becomes a drop between number - at and the value after it.
         changes = resting + [(number - at + 1, -by) if mirrors else (at + number, by) for at, by in moving]
-    return sum(by for at, by in changes if at <= _ITEM)
+    return sum(by for at, by in changes if at <= ITEM)
 
 
-def _joined(ranges: _Pairs) -> _Pairs:
+def _joined(ranges: Pairs) -> Pairs:
     """Sorts the ranges, which never overlap, drops the empty ones and joins those without a gap between them."""
-    joined: _Pairs = []
+    joined: Pairs = []
     for low, high in sorted(ranges):
         if low > high:
             continue
@@ -79,7 +89,7 @@ def _joined(ranges: _Pairs) -> _Pairs:
     return joined
 
 
-def _split(changes: _Pairs, relation: str, limit: int) -> tuple[_Pairs, _Pairs]:
+def _split(changes: Pairs, relation: str, limit: int) -> tuple[Pairs, Pairs]:
     """The changes among the values for which the condition holds, and among the others."""
     if not relation:
         return changes, []
@@ -93,11 +103,11 @@ def _split(changes: _Pairs, relation: str, limit: int) -> tuple[_Pairs, _Pairs]:
     return (below, above) if relation == "<" else (above, below)
 
 
-def _parse(text: str) -> list[_Instruction]:
+def _parse(text: str) -> list[Instruction]:
     return [_parse_instruction(line) for line in lines_of_words(text)]
 
 
-def _parse_instruction(line: list[str]) -> _Instruction:
+def _parse_instruction(line: list[str]) -> Instruction:
     match line:
         case ["acc", "=", "acc", "+", number, *condition]:
             mirrors = False
@@ -107,9 +117,9 @@ def _parse_instruction(line: list[str]) -> _Instruction:
             raise Malformed(f"not an instruction: {' '.join(line)[:60]!r}")
     match condition:
         case []:
-            return _Instruction(mirrors, to_number(number))
+            return Instruction(mirrors, to_number(number))
         case ["if", "acc", "<" | ">" as relation, limit]:
-            return _Instruction(mirrors, to_number(number), relation, to_number(limit))
+            return Instruction(mirrors, to_number(number), relation, to_number(limit))
         case _:
             raise Malformed(f"not a condition: {' '.join(condition)[:60]!r}")
 

@@ -20,6 +20,30 @@ def schematic(**rooms: tuple[str, str]) -> str:
     )
 
 
+def random_schematic(rng: random.Random, size: int) -> str:
+    """Mostly open rooms, so that there are many loops, or winding ones, so that a way through few of them can be longer
+    than one through many. On the border only the middle of a side is open or has a room
+    other than the closed one, with a few exceptions."""
+    names = "Tabc"[: rng.randint(1, 4)]
+    exceptions = rng.choice((0, 0, 0.02))
+    floor = rng.choice((2, 12))
+
+    def diagram(inside: str, border: str) -> str:
+        def cell(row: int, column: int) -> str:
+            on_border = row in (0, size - 1) or column in (0, size - 1)
+            if on_border and size // 2 not in (row, column) and rng.random() >= exceptions:
+                return border
+            return rng.choice(inside)
+
+        return " ".join("".join(cell(row, column) for column in range(size)) for row in range(size))
+
+    rooms = {
+        name: (diagram(names * 12 + "x", "x"), diagram("." * rng.choice((floor, 12)) + "#", "#")) for name in names
+    }
+    closed = " ".join(["x" * size] * size), " ".join(["#" * size] * size)
+    return schematic(**rooms, x=closed)
+
+
 class Day12Test(support.DayTest):
     day = DAY
 
@@ -143,29 +167,9 @@ class Day12Test(support.DayTest):
         rng = random.Random(2026)
         outcomes = Counter[type[Outcome]]()
         for _ in range(500):
-            size = rng.choice((3, 5, 5))
+            size = rng.choice((3, 5, 7))
             text = random_schematic(rng, size)
             for expansions in range(3 if size == 3 else 2):
                 outcomes[type(self.expect_at(expansions, text))] += 1
         self.assertEqual(set(outcomes), {str, NoAnswer, Unsupported})
         self.assertGreater(min(outcomes.values()), 100)
-
-
-def random_schematic(rng: random.Random, size: int) -> str:
-    """Mostly open rooms, so that there are many loops. On the border only the middle of a side is open or has a room
-    other than the closed one, with a few exceptions."""
-    names = "Tabc"[: rng.randint(1, 4)]
-    exceptions = rng.choice((0, 0, 0.02))
-
-    def diagram(inside: str, border: str) -> str:
-        def cell(row: int, column: int) -> str:
-            on_border = row in (0, size - 1) or column in (0, size - 1)
-            if on_border and size // 2 not in (row, column) and rng.random() >= exceptions:
-                return border
-            return rng.choice(inside)
-
-        return " ".join("".join(cell(row, column) for column in range(size)) for row in range(size))
-
-    rooms = {name: (diagram(names * 12 + "x", "x"), diagram("." * 12 + "#", "#")) for name in names}
-    closed = " ".join(["x" * size] * size), " ".join(["#" * size] * size)
-    return schematic(**rooms, x=closed)

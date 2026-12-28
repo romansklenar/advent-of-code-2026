@@ -2,11 +2,9 @@ import random
 from collections import Counter
 
 from aoc import data
-from aoc.day11 import DAY, part_two, part_two_naive
+from aoc.day11 import DAY, ITEM, part_two, part_two_naive
 from aoc.errors import Malformed, Unsupported
 from tests import support
-
-ITEM = 2026
 
 
 def run(program: list[tuple[str, int, str, int]], acc: int) -> int:

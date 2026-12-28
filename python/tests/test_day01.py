@@ -29,7 +29,7 @@ class Day01Test(support.DayTest):
         self.expect(support.BOTH, "\r\n 2\t+3\r\n\n-5 ", -30)
 
     def test_malformed_ids(self) -> None:
-        for word in ("x", "4.0", "1_000", "٤", "4,"):
+        for word in ("x", "4.0", "1_000", "٤", "4,", "4\u00a05"):
             self.expect_error(support.BOTH, f"1 2 3 {word}", Malformed)
         # Bad input is reported even when there are too few IDs.
         self.expect_error(support.BOTH, "1 x", Malformed)
@@ -46,5 +46,5 @@ class Day01Test(support.DayTest):
             # Few different IDs, so that ties are common and some lists have fewer than three.
             text = "\n".join(str(rng.randint(-6, 6)) for _ in range(rng.randint(0, 30)))
             self.expect_agreement(support.BOTH, text)
-            outcomes.add(type(DAY.parts[0].reference.outcome(text)))
+            outcomes.add(type(self.outcome(1, text)))
         self.assertEqual(outcomes, {str, NoAnswer})

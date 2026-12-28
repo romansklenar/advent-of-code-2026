@@ -70,7 +70,7 @@ class Day04Test(support.DayTest):
             if rng.random() < 0.05:
                 text += " x"
             self.expect_agreement(support.BOTH, text)
-            outcome = DAY.parts[1].reference.outcome(text)
+            outcome = self.outcome(2, text)
             kinds.add(type(outcome))
             shorter += isinstance(outcome, str) and 1 < int(outcome) < size
         self.assertEqual(kinds, {str, NoAnswer, Malformed})

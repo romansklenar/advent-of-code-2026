@@ -1,4 +1,6 @@
-"""Day 12, the best variant: the same blocks, searched with a plain queue over flat lists."""
+"""Day 12, the best variant: the same blocks and the same search over flat lists."""
+
+from heapq import heappop, heappush
 
 from aoc.errors import NoAnswer, Unsupported
 lazy from aoc.day12 import EAST, WEST, WORKSHOP, DoorGrid, parse_rooms, rooms_by_level
@@ -51,17 +53,17 @@ def _measure(grid: DoorGrid, facing: list[int], diagram: str, blocks: dict[str, 
 
 
 def _fewest_steps(exits: list[Exits], facing: list[int], start: int) -> dict[int, int]:
-    """The steps from this door to every door that can be entered from it, and to those outside. A door waits in the
-    queue again when a shorter way to it turns up."""
-    fewest = {start: 0}
-    queue = [start]
-    for door in queue:
-        if door >= len(exits):
+    """Dijkstra's algorithm: the steps from this door to every one that can be entered from it, and to those outside."""
+    fewest: dict[int, int] = {}
+    heap = [(0, start)]
+    while heap:
+        here, door = heappop(heap)
+        if door in fewest:
             continue
-        here = fewest[door]
-        for offset, steps in exits[door]:
-            near = facing[door + offset]
-            if near not in fewest or here + steps < fewest[near]:
-                fewest[near] = here + steps
-                queue.append(near)
+        fewest[door] = here
+        if door < len(exits):
+            for offset, steps in exits[door]:
+                near = facing[door + offset]
+                if near not in fewest:
+                    heappush(heap, (here + steps, near))
     return fewest

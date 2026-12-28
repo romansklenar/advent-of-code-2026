@@ -10,17 +10,17 @@ from aoc.errors import Malformed, NoAnswer, Unsupported
 from aoc.puzzle import Day, Part
 from aoc.text import require_only
 
-# The sides of a tile; a set of them is their sum.
 UP, RIGHT, DOWN, LEFT = 1, 2, 4, 8
+"""The sides of a tile; a set of them is their sum."""
 OBSTRUCTION, DAMAGED = "#", "."
-# The sides to which a trace connects, and the time to print it.
 SHAPES = {"|": UP | DOWN, "-": LEFT | RIGHT, "F": DOWN | RIGHT, "7": DOWN | LEFT, "L": UP | RIGHT, "J": UP | LEFT}
+"""The sides to which a trace connects."""
 PRINT_TIMES = {SHAPES["|"]: 2, SHAPES["-"]: 3, SHAPES["F"]: 5, SHAPES["7"]: 7, SHAPES["L"]: 11, SHAPES["J"]: 13}
 ALL_SIDES = UP | RIGHT | DOWN | LEFT
-# The sides to which a tile may connect.
 CONNECTS = SHAPES | {OBSTRUCTION: 0, DAMAGED: ALL_SIDES}
+"""The sides to which a tile may connect."""
 
-type _Side = tuple[int, int, int, int]
+type Side = tuple[int, int, int, int]
 """A tile, one of its sides, the neighbour there, and the neighbour's side that faces back."""
 
 NAIVE_SIZE = 6
@@ -69,28 +69,30 @@ def _candidates(tile: str) -> list[int]:
 def _is_circuit(drawing: tuple[int, ...], width: int) -> bool:
     """Follows the traces from the first one until it is back, and compares the length with their number."""
     traces = [tile for tile, shape in enumerate(drawing) if shape]
-    tile, came_from, length = traces[0] if traces else 0, 0, 0
-    while traces and (length == 0 or tile != traces[0]):
+    if not traces:
+        return False
+    tile, came_from, length = traces[0], 0, 0
+    while length == 0 or tile != traces[0]:
         for side, step, opposite in _directions(width):
             if drawing[tile] & side and side != came_from:
                 tile, came_from = tile + step, opposite
                 break
         length += 1
-    return 0 < length == len(traces)
+    return length == len(traces)
 
 
 def part_one(text: str) -> int:
-    board = _Board(*parse(text))
+    board = Board(*parse(text))
     board.deduce()
     return board.print_time()
 
 
 def part_two(text: str, search_steps: int = SEARCH_STEPS) -> int:
-    circuits = _Circuit(*parse(text)).repairs(search_steps)
+    circuits = Circuit(*parse(text)).repairs(search_steps)
     return _only(list(islice(circuits, 2)))  # a second circuit is enough to know that the first is not the only one
 
 
-class _Board:
+class Board:
     """Decides sides, not shapes. A side of a trace is joined to the neighbour, ruled out, or open: still possible,
     but not joined. The two neighbours always agree about it."""
 
@@ -106,7 +108,7 @@ class _Board:
                 if wanted[tile] & side and wanted[tile + step] & opposite:
                     self.possible[tile] |= side
         self.unsettled = self.traces.copy()
-        self.decisions: list[_Side] = []
+        self.decisions: list[Side] = []
 
     def deduce(self) -> None:
         """A trace with two sides joined has no others; one with only two possible sides has both joined."""
@@ -147,7 +149,7 @@ class _Board:
         return _print_time(self.joined, self.width)
 
 
-class _Circuit(_Board):
+class Circuit(Board):
     """A board whose traces form a single circuit. The two ends of a path of joined traces know each other."""
 
     def __init__(self, tiles: str, width: int) -> None:
@@ -178,7 +180,7 @@ class _Circuit(_Board):
         if not self.traces or (undecided and not self._is_balanced()):
             return
         place = 0  # every trace before it in `undecided` is decided
-        guesses: list[tuple[int, int]] = []  # the number of decisions before each guess, and its place
+        guesses: list[tuple[int, int]] = []  # how many decisions came before each guess, and its place
         while True:
             try:
                 self.deduce()
@@ -193,12 +195,12 @@ class _Circuit(_Board):
                 pass  # the last guess was wrong
             if not guesses:
                 return
-            decisions, guess_place = guesses.pop()
-            search_steps -= len(self.decisions) - decisions + place - guess_place
+            decided_before, guess_place = guesses.pop()
+            search_steps -= (len(self.decisions) - decided_before) + (place - guess_place)
             if search_steps < 0:
                 raise Unsupported("the search for the circuit takes too many steps")
             place = guess_place
-            self.rule_out(*self._take_back(decisions))
+            self.rule_out(*self._take_back(decided_before))
 
     def _is_decided(self, tile: int) -> bool:
         return self.joined[tile] == self.possible[tile]
@@ -208,14 +210,14 @@ class _Circuit(_Board):
         dark = sum((tile // self.width + tile % self.width) % 2 for tile in self.traces)
         return 2 * dark == len(self.traces)
 
-    def _open_side(self, tile: int) -> _Side:
+    def _open_side(self, tile: int) -> Side:
         return next(
             (tile, side, tile + step, opposite)
             for side, step, opposite in self.directions
             if self.possible[tile] & ~self.joined[tile] & side
         )
 
-    def _take_back(self, decisions: int) -> _Side:
+    def _take_back(self, keep: int) -> Side:
         """Undoes the latest decisions until only this many are left, and returns the last one undone."""
         self.unsettled.clear()
         while True:
@@ -231,7 +233,7 @@ class _Circuit(_Board):
             else:
                 self.possible[tile] += side
                 self.possible[neighbour] += opposite
-            if len(self.decisions) == decisions:
+            if len(self.decisions) == keep:
                 return decision
 
 

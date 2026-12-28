@@ -22,8 +22,12 @@ Rules the puzzle leaves open, as in the other ports:
 - the four digits are those of the number, so a replacement that gives `00007` fits;
 - an unknown button, a missing operand, a sign and a division by zero are `Malformed`.
 
-One rule is only here: a replacement that lengthens the number to more than 10,000 digits, leading zeros included, is
-`Unsupported`, in both parts. Swift and Kotlin call such an operand malformed; the docs of the others name no limit.
+Two limits, both `Unsupported`:
+
+- a replacement that lengthens the number to more than 10,000 digits, leading zeros included, in both parts. This rule
+  is only here; the other ports refuse most such operands, as they do not fit 64 bits;
+- more than a million different numbers after one press in part one, as in Kotlin. Without it the numbers grow with the
+  cube of the buttons: 160 of them took 633 MB.
 
 ## Solution
 
@@ -84,15 +88,12 @@ reading 4.1 s and two replacements 5.7 s.
 Not tried: replacing digits by arithmetic, as in Ruby's best variant, and a table of results per button. At under 10 ms
 there is no reason for a best variant.
 
-Not solved: like most other ports, part one has no limit on the number of buttons, and its set can grow with their third
-power. Kotlin stops at a million values.
-
 ## Tests
 
 `make test FILTER=day05`: the example; every kind of button with the reached numbers spelled out, also on a displayed 0;
 replacements of several digits; leading zeros of operands and of results; the display limit, and part one without it;
 blanks and no buttons; malformed buttons; numbers beyond 64 bits; operands of 20,000 digits, also with a replacement that
-does not lengthen them; replacements at and beyond the limit; 1,000 seeded random rows of buttons on which the versions
+does not lengthen them; replacements at and beyond the limit; too many numbers in part one; 1,000 seeded random rows of buttons on which the versions
 agree and which reach both answers and `Malformed`; the accepted answers.
 
 Checked by breaking the reference:

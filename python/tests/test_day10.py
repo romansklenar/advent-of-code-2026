@@ -1,11 +1,53 @@
 import random
+import time
 from collections import Counter
 
 from aoc import data, day10
 from aoc.day10 import DAY, Tile
 from aoc.day10_best import part_two_best
 from aoc.errors import Malformed, NoAnswer, Unsupported
+from aoc.puzzle import Outcome
 from tests import support
+
+
+def random_region(rng: random.Random, robots: int, rooms: int, reachable: float = 0.5) -> str:
+    """Mazes of `rooms` × `rooms` rooms side by side, each with a robot and a shelter. Often the shelters are where a
+    random series of broadcasts leads the robots, so that part two has an answer; else they are anywhere."""
+    mazes = [random_maze(rng, rooms) for _ in range(robots)]
+    starts = [rng.choice(sorted(maze)) for maze in mazes]
+    broadcast = rng.random() < reachable
+    ends = starts
+    while any(start == end for start, end in zip(starts, ends, strict=True)):
+        ends = after_broadcasts(rng, mazes, starts) if broadcast else [rng.choice(sorted(maze)) for maze in mazes]
+    size = 2 * rooms + 1
+    rows = [["#"] * (size * robots) for _ in range(size)]
+    for index, (maze, start, end) in enumerate(zip(mazes, starts, ends, strict=True)):
+        for tiles, letter in ((maze, "."), ({end}, "S"), ({start}, "@")):
+            for y, x in tiles:
+                rows[y][index * size + x] = letter
+    return "\n".join("".join(row) for row in rows)
+
+
+def after_broadcasts(rng: random.Random, mazes: list[set[Tile]], tiles: list[Tile]) -> list[Tile]:
+    for dy, dx in rng.choices(day10.DIRECTIONS, k=30):
+        tiles = [
+            (y + dy, x + dx) if (y + dy, x + dx) in maze else (y, x) for maze, (y, x) in zip(mazes, tiles, strict=True)
+        ]
+    return tiles
+
+
+def random_maze(rng: random.Random, rooms: int) -> set[Tile]:
+    """The open tiles: rooms at odd coordinates, joined to a tree, and sometimes a wall more is open."""
+    maze = {(1, 1)}
+    while len(maze) < 2 * rooms * rooms - 1:
+        y, x = rng.choice(sorted((y, x) for y, x in maze if y % 2 and x % 2))
+        dy, dx = rng.choice(day10.DIRECTIONS)
+        room = (y + 2 * dy, x + 2 * dx)
+        if room not in maze and all(0 < coordinate < 2 * rooms for coordinate in room):
+            maze |= {room, (y + dy, x + dx)}
+    if rng.random() < 0.5:
+        maze.add((2, 2 * rng.randint(1, rooms) - 1))
+    return maze
 
 
 class Day10Test(support.DayTest):
@@ -85,14 +127,21 @@ class Day10Test(support.DayTest):
         self.expect(support.BOTH, "\n\n".join(["@..S"] * 70), 3**70)
 
     def test_the_limit_of_positions_is_for_the_whole_input(self) -> None:
-        # Four positions in the search and four in the table.
         region = "@..S"
-        for part_two in (day10.part_two, part_two_best):
-            self.assertEqual(part_two(region, limit=8), 3)
-            self.assertEqual(part_two(f"{region}\n\n{region}", limit=16), 9)
-            for text, limit in ((region, 7), (region, 3), (f"{region}\n\n{region}", 15)):
+        # Four positions in the table and four in the search. The best version also stores five for each entry of its
+        # halves: four entries for the robot and one for the empty half.
+        for part_two, stored in ((day10.part_two, 4 + 4), (part_two_best, 4 + 4 + 5 * (4 + 1))):
+            self.assertEqual(part_two(region, limit=stored), 3)
+            self.assertEqual(part_two(f"{region}\n\n{region}", limit=2 * stored), 9)
+            for text, limit in ((region, stored - 1), (region, 3), (f"{region}\n\n{region}", 2 * stored - 1)):
                 with self.assertRaises(Unsupported):
                     part_two(text, limit=limit)
+
+    def test_thousands_of_robots_are_refused_at_once(self) -> None:
+        # They have millions of pairs, and only listing those would fill the memory.
+        begin = time.process_time()
+        self.expect_error(2, "@S#" * 10_000, Unsupported, naive_may_refuse=True)
+        self.assertLess(time.process_time() - begin, 3)
 
     def test_the_naive_versions_refuse_a_large_region(self) -> None:
         region = "#".join(["@......S"] * 6)
@@ -102,27 +151,27 @@ class Day10Test(support.DayTest):
 
     def test_random_regions(self) -> None:
         rng = random.Random(2026)
-        kinds: Counter[str] = Counter()
+        outcomes = Counter[type[Outcome]]()
         for _ in range(250):
-            regions = [_region(rng, robots=rng.randint(1, 3), rooms=2) for _ in range(rng.randint(1, 2))]
+            regions = [random_region(rng, robots=rng.randint(1, 3), rooms=2) for _ in range(rng.randint(1, 2))]
             if rng.random() < 0.1:
                 regions.append(rng.choice(("@.", "@.@S", "@.!", "...")))
             text = "\n\n".join(regions)
             self.expect_agreement(support.BOTH, text)
-            kinds[self._kind(text)] += 1
-        self.assertGreater(kinds["str"], 80)
-        self.assertGreater(kinds["NoAnswer"], 40)
-        self.assertGreater(min(kinds["Malformed"], kinds["Unsupported"]), 0)
+            outcomes[type(self.outcome(2, text))] += 1
+        self.assertGreater(outcomes[str], 80)
+        self.assertGreater(outcomes[NoAnswer], 40)
+        self.assertGreater(min(outcomes[Malformed], outcomes[Unsupported]), 0)
 
     def test_random_regions_too_large_for_the_table_of_a_pair(self) -> None:
         # Without that table, only an exhausted search shows that there is no answer.
         rng = random.Random(10)
         for _ in range(15):
-            text = _region(rng, robots=2, rooms=6)
+            text = random_region(rng, robots=2, rooms=6)
             self.expect_agreement(2, text)
-            self.assertEqual(self._kind(text), "str")
+            self.assertIsInstance(self.outcome(2, text), str)
             # The same maze twice, so the robots move as one, but with different shelters.
-            one = _region(rng, robots=1, rooms=6)
+            one = random_region(rng, robots=1, rooms=6)
             other = one.replace("S", ".").replace(".", "S", 1)
             if one != other:
                 region = "\n".join(map("".join, zip(one.split("\n"), other.split("\n"), strict=True)))
@@ -131,53 +180,10 @@ class Day10Test(support.DayTest):
     def test_random_regions_of_many_robots(self) -> None:
         """Too many for the naive version."""
         rng = random.Random(8)
-        kinds: Counter[str] = Counter()
+        outcomes = Counter[type[Outcome]]()
         for _ in range(20):
-            text = _region(rng, robots=7, rooms=3, reachable=1.0)
+            text = random_region(rng, robots=7, rooms=3, reachable=1.0)
             reference, best = (version.outcome(text) for version in DAY.parts[1].versions if version.name != "naive")
             self.assertEqual(reference, best)
-            kinds[self._kind(text)] += 1
-        self.assertEqual(kinds, {"str": 20})
-
-    def _kind(self, text: str) -> str:
-        return type(DAY.parts[1].reference.outcome(text)).__name__
-
-
-def _region(rng: random.Random, robots: int, rooms: int, reachable: float = 0.5) -> str:
-    """Mazes of `rooms` × `rooms` rooms side by side, each with a robot and a shelter. Often the shelters are where a
-    random series of broadcasts leads the robots, so that part two has an answer; else they are anywhere."""
-    mazes = [_maze(rng, rooms) for _ in range(robots)]
-    starts = [rng.choice(sorted(maze)) for maze in mazes]
-    broadcast = rng.random() < reachable
-    ends = starts
-    while any(start == end for start, end in zip(starts, ends, strict=True)):
-        ends = _after_broadcasts(rng, mazes, starts) if broadcast else [rng.choice(sorted(maze)) for maze in mazes]
-    size = 2 * rooms + 1
-    rows = [["#"] * (size * robots) for _ in range(size)]
-    for index, (maze, start, end) in enumerate(zip(mazes, starts, ends, strict=True)):
-        for tiles, letter in ((maze, "."), ({end}, "S"), ({start}, "@")):
-            for y, x in tiles:
-                rows[y][index * size + x] = letter
-    return "\n".join("".join(row) for row in rows)
-
-
-def _after_broadcasts(rng: random.Random, mazes: list[set[Tile]], tiles: list[Tile]) -> list[Tile]:
-    for dy, dx in rng.choices(day10.DIRECTIONS, k=30):
-        tiles = [
-            (y + dy, x + dx) if (y + dy, x + dx) in maze else (y, x) for maze, (y, x) in zip(mazes, tiles, strict=True)
-        ]
-    return tiles
-
-
-def _maze(rng: random.Random, rooms: int) -> set[Tile]:
-    """The open tiles: rooms at odd coordinates, joined to a tree, and sometimes a wall more is open."""
-    maze = {(1, 1)}
-    while len(maze) < 2 * rooms * rooms - 1:
-        y, x = rng.choice(sorted((y, x) for y, x in maze if y % 2 and x % 2))
-        dy, dx = rng.choice(day10.DIRECTIONS)
-        room = (y + 2 * dy, x + 2 * dx)
-        if room not in maze and all(0 < coordinate < 2 * rooms for coordinate in room):
-            maze |= {room, (y + dy, x + dx)}
-    if rng.random() < 0.5:
-        maze.add((2, 2 * rng.randint(1, rooms) - 1))
-    return maze
+            outcomes[type(self.outcome(2, text))] += 1
+        self.assertEqual(outcomes, {str: 20})

@@ -23,7 +23,7 @@ Errors:
 - no traces, also an empty input: 0 in part one, `NoAnswer` in part two;
 - a search of more than 2²¹ steps: `Unsupported`;
 - rows of different lengths, an empty line inside the board, an unknown tile, a space: `Malformed`, also when the board
-  contradicts itself. Empty lines around the board and `\r\n` are accepted.
+  contradicts itself. Empty lines around the board and `\r\n` are accepted, but not a lone `\r` at the end (Go and Kotlin take it).
 
 ## Solution
 
@@ -35,7 +35,7 @@ Errors:
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). It decides sides, not shapes: a
   side is joined, ruled out, or open. A trace with two sides joined has no others; one with only two possible sides has
   both joined. A stack holds the traces to look at again.
-  - *Part two* (`_Circuit`) adds the loop rule: the two ends of a path know each other, and must not be joined until the
+  - *Part two* (`Circuit`) adds the loop rule: the two ends of a path know each other, and must not be joined until the
     path holds every trace. On the real input nothing more is needed.
   - *Search:* where nothing follows, join the first open side and see what follows; after a contradiction or a circuit,
     take it back and rule the side out. It stops at the second circuit.
@@ -86,7 +86,7 @@ Made-up boards, part two of the reference, one call each, load average 8 to 11:
 ## Rejected attempts
 
 - **Best part two as a mixture:** the maps for the rules of part one, then the state copied into the reference's
-  `_Circuit`, which finished the job. 8.7–9.6 ms, about half as fast as the dictionary of ends, and longer.
+  `Circuit`, which finished the job. 8.7–9.6 ms, about half as fast as the dictionary of ends, and longer.
 - **Best without a limit of rounds:** a round costs a whole board, however little it decides. A chain of deductions
   along 100 000 columns took 4.7 s in part one (reference 0.2 s), and part two of the open 2 × 50 000 board 8 s. With
   the limit they take 0.3 s and 0.2 s.

@@ -5,7 +5,6 @@ recursive diagram filled with blocks of the level below. All that counts of a bl
 doors in the middle of its four sides.
 """
 
-from collections import deque
 from collections.abc import Iterator
 from heapq import heappop, heappush
 from typing import NamedTuple
@@ -17,7 +16,7 @@ from aoc.text import lines_of_words, require_only
 
 WORKSHOP = "T"
 NORTH, EAST, SOUTH, WEST = range(4)
-MAX_CELLS = 1_000_000
+NAIVE_CELLS = 1_000_000
 """The largest map the naive version draws."""
 
 
@@ -38,7 +37,7 @@ def part_one_naive(text: str, expansions: int = 8) -> int:
     """Draws the map and searches it breadth-first from the whole left column."""
     rooms, size = parse_rooms(text)
     width = size ** (expansions + 2)
-    if width**2 > MAX_CELLS:
+    if width**2 > NAIVE_CELLS:
         raise Unsupported("the map is too large to draw")
     names = [WORKSHOP]
     for _ in range(expansions + 1):
@@ -46,14 +45,13 @@ def part_one_naive(text: str, expansions: int = 8) -> int:
     cells = _draw(names, {name: room.mundane for name, room in rooms.items()}, size)
 
     steps = {(row, 0): 0 for row in range(width) if cells[row][0] == "."}
-    queue = deque(steps)
-    while queue:
-        row, column = position = queue.popleft()
+    queue = list(steps)
+    for row, column in queue:
         if column == width - 1:
-            return steps[position]
+            return steps[row, column]
         for near in ((row - 1, column), (row, column + 1), (row + 1, column), (row, column - 1)):
             if near not in steps and 0 <= near[0] < width and 0 <= near[1] < width and cells[near[0]][near[1]] == ".":
-                steps[near] = steps[position] + 1
+                steps[near] = steps[row, column] + 1
                 queue.append(near)
     raise NoAnswer("no way across the workshop")
 
@@ -171,15 +169,15 @@ def _fewest_steps(grid: DoorGrid, inner: list[Block], start: int) -> dict[int, i
 def parse_rooms(text: str) -> tuple[dict[str, Room], int]:
     """The rooms by name, and the size of all their diagrams."""
     rows_of: dict[str, list[str]] = {}
-    rows: list[str] = []
     for line in lines_of_words(text):
         match line:
-            case ["Room", title] if len(title) == 4 and title[0] == '"' and title[2:] == '":':
-                if title[1] in rows_of:
-                    raise Malformed(f"room {title[1]!r} is there twice")
-                rows_of[title[1]] = rows = []
+            case ["Room", title] if title[:1] == '"' and title[2:] == '":':
+                name = title[1]
+                if name in rows_of:
+                    raise Malformed(f"room {name!r} is there twice")
+                rows_of[name] = []
             case [row] if rows_of:
-                rows.append(row)
+                rows_of[name].append(row)
             case _:
                 raise Malformed(f"neither a room's title nor a row: {' '.join(line)[:30]!r}")
     if not rows_of:

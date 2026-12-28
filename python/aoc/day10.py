@@ -58,7 +58,7 @@ def _solve_naively(text: str, successors: Callable[[Region, Tiles], Iterator[Til
     regions = _parse(text)
     if sum(prod(len(robot.distances) for robot in region) for region in regions) > NAIVE_LIMIT:
         raise Unsupported("too many ways to place the robots for the naive search")
-    return prod([_search_naively(region, successors) for region in regions])
+    return prod(_search_naively(region, successors) for region in regions)
 
 
 def _search_naively(region: Region, successors: Callable[[Region, Tiles], Iterator[Tiles]]) -> int:
@@ -84,11 +84,11 @@ def _after_instruction(region: Region, tiles: Tiles) -> Iterator[Tiles]:
 
 def _after_broadcast(region: Region, tiles: Tiles) -> Iterator[Tiles]:
     for direction in DIRECTIONS:
-        yield tuple([robot.step(tile, direction) for robot, tile in zip(region, tiles, strict=True)])
+        yield tuple(robot.step(tile, direction) for robot, tile in zip(region, tiles, strict=True))
 
 
 def part_one(text: str) -> int:
-    return prod([sum(robot.distances[robot.shelters[0]] for robot in region) for region in _parse(text)])
+    return prod(sum(robot.distances[robot.shelters[0]] for robot in region) for region in _parse(text))
 
 
 def part_two(text: str, limit: int = POSITION_LIMIT) -> int:
@@ -126,8 +126,14 @@ class Estimate:
 
     def __init__(self, mazes: list[Maze], limit: int) -> None:
         sizes = [maze.size for maze in mazes]
-        pairs = [(i, j) for i, j in combinations(range(len(mazes)), 2) if sizes[i] * sizes[j] <= PAIR_LIMIT]
-        self.stored = sum(sizes) + sum(sizes[i] * sizes[j] for i, j in pairs)
+        self.stored = sum(sizes)
+        pairs = []
+        for i, j in combinations(range(len(mazes)), 2):
+            if self.stored > limit:  # inside the loop, as thousands of robots have millions of pairs
+                break
+            if sizes[i] * sizes[j] <= PAIR_LIMIT:
+                pairs.append((i, j))
+                self.stored += sizes[i] * sizes[j]
         if self.stored > limit:
             raise Unsupported("too many positions in the tables")
         self.robots = [[row[0] for row in _pair_distances(maze, NOBODY)] for maze in mazes]
@@ -164,10 +170,10 @@ def _fewest_broadcasts(mazes: list[Maze], limit: int) -> tuple[int, int]:
             tiles = [position >> shift & mask for shift in shifts]
             for steps in directions:
                 after = [step[tile] for step, tile in zip(steps, tiles, strict=True)]
-                position = sum([tile << shift for tile, shift in zip(after, shifts, strict=True)])
-                if made < fewest.get(position, NEVER):
-                    fewest[position] = made
-                    queue[made + estimate.broadcasts(after)].append((made, position))
+                following = sum([tile << shift for tile, shift in zip(after, shifts, strict=True)])
+                if made < fewest.get(following, NEVER):
+                    fewest[following] = made
+                    queue[made + estimate.broadcasts(after)].append((made, following))
             if estimate.stored + len(fewest) > limit:
                 raise Unsupported("too many joint positions")
         del queue[total]
@@ -175,7 +181,7 @@ def _fewest_broadcasts(mazes: list[Maze], limit: int) -> tuple[int, int]:
 
 
 def field_width(mazes: list[Maze]) -> int:
-    return max([maze.size for maze in mazes], default=0).bit_length()
+    return max((maze.size for maze in mazes), default=0).bit_length()
 
 
 def _pair_distances(one: Maze, other: Maze) -> list[list[int]]:

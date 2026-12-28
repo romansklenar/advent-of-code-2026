@@ -24,7 +24,7 @@ input is checked first, in this order, and only then solved:
 - no region, or a robot that cannot reach a shelter: `NoAnswer`.
 
 Part two can also end with `NoAnswer`, when no broadcasts shelter all robots at once, or with `Unsupported`, when it
-would store more than 2²¹ positions for the whole input, its tables included. A region without robots needs 0
+would store more than 2²¹ positions for the whole input, its tables included (in best also those of the halves). A region without robots needs 0
 instructions. Everything outside the rows counts as crystal, so a region needs no border and its rows may differ in length.
 
 ## Solution
@@ -68,10 +68,12 @@ running), so **provisional**. Part two ran in turns, and most of its runs did no
 | *example:* reference | 0.10 ms | 2.1 ms | |
 | *example:* best | = reference | 1.8 ms | |
 
-**The limit.** Made-up regions of 3 to 30 robots that reach 2²¹ positions were refused after 7 to 44 s with a peak of
-at most 260 MB by the reference, and after 2.4 to 14 s with at most 640 MB by best, which also stores the positions of
-the halves. It bounds the memory, not the time: every position costs an estimate over all pairs. Close to the limit one
-version may answer where the other refuses, as they store different positions.
+**The limit** bounds the memory. Made-up regions of 3 to 30 robots that reach 2²¹ positions were refused after 7 to 44 s
+with a peak of at most 260 MB by the reference, and with 20 to 60 robots after 2.4 to 5.3 s with at most 293 MB by best.
+Best counts five positions for each entry of a half; when it did not count them, 60 robots took more than 1.9 GB. The
+pairs are counted before their tables are made, so 10 000 robots are refused at once. **The limit does not bound the
+time:** every position costs an estimate over all pairs, and the reference had no result for 300 robots after 85 s, for
+1000 robots after 300 s. Close to the limit one version may answer where the other refuses.
 
 ## Rejected attempts
 
@@ -95,7 +97,7 @@ Variants of part two, medians of five calls in turns in one process, load averag
 `make test FILTER=day10`: the example and each of its regions; robots that move as one, wait at a crystal, leave a
 shelter and return, or can never be sheltered together; no shelter, no robots, no region; rows of uneven length, `\r\n`
 and blanks; malformed regions; two robots in one compartment; the order of the checks; joint positions and products
-beyond 64 bits; both limits, that of part two set low for one region and for two together.
+beyond 64 bits; both limits, that of part two set low for one region and for two together; 10 000 robots.
 
 Seeded random mazes: 250 inputs of one or two regions with up to three robots, which reach answers and all three errors;
 regions too large for the table of a pair, with an answer and without one; all compared with the naive version. 20

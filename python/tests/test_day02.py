@@ -54,7 +54,7 @@ class Day02Test(support.DayTest):
                 letters.append("x")
             text = "".join(rng.choices(letters, k=rng.randint(0, 200)))
             self.expect_agreement(support.BOTH, text)
-            outcomes.add(type(DAY.parts[0].reference.outcome(text)))
+            outcomes.add(type(self.outcome(1, text)))
         self.assertEqual(outcomes, {str, Malformed})
 
     def test_long_program(self) -> None:

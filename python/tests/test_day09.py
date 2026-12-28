@@ -118,7 +118,7 @@ class Day09Test(support.DayTest):
             circuit = random_circuit(rng, 3, 3, rng.randint(1, 9))
             text = damage(rng, circuit, rng.uniform(0.4, 0.9))
             self.expect_agreement(support.BOTH, text)
-            outcome = DAY.parts[1].reference.outcome(text)
+            outcome = self.outcome(2, text)
             self.assertIn(outcome if isinstance(outcome, str) else type(outcome), (str(print_time(circuit)), NoAnswer))
             outcomes.add((type(outcome), needs_guesses(text)))
         self.assertLessEqual({(str, False), (NoAnswer, True)}, outcomes)
@@ -145,7 +145,7 @@ class Day09Test(support.DayTest):
             tiles = rng.choices("#.|-F7LJ", weights=(6, 60, 1, 1, 1, 1, 1, 1), k=width * rng.randint(1, 5))
             text = "\n".join("".join(tiles[start : start + width]) for start in range(0, len(tiles), width))
             self.expect_agreement(support.BOTH, text)
-            outcomes |= {type(part.reference.outcome(text)) for part in DAY.parts}
+            outcomes |= {type(self.outcome(part, text)) for part in support.BOTH}
         self.assertEqual(outcomes, {str, NoAnswer})
 
     def test_long_strip(self) -> None:
@@ -174,3 +174,11 @@ class Day09Test(support.DayTest):
             rooms = ("." * 7 + "#" * wall + "." * 7 + "\n") * 7
             with self.assertRaises(Unsupported):
                 part_two(rooms, search_steps=20_000)
+
+    def test_the_limit_counts_steps_not_guesses(self) -> None:
+        # Two circuits, found after a few guesses that decide many sides at once.
+        board = "....\n" * 4
+        with self.assertRaises(NoAnswer):
+            part_two(board, search_steps=16)
+        with self.assertRaises(Unsupported):
+            part_two(board, search_steps=15)

@@ -1,6 +1,6 @@
 """Day 6: Obscured Airfield. The wires of a tangled n × n grid of lights show where each light belongs."""
 
-from collections import defaultdict, deque
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from itertools import product
 from math import isqrt
@@ -19,7 +19,7 @@ type Layout = Callable[[Wiring, int], dict[int, Spot]]
 ANCHORS: dict[int, Spot] = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
 WANTED = 2026
 
-_ORIENTATIONS: tuple[Callable[[int, int], Spot], ...] = (
+ORIENTATIONS: tuple[Callable[[int, int], Spot], ...] = (
     lambda x, y: (x, y),
     lambda x, y: (-y, x),
     lambda x, y: (-x, -y),
@@ -60,9 +60,8 @@ def _by_distances(wiring: Wiring, side: int) -> dict[int, Spot]:
 
 def _distances(wiring: Wiring, start: int) -> dict[int, int]:
     distances = {start: 0}
-    queue = deque([start])
-    while queue:
-        light = queue.popleft()
+    queue = [start]
+    for light in queue:
         for other in wiring[light]:
             if other not in distances:
                 distances[other] = distances[light] + 1
@@ -134,7 +133,7 @@ def _locate(spots: dict[int, Spot], anchors: dict[int, Spot], wanted: int) -> st
     if not spots.keys() >= {wanted, *anchors}:
         raise NoAnswer("a light is missing")
     found = set()
-    for orient in _ORIENTATIONS:
+    for orient in ORIENTATIONS:
         shifts = set()
         for light, (anchor_x, anchor_y) in anchors.items():
             x, y = orient(*spots[light])

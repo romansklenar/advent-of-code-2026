@@ -1,7 +1,7 @@
 import random
 
 from aoc import data
-from aoc.day05 import DAY, LONGEST_REPLACEMENT, NAIVE_BUTTONS
+from aoc.day05 import DAY, LONGEST_REPLACEMENT, NAIVE_BUTTONS, part_one
 from aoc.errors import Malformed, Unsupported
 from tests import support
 
@@ -61,7 +61,7 @@ class Day05Test(support.DayTest):
 
     def test_malformed_buttons(self) -> None:
         for word in (
-            *("9", "[", "]", "[]", "[9", "9]", "[1][2]", "x[1]", "[1 2]", "[[1]]"),
+            *("9", "[", "]", "[]", "[9", "9]", "[12", "12]", "[1][2]", "[1]\u00a0[2]", "x[1]", "[1 2]", "[[1]]"),
             *("[x]", "[OCT]", "[+9]", "[-9]", "[*+9]", "[*-9]", "[/-9]", "[*]", "[/]", "[1_0]", "[٤]", "[*٤]"),
             *("[/0]", "[/00]", "[->]", "[1->]", "[->1]", "[1->2->3]", "[1->-2]", "[+1->2]", "[1-2]", "[1->x]"),
         ):
@@ -98,6 +98,17 @@ class Day05Test(support.DayTest):
         numbers = [ones, twos, ones * 2, twos * 2, twos + ones, ones * 3]
         self.expect(1, f"[{ones}] [1->2]", sum(map(int, numbers)), naive_may_refuse=True)
 
+    def test_part_one_gives_up_on_too_many_numbers(self) -> None:
+        # The buttons 1 to 9 reach nine numbers with the first press, 81 with the second and 729 with the third.
+        text = " ".join(f"[{digit}]" for digit in range(1, 10))
+        everything = sum(number for number in range(1000) if "0" not in str(number))
+        self.expect(1, text, everything)
+        self.assertEqual(part_one(text, limit=729), everything)
+        with self.assertRaises(Unsupported):
+            part_one(text, limit=728)
+        many = " ".join(f"[{number}]" for number in range(100, 300))
+        self.expect_error(1, many, Unsupported, naive_may_refuse=True)
+
     def test_naive_refuses_many_buttons(self) -> None:
         self.expect(support.BOTH, "[*2] " * (NAIVE_BUTTONS + 1), 0, naive_may_refuse=True)
 
@@ -116,5 +127,5 @@ class Day05Test(support.DayTest):
         for _ in range(1_000):
             text = " ".join(button() for _ in range(rng.randint(1, 6)))
             self.expect_agreement(support.BOTH, text)
-            outcomes.add(type(DAY.parts[0].reference.outcome(text)))
+            outcomes.add(type(self.outcome(1, text)))
         self.assertEqual(outcomes, {str, Malformed})

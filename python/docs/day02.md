@@ -41,8 +41,9 @@ The contract is the one every port shares:
   > **6n − s** for n instructions, where s is the largest number of steps back from red (v = 1, b = 2, g = 3, y = 4,
   > o = 5) to a colour in the program, or 0 when there is nothing but red.
 
-  Example: `rybryb` has n = 6 and goes back as far as yellow, 36 − 4 = 32. O(n). The other ports write the same as
-  `6n − (6 − c)`, c being the index of that colour; counting the steps back needs no special case for red.
+  Example: `rybryb` has n = 6 and goes back as far as yellow, 36 − 4 = 32. O(n). For the colour with index c the steps
+  back are `-c % 6`, which needs no special case for red (an idea from two [public solutions](community.md)). The other
+  ports write the same as `6n − (6 − c)`.
 
 **Best = reference** in both parts: they take microseconds.
 
@@ -50,8 +51,8 @@ The versions share only the parser, which the tests with fixed answers and error
 
 ## What Python brought
 
-- **`%` has the sign of the divisor,** so `(target - colour - 1) % 6` is right also for steps back, where most of the
-  other languages need `mod` or an added 6.
+- **`%` has the sign of the divisor,** so `(target - colour - 1) % 6` and `-number % 6` are right also for steps back,
+  where most of the other languages need `mod` or an added 6.
 - **`itertools.pairwise`** gives the neighbouring instructions without an index.
 - **`max(..., default=0)`** covers the empty program and the one with nothing but red.
 - **`colour in program`** searches the string in C and stops at the first hit; probably the reason why part two is so

@@ -12,8 +12,8 @@ from aoc.text import require_only
 COLOURS = "roygbv"  # the robot starts at a red waypoint, number 0
 LAP = len(COLOURS)
 
-# Not `words`, which skips every character up to the space: on this day all the ports skip just these five.
-_SKIPPED = dict.fromkeys(map(ord, " \t\n\f\r"))
+SKIPPED = dict.fromkeys(map(ord, " \t\n\f\r"))
+"""Not `words`, which skips every character up to the space: on this day all the ports skip just these five."""
 
 
 def part_one_naive(text: str) -> int:
@@ -50,12 +50,12 @@ def part_two(text: str) -> int:
     up red, then steps back through violet, blue, ..., orange, using up each colour that is there. Every move is
     a lap, less the steps back, which add up to the way from red to the last of these colours."""
     program = _parse(text)
-    steps_back = max((steps for steps, colour in enumerate("vbgyo", 1) if colour in program), default=0)
+    steps_back = max((-number % LAP for number, colour in enumerate(COLOURS) if colour in program), default=0)
     return LAP * len(program) - steps_back
 
 
 def _parse(text: str) -> str:
-    program = text.translate(_SKIPPED)
+    program = text.translate(SKIPPED)
     require_only(program, COLOURS)
     return program
 

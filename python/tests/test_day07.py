@@ -2,8 +2,25 @@ import random
 
 from aoc import data
 from aoc.day07 import DAY
-from aoc.errors import Malformed, NoAnswer
+from aoc.errors import Malformed, NoAnswer, Unsupported
 from tests import support
+
+
+def name(number: int) -> str:
+    """N followed by the digits as the letters A to J."""
+    return "N" + "".join(chr(ord("A") + int(digit)) for digit in str(number))
+
+
+def true_line(rng: random.Random, places: dict[str, tuple[int, int]]) -> str:
+    one, other, start = (rng.choice(list(places)) for _ in range(3))
+    (x, y), (other_x, other_y), (start_x, start_y) = places[one], places[other], places[start]
+    twice_the_middle = (x + other_x, y + other_y)
+    between = [place for place, (x_, y_) in places.items() if (2 * x_, 2 * y_) == twice_the_middle]
+    if between and rng.random() < 0.7:
+        return f"{between[0]} is between {one} and {other}"
+    if rng.random() < 0.2:
+        return f"{one} is at {x},{y}"
+    return f"{one} is {x - start_x:+},{y - start_y:+} from {start}"
 
 
 class Day07Test(support.DayTest):
@@ -88,6 +105,14 @@ class Day07Test(support.DayTest):
         lie = f"{name(0)} is 0,0 from {name(length)}"
         self.expect_error(2, "\n".join([*reverse, lie, *ends]), Malformed, naive_may_refuse=True)
 
+    def test_locations_that_depend_on_too_many_others(self) -> None:
+        rng = random.Random(7)
+        for lines, kind in ((200, NoAnswer), (1000, Unsupported)):
+            names = [name(number) for number in range(lines)]
+            text = "\n".join(f"{one} is between {rng.choice(names)} and {rng.choice(names)}" for one in names)
+            for part in support.BOTH:
+                self.assertIsInstance(self.outcome(part, text), kind)
+
     def test_random_maps(self) -> None:
         """Instructions made from hidden places, some with a false line: without one, an answer must be the place.
         The places are close together, so that some are halfway between others."""
@@ -102,28 +127,11 @@ class Day07Test(support.DayTest):
                 lines.insert(rng.randint(0, len(lines)), f"{rng.choice(names)} is at {rng.randint(-2, 2)},3")
             text = "\n".join(lines)
             self.expect_agreement(support.BOTH, text)
-            for part, wanted in zip(DAY.parts, ("SHOVEL", "X"), strict=True):
-                outcome = part.reference.outcome(text)
+            for part, wanted in ((1, "SHOVEL"), (2, "X")):
+                outcome = self.outcome(part, text)
                 outcomes.add(type(outcome))
                 if honest:
                     self.assertNotIsInstance(outcome, Malformed)
                     if isinstance(outcome, str):
                         self.assertEqual(outcome, "{},{}".format(*places[wanted]))
         self.assertEqual(outcomes, {str, NoAnswer, Malformed})
-
-
-def name(number: int) -> str:
-    """N followed by the digits as the letters A to J."""
-    return "N" + "".join(chr(ord("A") + int(digit)) for digit in str(number))
-
-
-def true_line(rng: random.Random, places: dict[str, tuple[int, int]]) -> str:
-    one, other, start = (rng.choice(list(places)) for _ in range(3))
-    (x, y), (other_x, other_y), (start_x, start_y) = places[one], places[other], places[start]
-    twice_the_middle = (x + other_x, y + other_y)
-    between = [place for place, (x_, y_) in places.items() if (2 * x_, 2 * y_) == twice_the_middle]
-    if between and rng.random() < 0.7:
-        return f"{between[0]} is between {one} and {other}"
-    if rng.random() < 0.2:
-        return f"{one} is at {x},{y}"
-    return f"{one} is {x - start_x:+},{y - start_y:+} from {start}"

@@ -17,6 +17,9 @@ LARGEST_SHOWN = 9999
 LONGEST_REPLACEMENT = 10_000
 """Digits. Three presses can multiply the lengths of three operands, which would fill the memory."""
 
+MOST_NUMBERS = 1_000_000
+"""Part one gives up beyond so many after a press: they grow with the cube of the number of buttons."""
+
 NAIVE_BUTTONS = 50
 NAIVE_LABEL = 20
 """Characters. Even the longest replacement by such labels stays below LONGEST_REPLACEMENT."""
@@ -71,12 +74,18 @@ def _press_naive(label: str, shown: str) -> str:
     return str(int(shown + label))
 
 
-def part_one(text: str) -> int:
+def part_one(text: str, limit: int = MOST_NUMBERS) -> int:
     buttons = _parse(text)
-    numbers = new = {0}
+    numbers = {0}
+    new = {0}
     for _ in range(3):
-        new = {press(shown) for shown in new for press in buttons} - numbers
-        numbers = numbers | new
+        after: set[int] = set()
+        for shown in new:
+            after.update([press(shown) for press in buttons])
+            if len(after) > limit:
+                raise Unsupported(f"more than {limit} numbers after a press")
+        new = after - numbers
+        numbers |= new
     return sum(numbers)
 
 

@@ -1,9 +1,11 @@
 import random
+from functools import partial
 from itertools import combinations, pairwise
 
 from aoc import data
 from aoc.day06 import DAY, Spot, part_two, part_two_naive
 from aoc.errors import AocError, Malformed, NoAnswer
+from aoc.puzzle import Version, same
 from tests import support
 
 type Wire = tuple[int, int]
@@ -117,7 +119,22 @@ class Day06Test(support.DayTest):
         self.expect(1, data.example(6).replace("6", "9" * 5000), "9" * 5000)
 
     def test_malformed_lines(self) -> None:
-        for line in ("7", "7-", "-7", "7-8,", "7-,8", "7--8", "7-8-9", "7-x", "x-7", "7-8.0", "7-1_0", "٧-8", "7- 8"):
+        for line in (
+            "7",
+            "7-",
+            "-7",
+            "7-8,",
+            "7-,8",
+            "7--8",
+            "7-8-9",
+            "7-x",
+            "x-7",
+            "7-8.0",
+            "7-1_0",
+            "٧-8",
+            "7- 8",
+            "7-8\u00a07-8",
+        ):
             with self.subTest(line):
                 self.expect_error(support.BOTH, line, Malformed)
                 self.expect_error(support.BOTH, f"{data.example(6)}\n{line}", Malformed)
@@ -131,12 +148,16 @@ class Day06Test(support.DayTest):
         torus = [*wires_of(rows_of(3)), (1, 3), (4, 6), (7, 9), (1, 7), (2, 8), (3, 9)]
         star = [(1, light) for light in range(2, 17)]
         two_grids = [(one + shift, other + shift) for shift in (0, 100) for one, other in wires_of(rows_of(3))]
+        # Four lights all wired to each other, and a grid of 3 x 4 with one wire more: 16 lights, 24 wires, 4 corners.
+        rectangle = [list(range(first, first + 4)) for first in (1, 5, 9)]
+        two_pieces = [*combinations(range(101, 105), 2), *wires_of(rectangle), (6, 11)]
         for name, wires in {
             "a single wire": [(1, 2)],
             "a ring": ring,
             "a torus": torus,
             "a star": star,
             "two grids": two_grids,
+            "as many lights, wires and corners as a grid, in two pieces": two_pieces,
             "2 × 8 lights": wires_of([list(range(1, 9)), list(range(9, 17))]),
         }.items():
             with self.subTest(name):
@@ -200,12 +221,10 @@ class Day06Test(support.DayTest):
             self.expect_agreement(1, text)
             anchors = {light: (rng.randint(0, 1), rng.randint(0, 1)) for light in rng.sample(lights, 3)}
             wanted = rng.choice(lights)
-            results: list[str | type[AocError]] = []
-            for solve in (part_two_naive, part_two):
-                try:
-                    results.append(solve(text, anchors, wanted))
-                except AocError as error:
-                    results.append(type(error))
-            self.assertEqual(results[0], results[1], text)
-            outcomes.add(results[0] if isinstance(results[0], type) else str)
+            naive, reference = (
+                Version(solve.__name__, partial(solve, anchors=anchors, wanted=wanted)).outcome(text)
+                for solve in (part_two_naive, part_two)
+            )
+            self.assertTrue(same(naive, reference), text)
+            outcomes.add(type(reference))
         self.assertEqual(outcomes, {str, NoAnswer, Malformed})
