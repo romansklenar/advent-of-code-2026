@@ -129,7 +129,7 @@ Every part of the day in one process, start-up included, median of 21 runs, each
 over all days. The first row is `solve --startup`, which does nothing. A JVM process first loads and interprets
 the code, so a cold day costs far more than its warm time.
 
-¹ **Ruby ran without YJIT here, by mistake:** the `Gemfile.lock` pins an older Bundler than Ruby 4.1.0 brings, so Bundler
+¹ **Ruby ran without YJIT here, by mistake:** the `Gemfile.lock` pinned an older Bundler than Ruby 4.1.0 brings (fixed since), so Bundler
 restarted the program and dropped the `--yjit` flag. That hardly matters on short days and doubles or triples days 10 and
 12. In the morning's run, with Ruby 4.0.10 and YJIT, a short day took about 270 ms, day 10 457 ms and day 12 628 ms.
 Why short days are now so much faster we did not find out; loading the libraries was most of their time.
