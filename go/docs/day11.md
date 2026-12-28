@@ -62,10 +62,12 @@ preimage of 2026 lies in `|x| ≤ 2026 + Σ|X|`: the answer is finite.
   Measurements). The window replaces the sentinels; its price is that an input whose window
   `bound` overflows `int` now fails with `aoc.ErrOverflow` (see Tests).
 
-  This differs from the Rust and Ruby solutions. They go *backwards* from {2026}: the preimage of a
-  set of intervals is again a set of intervals, and they sum the lengths at the end. That set
-  ends up with very many intervals (Rust docs). Going forwards with counts never has
-  to list the preimages, only how many land on each value, so the list stays far shorter.
+  The original Rust and Ruby solutions went *backwards* from {2026}: the preimage of a set of
+  intervals is again a set of intervals, and they summed the lengths at the end. That set ends up
+  with very many intervals. Going forwards with counts never has to list the preimages, only how
+  many land on each value, so the list stays far shorter. Since the shared reference
+  ([`../../docs/algorithms.md`](../../docs/algorithms.md)) every port uses these forward deltas;
+  Rust keeps the backward intervals as its naive twin.
 
 ### Rejected attempts
 
@@ -78,8 +80,8 @@ Both were measured on the real input with a throwaway test before the span versi
   there.
 - **Backward sets of points.** Start from {2026} and undo each instruction (≤ 2 preimages per
   value). Over ten million points
-  before the start was reached (7.8 s so far). There are far too many preimages for a set of points. Intervals (the Rust
-  and Ruby way) or counts (ours) are needed.
+  before the start was reached (7.8 s so far). There are far too many preimages for a set of points. Intervals (the original
+  Rust and Ruby way) or counts (ours) are needed.
 
 ## Best variant
 
@@ -120,9 +122,10 @@ load 5.4–7.1 before and after: spans 440–447 µs, 574 kB, 400 allocations; d
 6.7–7.5): part one 14.2–14.5 µs, part two **53.8–54.3 µs**; parsing (≈ 14 µs, the part one
 number) is now a quarter of part two. Lines in `day11.go`: 319 → 259.
 
-For comparison (their docs, also provisional): Rust part one 1.97 µs, part two 0.97 ms (backward
-intervals with merging); Ruby + YJIT part one 103 µs, part two 11.3 ms (3.2 ms in the `_fast`
-variant). Part two is well under a millisecond, so it is not micro-optimised further.
+For comparison, before the shared reference (their docs at the time, also provisional): Rust
+part one 1.97 µs, part two 0.97 ms (backward intervals with merging); Ruby + YJIT part one 103 µs,
+part two 11.3 ms (3.2 ms in the `_fast` variant). Rust's reference now uses the forward deltas
+too; the current numbers of every language are in [`../../docs/benchmarks.md`](../../docs/benchmarks.md). Part two is well under a millisecond, so it is not micro-optimised further.
 
 ## Profiling
 
@@ -171,5 +174,5 @@ the agreement check. On the example (CI) both run and must agree. The random tes
 that the brute force never refuses its programs, so that check always compares two versions.
 
 **Integer range.** Plain `int` (64-bit) everywhere, every addition and subtraction checked. On our
-input every value and count stays far below the limit. (The Rust version
-uses `i128` as a safety margin; `i64` would have been enough there too.)
+input every value and count stays far below the limit. (Rust's reference
+also uses checked `i64`; only its `best` part one computes in `i128`.)
