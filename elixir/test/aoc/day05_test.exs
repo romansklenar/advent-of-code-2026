@@ -1,14 +1,7 @@
 defmodule Aoc.Day05Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day05
 
   alias Aoc.{Data, Day05}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day05.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   # The values other than 0 that the buttons reach, worked out by hand.
   defp assert_reached(part, input, values, options \\ []), do: assert_answer(part, input, Enum.sum(values), options)
@@ -113,18 +106,24 @@ defmodule Aoc.Day05Test do
     assert Day05.part_one("[1] [2]", 14) == {:error, :unsupported}
   end
 
+  test "part one by default collects many values, but not millions", %{part_one: part_one} do
+    # 40 buttons reach over 60 000 values, 150 over three million.
+    assert_agreement(part_one, Enum.map_join(10..49, " ", &"[#{&1}]"))
+    assert_error(part_one, Enum.map_join(101..250, " ", &"[#{&1}]"), :unsupported)
+  end
+
+  test "a very long replacement in part two does not fit the display", %{part_two: part_two} do
+    # Four of them are more digits than the virtual machine can hold in a number.
+    sevens = String.duplicate("7", 400_000)
+    assert_reached(part_two, "[1] [1->#{sevens}]", [1, 11, 111, 1_111], naive_may_refuse: true)
+  end
+
   # Few different digits, so that replacements often match.
   test "random buttons", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..250 do
       buttons = for _ <- 1..:rand.uniform(5), do: random_button(:rand.uniform(6))
       assert_agreement(day, Enum.join(buttons, " "))
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp random_button(1), do: "[#{random_digits()}]"

@@ -19,7 +19,8 @@ defmodule Aoc.Day05.Best do
     end
   end
 
-  defp prepare({:replace, <<digit>>, to}),
+  # A longer text cannot fit the display, unless it is mostly zeros.
+  defp prepare({:replace, <<digit>>, to}) when byte_size(to) <= 4,
     do: {:replace_digit, digit - ?0, String.to_integer(to), Integer.pow(10, byte_size(to))}
 
   defp prepare(button), do: button
@@ -31,15 +32,14 @@ defmodule Aoc.Day05.Best do
   defp search([shown | rest], next, seen, buttons, sum),
     do: search(rest, press_all(buttons, shown, next, seen), seen, buttons, sum + shown)
 
-  defp press_all([], _shown, next, _seen), do: next
-
-  defp press_all([button | buttons], shown, next, seen) do
-    value = press(button, shown)
-
-    # `nil` is greater than any number, as every atom is.
-    if value > 9_999 or :atomics.exchange(seen, value + 1, 1) == 1,
-      do: press_all(buttons, shown, next, seen),
-      else: press_all(buttons, shown, [value | next], seen)
+  # A value too long for the display is nil, which ends the attempt in a `for`.
+  defp press_all(buttons, shown, next, seen) do
+    for button <- buttons,
+        value = press(button, shown),
+        value <= 9_999 and :atomics.exchange(seen, value + 1, 1) == 0,
+        reduce: next do
+      next -> [value | next]
+    end
   end
 
   defp press({:replace_digit, from, to, shift}, shown), do: replace_digit(shown, from, to, shift)

@@ -30,13 +30,7 @@ defmodule Aoc.Day10.Best do
     made = :atomics.new(positions, signed: false)
     :atomics.put(made, 1, 1)
 
-    flat = %{
-      robots: group.robots,
-      sizes: group.sizes,
-      moves: weighted_moves(group),
-      positions: positions,
-      made: made
-    }
+    flat = Map.merge(group, %{moves: weighted_moves(group), positions: positions, made: made})
 
     total = 1 + Day10.estimate(List.duplicate(0, group.robots), group.tables)
     search(%{total => [positions]}, total, flat, left)
@@ -70,7 +64,7 @@ defmodule Aoc.Day10.Best do
 
           true ->
             moves = Day10.moves(position, flat.sizes, flat.moves)
-            {queue, left} = broadcast(0, moves, count + 1, queue, flat, left)
+            {queue, left} = broadcast(moves, count + 1, queue, flat, left)
             search(queue, total, flat, left)
         end
 
@@ -82,20 +76,19 @@ defmodule Aoc.Day10.Best do
     end
   end
 
-  # In this direction and those after it.
-  defp broadcast(4, _moves, _count, queue, _flat, left), do: {queue, left}
+  defp broadcast(moves, count, queue, flat, left) do
+    for direction <- 0..3, reduce: {queue, left} do
+      {queue, left} ->
+        {position, estimated} = follow(moves, direction, 0, 0)
+        known = :atomics.get(flat.made, position + 1)
 
-  defp broadcast(direction, moves, count, queue, flat, left) do
-    {position, estimated} = follow(moves, direction, 0, 0)
-    known = :atomics.get(flat.made, position + 1)
-
-    if known == 0 or count < known do
-      :atomics.put(flat.made, position + 1, count)
-      entry = count * flat.positions + position
-      queue = Map.update(queue, count + estimated, [entry], &[entry | &1])
-      broadcast(direction + 1, moves, count, queue, flat, left - flat.robots)
-    else
-      broadcast(direction + 1, moves, count, queue, flat, left)
+        if known == 0 or count < known do
+          :atomics.put(flat.made, position + 1, count)
+          entry = count * flat.positions + position
+          {Map.update(queue, count + estimated, [entry], &[entry | &1]), left - flat.robots}
+        else
+          {queue, left}
+        end
     end
   end
 

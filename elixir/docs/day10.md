@@ -18,8 +18,9 @@ every robot is in a shelter.
 
 - two robots in one compartment, in both parts: `:unsupported`. They could block each other, and the puzzle does not
   say how a broadcast resolves that;
-- part two: more than 2²³ units of memory for the **whole input**: `:unsupported`. A queued position counts once per
-  robot, an entry of a table for two robots once. Regions of more than 2 896 robots are refused at once;
+- part two: more than 2²³ units of work for the **whole input**: `:unsupported`. A queued position counts once per table
+  that its estimate reads, at least one per robot, and an entry of a table for two robots counts once. Regions of more
+  than 2 896 robots are refused at once;
 - no region, a robot without a shelter, robots that no broadcasts shelter at the same time: `:no_answer`;
 - another character: `:malformed`, wherever it is.
 
@@ -28,7 +29,7 @@ only blanks separates regions; blanks elsewhere are malformed. What lies outside
 region needs no border and its rows may differ in length.
 
 **Difference from the other ports:** integers are exact, as in Ruby. Neither a large product nor a joint position
-beyond 64 bits is an error; only the memory limit ends a search.
+beyond 64 bits is an error; only that limit ends a search.
 
 ## Solution
 
@@ -78,7 +79,8 @@ Three of the five runs of the reference's part two did not become steady within 
 maps share most of the time.
 
 **The limit.** Two robots allow the most positions: a made-up region that can never be solved was refused after 6.4 to
-6.7 s with a peak of 1.1 GB. Three and eight robots took 1.3 to 3.4 s and 0.5 to 0.8 GB.
+6.7 s with a peak of 1.1 GB. Three and eight robots took 1.3 to 3.4 s and 0.5 to 0.8 GB. Before a position counted by
+tables, 400 robots with a table for nearly every pair were refused only after 18 s; now it takes 0.6 s.
 
 **Best's array** is not counted against the limit. For 500 made-up regions with large compartments but hardly any
 search, best took 2.8 to 2.9 s against 2.4 s for the reference, with the same peak memory.
@@ -104,7 +106,7 @@ shelters, so that an answer exists.
 Checked by breaking the code:
 
 - a position never improved after its first visit, in either version: random regions and the accepted answers fail;
-- a limit for every region on its own: only the test of the limits fails;
+- a limit for every region on its own, or another price of a position: only a test of the limits fails;
 - a tile not counted as its own origin where the way is blocked: the example and most random tests fail;
 - a compartment may hold two robots: only the test for that fails;
 - table distances that grow by two: the tests ran into a time limit of 25 s; probably the search never ends.

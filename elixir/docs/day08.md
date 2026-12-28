@@ -18,12 +18,13 @@ The contract is the one of Swift and Kotlin, except for the number range:
 - a seed with anything but the letters a to z in either case, a start below 1 (before the 10¹⁴ are added) or a length
   below 0: `:malformed`. Go accepts the same seeds, Rust and Rattle lower case only, Ruby any word characters;
 - a password of length 0 is `""`, wherever it starts;
-- a password of more than 2²⁰ letters: `:unsupported`. This bounds memory and time, not the size of a number;
+- a password of more than 2²⁰ letters: `:unsupported`, as it is held in memory. So is one whose length times the square
+  of the digits of its start is beyond 2²⁸, which would take more than a few seconds;
 - a seed of one letter grows to two and stops, as step 2 would need a third: `:no_answer` for a password beyond them.
   The length is checked first.
 
-**Difference from the other ports:** a password may start anywhere, as integers are exact. Rust, Go, Swift, Kotlin and
-Rattle refuse one that ends beyond position 2⁶⁰; Ruby is exact too.
+**Difference from the other ports:** a password may start far beyond 64 bits, as integers are exact. Rust, Go, Swift,
+Kotlin and Rattle refuse one that ends beyond position 2⁶⁰; Ruby is exact too.
 
 ## Solution
 
@@ -47,7 +48,7 @@ All versions share the parser, which also checks the contract, so the naive ones
 
 - **The upper bound of the search is the number itself.** N steps append at least N letters, so the nth appended letter
   comes from step n at the latest. Swift and Kotlin search 1 to 2³¹, which their limit of 2⁶⁰ makes sufficient and safe
-  from overflow. Here neither the limit nor the argument is needed.
+  from overflow. Here the argument is not needed.
 - **Sorting the lines is the parser.** `Enum.sort/1` puts the three lists of words into one known order, and a single
   pattern then rejects a missing, repeated or unknown line.
 - **A comprehension with `into: ""`** builds the password letter by letter, and an empty range needs no special case.
@@ -71,9 +72,12 @@ Other sizes, one to three calls each with `:timer.tc`, so only the order of magn
 | 10 letters at a position of 40 digits | 0.2 ms |
 | 10 letters at a position of 1 000 digits | 62 ms |
 | 1 letter at a position of 10 000 digits | 2 s |
-| 2²⁰ letters at 10¹⁴ | 1.3 s |
+| 2²⁰ letters at 10¹⁴ | 1.1–1.3 s |
+| the longest password allowed at 10⁴⁰, at 10⁹⁹⁹ | 3 s, 1.7 s |
+| 1 letter at 10¹⁶⁰⁰⁰, near the limit | 5.6 s |
 
-So nothing is refused for a large start, but one of many thousand digits takes long.
+A letter takes a number of steps with the digits of the start, and each step multiplies numbers of that many digits.
+At first only the length was limited, and 2²⁰ letters at 10⁴⁰ took about 20 s.
 
 ## Rejected attempts
 
@@ -93,11 +97,11 @@ ports measured both as faster, also by microseconds only.
 
 ## Tests
 
-`make test FILTER=day08` (about 2 s): the example; the first 5 000 letters of four seeds;
-passwords inside the seed; upper case; seeds of one letter; empty passwords; the order of lines, blanks and signs;
-malformed lines, seeds and numbers; the longest password and one letter more; the refusals of the naive versions;
-positions of 18 to 100 digits and the borders of far steps, against a second tracer in the test that uses an exact
-square root; 500 random passwords for part one and 3 for part two; the accepted answers.
+`make test FILTER=day08` (about 2 s): the example; the first 5 000 letters of four seeds; passwords inside the seed;
+upper case; seeds of one letter; empty passwords; the order of lines, blanks and signs; malformed lines, seeds and
+numbers; the longest password and one letter more, also at far positions; the refusals of the naive versions; positions
+of 18 to 100 digits and the borders of far steps, against a second tracer in the test that uses an exact square root;
+500 random passwords for part one and 3 for part two; the accepted answers.
 
 Checked by breaking the code:
 

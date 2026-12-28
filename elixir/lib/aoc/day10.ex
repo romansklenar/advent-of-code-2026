@@ -7,24 +7,8 @@ defmodule Aoc.Day10 do
   both parts refuse them as `:unsupported`.
   """
 
-  alias Aoc.{Day, Part, Result}
+  alias Aoc.{Day, Part, Result, Text}
   alias Aoc.Day10.Best
-
-  # Tiles (`{row, column}`) in the order up, down, left, right.
-  @directions [{-1, 0}, {1, 0}, {0, -1}, {0, 1}]
-
-  # The naive search refuses an input with more ways to place its robots, times their number.
-  @naive_limit 500_000
-
-  # A table for two robots costs more than it saves when their compartments are large.
-  @pair_limit 4_096
-
-  # What part two may store for the whole input: every queued position counts once per robot, every
-  # entry of a table for two robots once. Two robots, the worst case tried, took 1.1 GB and 7 s to reach it.
-  @limit 8_388_608
-
-  @doc false
-  def limit, do: @limit
 
   def day do
     %Day{
@@ -36,6 +20,22 @@ defmodule Aoc.Day10 do
     }
   end
 
+  # Tiles (`{row, column}`) in the order up, down, left, right.
+  @directions [{-1, 0}, {1, 0}, {0, -1}, {0, 1}]
+
+  # The naive search refuses an input with more ways to place its robots, times their number.
+  @naive_limit 500_000
+
+  # A table for two robots costs more than it saves when their compartments are large.
+  @pair_limit 4_096
+
+  # What part two may do for the whole input: every queued position counts once per table that its estimate
+  # reads, which is also at least once per robot, and every entry of a table for two robots counts once.
+  @limit 8_388_608
+
+  @doc false
+  def limit, do: @limit
+
   @spec part_one_naive(String.t(), non_neg_integer()) :: Aoc.result(integer())
   def part_one_naive(input, limit \\ @naive_limit), do: solve_naive(input, limit, &move_one/2)
 
@@ -46,14 +46,13 @@ defmodule Aoc.Day10 do
   defp solve_naive(input, limit, moves) do
     with {:ok, regions} <- parse(input),
          {:ok, groups} <- Result.map(regions, &compartments/1),
-         :ok <- check_size(groups, limit),
+         :ok <- Result.check(placements(groups) <= limit, :unsupported),
          {:ok, fewest} <- Result.map(regions, &fewest_naive(&1, moves)),
          do: {:ok, Enum.product(fewest)}
   end
 
-  defp check_size(groups, limit) do
-    size = Enum.sum_by(groups, &(length(&1) * Enum.product_by(&1, fn room -> length(room.tiles) end)))
-    if size > limit, do: {:error, :unsupported}, else: :ok
+  defp placements(groups) do
+    Enum.sum_by(groups, &(length(&1) * Enum.product_by(&1, fn compartment -> length(compartment.tiles) end)))
   end
 
   defp fewest_naive(region, moves) do
@@ -88,7 +87,7 @@ defmodule Aoc.Day10 do
   def part_one(input) do
     with {:ok, regions} <- parse(input),
          {:ok, groups} <- sheltered_groups(regions),
-         do: {:ok, Enum.product_by(groups, &Enum.sum_by(&1, fn room -> room.nearest end))}
+         do: {:ok, Enum.product_by(groups, &Enum.sum_by(&1, fn compartment -> compartment.nearest end))}
   end
 
   @spec part_two(String.t(), non_neg_integer()) :: Aoc.result(integer())
@@ -106,19 +105,19 @@ defmodule Aoc.Day10 do
   # The compartments of every region, if each of them has a shelter.
   defp sheltered_groups(regions) do
     with {:ok, groups} <- Result.map(regions, &compartments/1) do
-      sheltered? = Enum.all?(groups, &Enum.all?(&1, fn room -> room.nearest != nil end))
+      sheltered? = Enum.all?(groups, &Enum.all?(&1, fn compartment -> compartment.nearest != nil end))
       if sheltered?, do: {:ok, groups}, else: {:error, :no_answer}
     end
   end
 
-  defp multiply_broadcasts(rooms, {product, left}, search) do
-    rooms = Enum.map(rooms, &automaton/1)
+  defp multiply_broadcasts(compartments, {product, left}, search) do
+    compartments = Enum.map(compartments, &automaton/1)
 
-    with {:ok, tables, left} <- tables(rooms, left),
+    with {:ok, tables, left} <- tables(compartments, left),
          group = %{
-           robots: length(rooms),
-           sizes: Enum.map(rooms, & &1.size),
-           moves: Enum.map(rooms, & &1.moves),
+           robots: length(compartments),
+           sizes: Enum.map(compartments, & &1.size),
+           moves: Enum.map(compartments, & &1.moves),
            tables: tables
          },
          {:ok, broadcasts, left} <- search.(group, left),
@@ -175,18 +174,17 @@ defmodule Aoc.Day10 do
              estimated when estimated != :never <- estimate(tiles, group.tables) do
           entry = {count, position}
           queue = Map.update(queue, count + estimated, [entry], &[entry | &1])
-          {queue, Map.put(made, position, count), left - group.robots}
+          {queue, Map.put(made, position, count), left - length(group.tables)}
         else
           _ -> {queue, made, left}
         end
     end
   end
 
-  @doc false
   # The number whose digits are the tiles, the first robot's the lowest; the base of a digit is the
   # size of the compartment.
-  def pack([], []), do: 0
-  def pack([tile | tiles], [size | sizes]), do: tile + size * pack(tiles, sizes)
+  defp pack([], []), do: 0
+  defp pack([tile | tiles], [size | sizes]), do: tile + size * pack(tiles, sizes)
 
   @doc false
   # Where each robot of a position gets to, in every direction.
@@ -208,11 +206,11 @@ defmodule Aoc.Day10 do
 
   # `{first, second, size, distances}`: the fewest broadcasts that shelter these two robots, by their
   # packed tiles. For a robot alone the size is 0, so that the second tile does not count.
-  defp tables(rooms, left) when length(rooms) * length(rooms) > left, do: {:error, :unsupported}
+  defp tables(compartments, left) when length(compartments) * length(compartments) > left, do: {:error, :unsupported}
 
-  defp tables(rooms, left) do
-    indexed = Enum.with_index(rooms)
-    alone = for {room, index} <- indexed, do: {index, index, 0, room.distances}
+  defp tables(compartments, left) do
+    indexed = Enum.with_index(compartments)
+    alone = for {compartment, index} <- indexed, do: {index, index, 0, compartment.distances}
 
     pairs =
       for {a, first} <- indexed,
@@ -328,7 +326,7 @@ defmodule Aoc.Day10 do
   defp parse(input) do
     lines = for line <- :binary.split(input, "\n", [:global]), do: trim_end(line)
 
-    if Enum.all?(lines, &known?/1) do
+    if Enum.all?(lines, &Text.all_bytes?(&1, fn byte -> byte in ~c"#.@S" end)) do
       regions = for [first | _] = rows <- Enum.chunk_by(lines, &(&1 == "")), first != "", do: region(rows)
       if regions == [], do: {:error, :no_answer}, else: {:ok, regions}
     else
@@ -340,8 +338,6 @@ defmodule Aoc.Day10 do
     last = byte_size(line) - 1
     if last >= 0 and :binary.at(line, last) <= ?\s, do: trim_end(binary_part(line, 0, last)), else: line
   end
-
-  defp known?(line), do: Enum.all?(:binary.bin_to_list(line), &(&1 in ~c"#.@S"))
 
   defp region(rows) do
     for {line, row} <- Enum.with_index(rows),

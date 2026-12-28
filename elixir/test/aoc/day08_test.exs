@@ -1,16 +1,9 @@
 defmodule Aoc.Day08Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day08
 
   alias Aoc.{Data, Day08}
 
   @shift 100_000_000_000_000
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day08.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(8), "dceacbed")
@@ -71,6 +64,16 @@ defmodule Aoc.Day08Test do
     assert_error(part_one, input("abc", 1, 10 ** 40), :unsupported)
   end
 
+  test "a long password at a far position would take too long", %{part_one: part_one} do
+    # 1 000 digits, squared, times 268 letters is just below 2^28.
+    far = 10 ** 999
+    assert {:ok, password} = Day08.part_one(input("abc", far, 268))
+    assert byte_size(password) == 268
+
+    for {start, length} <- [{far, 269}, {10 ** 40, 2 ** 20}, {10 ** 20_000, 1}],
+        do: assert_error(part_one, input("abc", start, length), :unsupported)
+  end
+
   test "naive versions refuse what would take them too long", %{part_one: part_one, part_two: part_two} do
     assert Day08.part_one_naive(input("abc", 11, 10), 20) == {:ok, "bcacacbcbc"}
     assert Day08.part_one_naive(input("abc", 12, 10), 20) == {:error, :unsupported}
@@ -83,8 +86,6 @@ defmodule Aoc.Day08Test do
   end
 
   test "positions of 40 digits and more", %{part_one: part_one, part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     for digits <- [18, 19, 40, 41, 100], _ <- 1..20 do
       seed = random_seed()
       start = 10 ** (digits - 1) + :rand.uniform(10 ** (digits - 1))
@@ -105,16 +106,10 @@ defmodule Aoc.Day08Test do
   end
 
   test "random passwords", %{part_one: part_one, part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..500,
         do: assert_agreement(part_one, input(random_seed(), :rand.uniform(3_000), :rand.uniform(40) - 1))
 
     for _ <- 1..3, do: assert_agreement(part_two, input(random_seed(), :rand.uniform(10 ** 13), 3))
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp input(seed, start, length), do: "Seed: #{seed}\nPassword start: #{start}\nPassword length: #{length}\n"

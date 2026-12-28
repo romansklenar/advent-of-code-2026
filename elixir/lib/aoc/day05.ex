@@ -27,7 +27,7 @@ defmodule Aoc.Day05 do
   @most_values 1_000_000
 
   # In three presses an input of n bytes makes about n³ digits at most, so this bounds the naive version.
-  @most_naive_bytes 300
+  @naive_limit 300
 
   @spec part_one_naive(String.t()) :: Aoc.result(non_neg_integer())
   def part_one_naive(input) do
@@ -84,11 +84,9 @@ defmodule Aoc.Day05 do
 
   # Reads the buttons too, only to reject what the reference rejects.
   defp naive_labels(input) do
-    with {:ok, _} <- parse(input) do
-      if byte_size(input) > @most_naive_bytes,
-        do: {:error, :unsupported},
-        else: Result.map(Text.words(input), &label/1)
-    end
+    with {:ok, _} <- parse(input),
+         :ok <- Result.check(byte_size(input) <= @naive_limit, :unsupported),
+         do: Result.map(Text.words(input), &label/1)
   end
 
   @spec part_one(String.t(), pos_integer()) :: Aoc.result(non_neg_integer())
@@ -105,12 +103,13 @@ defmodule Aoc.Day05 do
     pressed =
       Result.reduce(newest, {[], seen}, fn shown, found ->
         Result.reduce(buttons, found, fn button, found ->
-          with value when value != nil <- press(button, shown, @thousand_digits),
-               {_, seen} = found = add(value, found),
-               true <- MapSet.size(seen) <= most_values do
-            {:ok, found}
-          else
-            _ -> {:error, :unsupported}
+          case press(button, shown, @thousand_digits) do
+            nil ->
+              {:error, :unsupported}
+
+            value ->
+              {_, seen} = found = add(value, found)
+              if MapSet.size(seen) <= most_values, do: {:ok, found}, else: {:error, :unsupported}
           end
         end)
       end)

@@ -79,6 +79,9 @@ slightly slower but much shorter.
 The limits of part one: 121 buttons with 303 digits each were refused after 1.7 s, with about 750 MB in use. A result
 is built before its length is checked, so one press can take 1 000 times the size of its button: 1 GB for one of 1 MB.
 
+Part two has no limit, as it knows only 10 000 values. But each of them goes through the text of every replacement, so
+a very long button costs up to 10 000 times its length: half a second for one of 50 000 zeros and a 5.
+
 ## Rejected attempts
 
 Part two of the reference, two rounds in turns with it (6.5–6.8 ms, load average 6.1 to 8.0):
@@ -99,6 +102,7 @@ Part two of the reference, two rounds in turns with it (6.5–6.8 ms, load avera
 
 `make test FILTER=day05`: the example; every kind of button with the reached values worked out by hand; buttons on a
 shown 0; leading zeros; replacements without overlaps; the display limit, and part one without it; no buttons;
+a replacement of 400 000 digits, which best must leave to the reference;
 blanks and `\r\n`; malformed buttons; numbers of 40 digits; both limits of part one from both sides; 250 seeded random
 sets of buttons with few different digits; the accepted answers.
 

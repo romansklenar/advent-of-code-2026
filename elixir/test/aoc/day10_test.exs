@@ -1,16 +1,9 @@
 defmodule Aoc.Day10Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day10
 
   alias Aoc.{Data, Day10, Part}
 
   @directions [{-1, 0}, {1, 0}, {0, -1}, {0, 1}]
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day10.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(10), 28 * 36 * 48)
@@ -68,6 +61,8 @@ defmodule Aoc.Day10Test do
 
   test "blanks at the end of a line and blank lines", %{day: day} do
     assert_answer(day, "\r\n\n@.S \t\r\n \r\n\n@S\r\n", 2)
+    # Every byte up to the space is a blank.
+    assert_answer(day, "@S\0\v\n\e\n@.S", 2)
   end
 
   test "rows of different lengths, without a border", %{day: day} do
@@ -119,14 +114,24 @@ defmodule Aoc.Day10Test do
     end
   end
 
+  test "what a queued position costs" do
+    # As many positions as broadcasts. A long row has no tables for two robots, so one table for each robot.
+    long = "@...S" <> String.duplicate(".", 65)
+    # Three robots with 3 tiles each have 6 tables, three of them with 9 entries.
+    for {region, robots, broadcasts, cost} <- [{long, 2, 4, 4 * 2}, {long, 3, 4, 4 * 3}, {"@.S", 3, 2, 2 * 6 + 3 * 9}],
+        input = Enum.join(List.duplicate(region, robots), "#"),
+        version <- [&Day10.part_two/2, &Day10.Best.part_two/2] do
+      assert version.(input, cost) == {:ok, broadcasts}
+      assert version.(input, cost - 1) == {:error, :unsupported}
+    end
+  end
+
   test "more robots than there can be tables for", %{part_two: part_two} do
     input = Enum.join(List.duplicate("@S", 3_000), "#")
     assert_error(part_two, input, :unsupported)
   end
 
   test "random regions", %{day: day, part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     solved =
       for _ <- 1..300 do
         input = Enum.map_join(1..:rand.uniform(2), "\n\n", fn _ -> region(:rand.uniform(3), 3, 4) end)
@@ -139,8 +144,6 @@ defmodule Aoc.Day10Test do
 
   # Too large for a table for pairs, and far more than 32 positions.
   test "random regions of large compartments", %{part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     solved =
       for _ <- 1..20 do
         input = region(2, 13, 13)
@@ -154,17 +157,11 @@ defmodule Aoc.Day10Test do
   end
 
   test "random regions of many robots" do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..15 do
       input = region(8, 3, 4)
       assert Day10.part_two(input) == Day10.Best.part_two(input)
       assert Day10.part_two(input) != {:error, :unsupported}
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp assert_both(part_one, part_two, input, one, two) do
@@ -177,7 +174,6 @@ defmodule Aoc.Day10Test do
   end
 
   defp large_region do
-    :rand.seed(:exsss, 1)
     region(2, 12, 12)
   end
 

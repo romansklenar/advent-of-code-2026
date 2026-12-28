@@ -5,7 +5,7 @@ defmodule Aoc.Day08 do
   Step N appends the N letters that begin at the Nth, in reverse order. Positions count from 1, as in the puzzle.
   """
 
-  alias Aoc.{Day, Part, Text}
+  alias Aoc.{Day, Part, Result, Text}
 
   def day do
     %Day{
@@ -19,28 +19,28 @@ defmodule Aoc.Day08 do
 
   @part_two_shift 100_000_000_000_000
 
-  # The password is held in memory, so its length needs a limit; its position does not.
+  # The password is held in memory. And as a letter takes a number of steps with the length of the start, each on
+  # numbers of that length, the time grows with the square of it: these limits keep it to a few seconds.
   @max_length 2 ** 20
+  @max_work 2 ** 28
+
+  # The last position of a password that the naive part one reads.
+  @naive_limit 2 ** 22
 
   @spec part_one_naive(String.t(), pos_integer()) :: Aoc.result(String.t())
-  def part_one_naive(input, max_position \\ 2 ** 22) do
-    with {:ok, seed, positions} <- parse(input, 0) do
-      if positions.last <= max_position,
-        do: {:ok, read(grow(seed, positions.last), positions)},
-        else: {:error, :unsupported}
-    end
+  def part_one_naive(input, limit \\ @naive_limit) do
+    with {:ok, seed, positions} <- parse(input, 0),
+         :ok <- Result.check(positions.last <= limit, :unsupported),
+         do: {:ok, read(grow(seed, positions.last), positions)}
   end
 
   # The string cannot be built as far as the password, but as far as the letters that were copied into it.
   @spec part_two_naive(String.t()) :: Aoc.result(String.t())
   def part_two_naive(input) do
-    with {:ok, seed, positions} <- parse(input, @part_two_shift) do
-      if positions.last <= 2 ** 47 and Range.size(positions) <= 64 do
-        sources = Enum.map(positions, &walk_to_source(&1 - byte_size(seed), 1))
-        {:ok, read(grow(seed, Enum.max(sources, fn -> 0 end)), sources)}
-      else
-        {:error, :unsupported}
-      end
+    with {:ok, seed, positions} <- parse(input, @part_two_shift),
+         :ok <- Result.check(positions.last <= 2 ** 47 and Range.size(positions) <= 64, :unsupported) do
+      sources = Enum.map(positions, &walk_to_source(&1 - byte_size(seed), 1))
+      {:ok, read(grow(seed, Enum.max(sources, fn -> 0 end)), sources)}
     end
   end
 
@@ -99,7 +99,7 @@ defmodule Aoc.Day08 do
   defp parse(input, shift) do
     with [["Password", "length:", length], ["Password", "start:", start], ["Seed:", seed]] <-
            Enum.sort(Text.lines_of_words(input)),
-         true <- letters?(seed),
+         true <- Text.all_bytes?(seed, &(&1 in ?a..?z or &1 in ?A..?Z)),
          {:ok, start} when start >= 1 <- Text.to_number(start),
          {:ok, length} when length >= 0 <- Text.to_number(length) do
       password(seed, start + shift, length)
@@ -108,13 +108,16 @@ defmodule Aoc.Day08 do
     end
   end
 
-  defp letters?(<<letter, rest::binary>>) when letter in ?a..?z or letter in ?A..?Z, do: letters?(rest)
-  defp letters?(rest), do: rest == ""
-
   defp password(seed, _start, 0), do: {:ok, seed, 1..0//1}
   defp password(_seed, _start, length) when length > @max_length, do: {:error, :unsupported}
 
   # A single letter grows to two, then step 2 would need a third.
   defp password(<<_>>, start, length) when start + length - 1 > 2, do: {:error, :no_answer}
-  defp password(seed, start, length), do: {:ok, seed, start..(start + length - 1)}
+
+  defp password(seed, start, length) do
+    digits = byte_size(Integer.to_string(start))
+
+    with :ok <- Result.check(length * digits * digits <= @max_work, :unsupported),
+         do: {:ok, seed, start..(start + length - 1)}
+  end
 end
