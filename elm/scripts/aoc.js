@@ -91,6 +91,7 @@ const askVersion = (ask, part, version, input, calls = 1) =>
 const describe = reply => reply.answer ?? reply.error ?? `crash: ${reply.crash}`;
 const same = (a, b) => a.crash === undefined && a.answer === b.answer && a.error === b.error && b.crash === undefined;
 const UNSUPPORTED = 'unsupported input';
+const NO_ANSWER = 'no answer';
 
 // The parts of these days, or of all; a day that does not exist or is not solved is an error.
 async function selectParts(ask, days) {
@@ -125,7 +126,8 @@ async function solve(days) {
   return succeeded;
 }
 
-// Every version must answer like the reference; only a naive one may refuse the input, which is then said.
+// Every version must answer like the reference; only a naive one may refuse the input, which is then said. An example may
+// have no answer, as that of day 6 for part two, but the real input must have one.
 async function benchCheck(days) {
   examples();
   const ask = startSolutions();
@@ -133,10 +135,12 @@ async function benchCheck(days) {
   for (const part of await selectParts(ask, days)) {
     const input = benchInput(part);
     const { reply: wanted } = await askVersion(ask, part, 'reference', input);
+    const mayLackAnswer = realInput(part.day) === null && wanted.error === NO_ANSWER;
     const notes = [];
     for (const version of part.versions) {
       const { reply } = await askVersion(ask, part, version, input);
       if (version === 'naive' && reply.error === UNSUPPORTED) notes.push('naive refuses the input');
+      else if (mayLackAnswer && same(reply, wanted)) notes.push(`${version} ok: the example has no answer`);
       // Without the answers: this may be the real input.
       else if (reply.answer === undefined || !same(reply, wanted)) notes.push(`✗ ${version} ${reply.answer === undefined ? describe(reply) : 'gives another answer'}`);
       else notes.push(`${version} ok`);
@@ -181,7 +185,8 @@ async function benchOne(day, partNumber, version) {
   const first = await askVersion(ask, part, version, input);
   if (first.reply.answer === undefined) {
     console.log(`${label}: ${describe(first.reply)}`);
-    return version === 'naive' && first.reply.error === UNSUPPORTED;
+    const isRefusal = version === 'naive' && first.reply.error === UNSUPPORTED;
+    return isRefusal || (realInput(part.day) === null && first.reply.error === NO_ANSWER);
   }
   const timeCalls = async calls => (await askVersion(ask, part, version, input, calls)).ms;
 
