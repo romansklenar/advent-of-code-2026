@@ -121,6 +121,40 @@ jobs:
             - name: bench --check
               run: make bench-check
 
+    kotlin:
+        runs-on: ubuntu-latest
+        name: Kotlin
+        defaults:
+            run:
+                working-directory: kotlin
+        env:
+            KTLINT_VERSION: 2.0.0
+            KTLINT_SHA256: 863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+        steps:
+            - uses: actions/checkout@v7
+            - name: Set up the JDK (the version of kotlin/mise.toml)
+              uses: actions/setup-java@v6
+              with:
+                distribution: temurin
+                java-version: 25
+            - name: Set up Gradle (the version of kotlin/mise.toml, libraries cached)
+              uses: gradle/actions/setup-gradle@v6
+              with:
+                gradle-version: 9.8.1
+            - name: ktlint
+              run: |
+                curl -fsSL -o /tmp/ktlint "https://github.com/ktlint/ktlint/releases/download/$KTLINT_VERSION/ktlint"
+                echo "$KTLINT_SHA256  /tmp/ktlint" | sha256sum -c -
+                sudo install /tmp/ktlint /usr/local/bin/ktlint
+                make lint
+            # Unit tests; the accepted answers are skipped here, as the inputs are not committed. Also checks
+            # that the solutions use nothing but the common standard library.
+            - name: gradle jvmTest
+              run: make test
+            # Every version once (no timing) on the examples: naive == reference == best.
+            - name: bench --check
+              run: make bench-check
+
     go:
         runs-on: ubuntu-latest
         name: Go
