@@ -13,12 +13,13 @@ ruby_version=$(cat "$repo/ruby/.ruby-version")
 export JAVA_HOME=/opt/jdk
 export PATH="/opt/jdk/bin:/opt/gradle-9.8.1/bin:/opt/swift/usr/bin:/usr/local/go/bin:$HOME/.local/share/mise/installs/ruby/$ruby_version/bin:$HOME/.cargo/bin:$PATH"
 export GOTOOLCHAIN=local
+export PATH="/opt/erlang/bin:/opt/elixir/bin:$PATH"
 log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 
 {
   log machine
   nproc; grep -m1 'model name' /proc/cpuinfo; free -g | head -2
-  go version; swift --version 2>&1; java -version 2>&1; /opt/python/bin/python3 -VV; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
+  go version; swift --version 2>&1; java -version 2>&1; /opt/python/bin/python3 -VV; elixir --version; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
 } > "$out/machine.log" 2>&1
 
 # Warm, in process: each language's own harness.
@@ -40,6 +41,9 @@ native=build/bin/linuxX64/releaseExecutable/aoc.kexe
 python=/opt/python/bin/python3
 (cd "$repo/python" && log python && PYTHON_JIT=0 $python -m aoc bench --no-naive && log python done) > "$out/python.log" 2>&1
 (cd "$repo/python" && log python-jit && PYTHON_JIT=1 $python -m aoc bench --no-naive && log python-jit done) > "$out/python-jit.log" 2>&1
+# Elixir: every version in a virtual machine of its own. The bench line says so if the JIT is off.
+(cd "$repo/elixir" && make build) > "$out/elixir-build.log" 2>&1
+(cd "$repo/elixir" && log elixir && scripts/bench.sh --no-naive _build/aoc -- && log elixir done) > "$out/elixir.log" 2>&1
 (cd "$repo/ruby" && log ruby && bundle exec rake bench && log ruby done) > "$out/ruby.log" 2>&1
 (cd "$repo/ruby" && log spinel && SPINEL="$HOME/spinel/bin/spinel" bundle exec rake spinel:bench && log spinel done) > "$out/spinel.log" 2>&1
 (cd ~/aoc/rattle && log rattle
@@ -62,6 +66,7 @@ cold="$repo/go/.cache/cold -runs 21"
     printf 'day %s kotlinnative ' "$label"; $cold sh -c "cd $repo/kotlin && $native solve $day > /dev/null"
     printf 'day %s python ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=0 $python -m aoc solve $day > /dev/null"
     printf 'day %s pythonjit ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=1 $python -m aoc solve $day > /dev/null"
+    printf 'day %s elixir ' "$label"; $cold sh -c "cd $repo/elixir && _build/aoc solve $day > /dev/null"
   done
   for day in 01 02 03 04 05 06 07 08 09 10 11 12; do
     n=$((10#$day))

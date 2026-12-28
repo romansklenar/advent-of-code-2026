@@ -69,10 +69,10 @@ for line in (logs / "swift.log").read_text().splitlines():
         put(int(m.group(1)), int(m.group(2)), "Swift", us(m.group(4), m.group(5)),
             best if m.group(3) == "best" else None)
 
-# Kotlin (on the JVM and as a native program) and Python (without and with its JIT): their own bench commands, one
-# process per version.
+# Kotlin (on the JVM and as a native program) Python (without and with its JIT) and Elixir: their own bench
+# commands, one process per version.
 for log, lang in (("kotlin.log", "Kotlin/JVM"), ("kotlin-native.log", "Kotlin/Native"),
-                  ("python.log", "Python"), ("python-jit.log", "Python + JIT")):
+                  ("python.log", "Python"), ("python-jit.log", "Python + JIT"), ("elixir.log", "Elixir")):
     for line in (logs / log).read_text().splitlines():
         m = re.match(r"^day (\d+) part (\d) (reference|best): ([\d.]+) (ns|µs|ms)  \((.*)\)$", line)
         if m:
@@ -110,7 +110,7 @@ for line in (logs / "rattle.log").read_text().splitlines():
         put(int(m.group(1)), int(m.group(2)), "Rattle", int(m.group(3)) / 1000)
 
 LANGS = ["Rust", "Go", "Swift", "Kotlin/JVM", "Kotlin/Native", "Rattle", "Spinel", "Ruby + YJIT",
-         "Python", "Python + JIT"]
+         "Python", "Python + JIT", "Elixir"]
 
 
 def fmt(value):
@@ -154,7 +154,7 @@ for line in (logs / "cold.log").read_text().splitlines():
 print()
 order = [("rust", "Rust"), ("go", "Go"), ("swift", "Swift"), ("kotlin", "Kotlin/JVM"),
          ("kotlinaot", "JVM + AOT cache"), ("kotlinnative", "Kotlin/Native"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT"),
-         ("python", "Python"), ("pythonjit", "Python + JIT")]
+         ("python", "Python"), ("pythonjit", "Python + JIT"), ("elixir", "Elixir")]
 print("| Day | " + " | ".join(label for _, label in order) + " |")
 print("|---|" + "---|" * len(order))
 for day in sorted(cold):
