@@ -79,6 +79,7 @@ Benchmark one thing after another on a quiet machine and record the load average
   `String.words`, `String.lines` or `String.toInt`, which know more blanks and round.
 - `Dict` and `Set` are balanced trees with ordered keys and stand in for the hash maps of the other ports. Keys are
   numbers, characters, strings, and tuples and lists of them; keys packed into an `Int` belong into a best version.
+  The one exception is the state of day 10, as in every port (`../docs/algorithms.md`).
 - No costly constants at the top level: they are computed when the program starts, also when nobody uses them, and
   escape the measurement.
 - `tests/DayNNTest.elm`: the examples, edge cases and random inputs on which the versions must agree, with the checks of
