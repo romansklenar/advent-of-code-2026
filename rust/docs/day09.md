@@ -162,6 +162,9 @@ shapes grew twice; now it stays within its initial capacity.
 
 ## Open questions
 
-- The search never starts on the real input. If another input needed a lot of guessing, cloning the
-  whole state per branch would be expensive; stronger rules (chessboard parity, regions cut off from
-  the rest) would help.
+- **The search has no limit.** It never starts on the real input, but an unfavourable board keeps it busy, and every
+  guess copies the whole state. Made-up boards, reference, stopped after 20 s (2026-12-28, Apple M4 Pro, load 5–8, four
+  at a time, so rough): two empty 7 × 7 rooms with a wall of 2 columns between them 11 s, with 10 000 columns over 20 s;
+  an empty 9 × 9 board over 20 s; an empty 100 × 100 board 0.4 s, but 1.2 GB. A remedy: a budget of copied cells, as in
+  `go/day09/day09.go` (`searchBudget`), an explicit stack, and stronger rules (chessboard parity, as in Swift and
+  Kotlin; regions cut off from the rest).

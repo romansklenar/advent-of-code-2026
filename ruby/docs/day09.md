@@ -45,6 +45,13 @@ starts.
 Complexity: every link is decided once and each decision queues two tiles, so deduction is
 O(tiles); the backtracking is exponential in the worst case.
 
+**Known limit: the search is not bounded.** The real input never needs it, but an unfavourable board keeps it busy, and
+every guess copies the board and recurses. Made-up boards, Ruby 4.1.0 + YJIT, stopped after 20 s (2026-12-28, Apple M4
+Pro, load 5–8, four at a time, so rough): two empty 7 × 7 rooms with a wall of 2 or 10 000 columns between them, and an
+empty 9 × 9 board, all over 20 s; an empty 100 × 100 board raises `SystemStackError`. A remedy: a budget of copied cells,
+as in `go/day09/day09.go` (`searchBudget`), an explicit stack instead of recursion, and the chessboard check of Swift
+and Kotlin.
+
 ## Best variant
 
 None: the reference is this port's own design, already its fastest; counting up to two loops

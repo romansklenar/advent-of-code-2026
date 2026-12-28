@@ -81,7 +81,9 @@ The algorithms agree; these edges of the contract still differ between the ports
   lower case.
 - **Day 9:** in part two Swift and Kotlin refuse a board without a search when a chessboard check rules a loop out
   ("no answer"), and stop at 2²⁰ guesses (unsupported). Go has no such
-  check and stops once its guesses have copied 2²⁵ cells (unsupported). Go accepts spaces around rows, Swift and Kotlin do not.
+  check and stops once its guesses have copied 2²⁵ cells (unsupported). Rust, Ruby and
+  Rattle have no limit: an unfavourable board may not finish (an empty 9 × 9 one was stopped after 20 s), and a large empty
+  one overflows Ruby's stack; see their `docs/day09.md`. Go accepts spaces around rows, Swift and Kotlin do not.
 - **Day 10:** Ruby refuses ragged regions, the others pad them with walls. Joint states beyond 64
   bits are unsupported except in Ruby; Swift also stops at 2²⁴ states, Kotlin at 2²² for the
   whole input, Rattle at 50 million. Kotlin ignores blanks at the end of a line, Go only at the end of the input, Swift

@@ -238,6 +238,10 @@ module AdventOfCode
       # Up to `wanted` complete boards (one loop through every free tile) this one can become.
       # Deduces; when the rules run out, takes the first open link and tries both ways: as a link
       # on a copy, then cut here, where deduction goes on. A contradiction ends that branch.
+      #
+      # Known limit: nothing bounds the search, and every guess copies the board and recurses. An
+      # unfavourable board (not the real input) may not finish: an empty 9 × 9 one was stopped after
+      # 20 s; an empty 100 × 100 one raises SystemStackError. Measurements and a remedy: docs/day09.md.
       def repairs(wanted)
         found = []
         loop do

@@ -344,7 +344,8 @@ impl Loop {
         Some(())
     }
 
-    /// Depth-first search; pushes up to `limit` solutions into `found`.
+    /// Depth-first search; pushes up to `limit` solutions into `found`. Unbounded, see
+    /// `Board::search`.
     pub fn solve(self, found: &mut Vec<Loop>, limit: usize) {
         // Branch on an unknown edge of a path end (fewest choices), else any unknown edge.
         let mut pick = None;
@@ -576,6 +577,10 @@ impl Board {
     }
 
     /// Depth-first search that stops once `found` holds two complete boards.
+    ///
+    /// Known limit: nothing bounds the search, and every guess copies the board and recurses. An
+    /// unfavourable board (not the real input) may not finish: an empty 9 × 9 one was stopped after
+    /// 20 s; an empty 100 × 100 one takes over 1 GB. Measurements and a remedy: `docs/day09.md`.
     fn search(self, found: &mut Vec<Board>) {
         if self.on_count == self.free {
             found.push(self);

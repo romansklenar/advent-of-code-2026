@@ -49,6 +49,13 @@ exactly two edges still possible means both are on. A cell with two edges on has
 Propagation is linear in the number of cells; the fallback search is exponential in the worst case,
 but the real input never reaches it.
 
+**Known limit: the search is not bounded.** An unfavourable board keeps it busy, and every guess copies the board. Made-up
+boards, compiled with plain `rustc -O`, stopped after 20 s (2026-12-28, Apple M4 Pro, load 5–8, four at a time, so
+rough): two empty 7 × 7 rooms with a wall of 2 columns between them 16 s, with 10 000 columns over 20 s; an empty 9 × 9
+board over 20 s; an empty 100 × 100 board 0.2 s, but 0.7 GB. The verdict is about safety (no undefined
+behaviour), not about time. A remedy: a budget of copied cells, as in `go/day09/day09.go` (`searchBudget`), and the chessboard check of
+Swift and Kotlin.
+
 **Best variant:** best = reference, no `best.rt`. Rejected: border checks and three reading passes
 instead of the frame (slower and longer). Run times: [`docs/benchmarks.md`](../../docs/benchmarks.md).
 

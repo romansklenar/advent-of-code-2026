@@ -288,6 +288,9 @@ fn part_two(input: &str) -> Result<i64, Error> {
         return Err(Error::NoAnswer);
     }
     // Depth-first search over copies of the board; stop at the second solution.
+    // Known limit: nothing bounds the search, and every guess copies the board. An unfavourable
+    // board (not the real input) may not finish: an empty 9 x 9 one was stopped after 20 s; an empty
+    // 100 x 100 one takes 0.7 GB. Measurements and a remedy: docs/day09.md.
     let mut stack: Vec<Board> = vec![board];
     let mut solution: Option<Board> = None;
     while let Some(mut board) = stack.pop() {
