@@ -77,7 +77,7 @@ From the run of all languages on one quiet x86-64 VM ([`benchmarks.md`](../../do
   did not explain it. With `-XX:+UseSerialGC` the plain loop took 46 µs, so the garbage collector may be involved; we did
   not find out.
 - **Bundler can drop a flag.** Not about Kotlin, but found by looking at a suspicious number: it restarts Ruby as the
-  version pinned in `Gemfile.lock` and loses `--yjit`. Ruby's cold column of this run is without YJIT for that reason.
+  version pinned in `Gemfile.lock` and loses `--yjit`. Ruby's cold column had to be measured again.
 
 ## 6. Tools
 

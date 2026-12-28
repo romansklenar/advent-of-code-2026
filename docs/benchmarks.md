@@ -109,31 +109,30 @@ Every part of the day in one process, start-up included, median of 21 runs, each
 (`rake spinel:cold`) times one part per process, with a start-up of about 1 ms against CRuby's
 33 ms.
 
-| Day | Rust | Go | Swift | Kotlin/JVM | JVM + AOT cache | Kotlin/Native | Rattle | Ruby, no YJIT¹ |
+| Day | Rust | Go | Swift | Kotlin/JVM | JVM + AOT cache | Kotlin/Native | Rattle | Ruby + YJIT¹ |
 |---|---|---|---|---|---|---|---|---|
-| start-up only | – | – | – | 70.88 ms | 44.50 ms | 1.97 ms | – | – |
-| 1 | 1.49 ms | 2.48 ms | 3.09 ms | 145.73 ms | 54.08 ms | 4.32 ms | 1.05 ms | 101.75 ms |
-| 2 | 1.25 ms | 2.26 ms | 2.37 ms | 138.95 ms | 49.06 ms | 3.17 ms | 0.93 ms | 100.88 ms |
-| 3 | 3.15 ms | 3.71 ms | 4.22 ms | 155.83 ms | 64.37 ms | 5.91 ms | 2.91 ms | 164.53 ms |
-| 4 | 1.92 ms | 2.77 ms | 3.90 ms | 152.56 ms | 64.93 ms | 6.51 ms | 1.74 ms | 111.02 ms |
-| 5 | 2.75 ms | 3.69 ms | 4.46 ms | 163.32 ms | 66.95 ms | 17.36 ms | 1.99 ms | 118.69 ms |
-| 6 | 2.45 ms | 3.38 ms | 6.46 ms | 167.69 ms | 74.47 ms | 9.49 ms | 1.98 ms | 115.10 ms |
-| 7 | 2.90 ms | 3.97 ms | 6.11 ms | 160.04 ms | 70.20 ms | 8.51 ms | 2.37 ms | 113.40 ms |
-| 8 | 1.27 ms | 2.20 ms | 2.39 ms | 140.46 ms | 47.78 ms | 2.62 ms | 0.93 ms | 100.97 ms |
-| 9 | 3.49 ms | 10.03 ms | 11.33 ms | 189.42 ms | 86.14 ms | 9.16 ms | 4.72 ms | 181.04 ms |
-| 10 | 33.92 ms | 51.69 ms | 53.84 ms | 311.38 ms | 177.15 ms | 155.54 ms | 21.48 ms | 609.97 ms |
-| 11 | 1.49 ms | 2.51 ms | 2.96 ms | 146.73 ms | 59.53 ms | 7.60 ms | 1.05 ms | 105.17 ms |
-| 12 | 28.24 ms | 31.42 ms | 40.00 ms | 268.03 ms | 136.86 ms | 96.16 ms | 24.61 ms | 1103.54 ms |
+| start-up only | – | – | – | 70.88 ms | 44.50 ms | 1.97 ms | – | 218.75 ms |
+| 1 | 1.49 ms | 2.48 ms | 3.09 ms | 145.73 ms | 54.08 ms | 4.32 ms | 1.05 ms | 226.41 ms |
+| 2 | 1.25 ms | 2.26 ms | 2.37 ms | 138.95 ms | 49.06 ms | 3.17 ms | 0.93 ms | 224.38 ms |
+| 3 | 3.15 ms | 3.71 ms | 4.22 ms | 155.83 ms | 64.37 ms | 5.91 ms | 2.91 ms | 246.44 ms |
+| 4 | 1.92 ms | 2.77 ms | 3.90 ms | 152.56 ms | 64.93 ms | 6.51 ms | 1.74 ms | 231.86 ms |
+| 5 | 2.75 ms | 3.69 ms | 4.46 ms | 163.32 ms | 66.95 ms | 17.36 ms | 1.99 ms | 240.61 ms |
+| 6 | 2.45 ms | 3.38 ms | 6.46 ms | 167.69 ms | 74.47 ms | 9.49 ms | 1.98 ms | 244.75 ms |
+| 7 | 2.90 ms | 3.97 ms | 6.11 ms | 160.04 ms | 70.20 ms | 8.51 ms | 2.37 ms | 251.05 ms |
+| 8 | 1.27 ms | 2.20 ms | 2.39 ms | 140.46 ms | 47.78 ms | 2.62 ms | 0.93 ms | 226.65 ms |
+| 9 | 3.49 ms | 10.03 ms | 11.33 ms | 189.42 ms | 86.14 ms | 9.16 ms | 4.72 ms | 279.72 ms |
+| 10 | 33.92 ms | 51.69 ms | 53.84 ms | 311.38 ms | 177.15 ms | 155.54 ms | 21.48 ms | 415.88 ms |
+| 11 | 1.49 ms | 2.51 ms | 2.96 ms | 146.73 ms | 59.53 ms | 7.60 ms | 1.05 ms | 234.65 ms |
+| 12 | 28.24 ms | 31.42 ms | 40.00 ms | 268.03 ms | 136.86 ms | 96.16 ms | 24.61 ms | 604.48 ms |
 
 "JVM + AOT cache" is the same JVM with the ahead-of-time cache of JDK 25 (`-XX:AOTCache`), made by one training run
 over all days. The first row is `solve --startup`, which does nothing. A JVM process first loads and interprets
 the code, so a cold day costs far more than its warm time.
 
-¹ **Ruby ran without YJIT here, by mistake:** the `Gemfile.lock` pinned an older Bundler than Ruby 4.1.0 brings (fixed since), so Bundler
-restarted the program and dropped the `--yjit` flag. That hardly matters on short days and doubles or triples days 10 and
-12. In the morning's run, with Ruby 4.0.10 and YJIT, a short day took about 270 ms, day 10 457 ms and day 12 628 ms.
-Why short days are now so much faster we did not find out; loading the libraries was most of their time.
-`bench-vm.sh` now sets `RUBYOPT` instead; the column has not been measured again. The warm tables are not affected.
+¹ **Ruby's column is from a run of its own** the same evening (19:08 UTC, the same kind of VM, load about 1). In the common
+run Bundler had restarted the program as an older version, pinned in `Gemfile.lock`, and dropped the `--yjit` flag; both the
+lock file and `bench-vm.sh` are fixed since. Without YJIT a short day took only about 101 ms, but day 10 610 ms and day 12
+1,104 ms: most of Ruby's 219 ms of start-up is Bundler loading with YJIT on, which pays off only on long days.
 
 ## Reading the tables
 
