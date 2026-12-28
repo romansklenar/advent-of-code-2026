@@ -61,7 +61,7 @@ defmodule Aoc.Day06 do
     distances(neighbours, next, distance + 1, Enum.into(next, seen, &{&1, distance + 1}))
   end
 
-  # The number of lights comes first: the side of a long chain would make a huge square.
+  # The number of lights comes first: a long row with a tooth on each light would make a huge square.
   defp grid_naive?(places, wires, side) do
     map_size(places) == side * side and
       Enum.sort(Map.values(places)) == for(row <- 0..(side - 1), column <- 0..(side - 1), do: {row, column}) and
@@ -99,13 +99,14 @@ defmodule Aoc.Day06 do
 
   # From a corner along the edge to the next corner.
   defp follow_edge(light, neighbours, placed, row) do
-    next = Enum.find(neighbours[light], &(on_edge?(neighbours[&1]) and &1 not in placed))
-    placed = MapSet.put(placed, next)
+    case Enum.find(neighbours[light], &(on_edge?(neighbours[&1]) and &1 not in placed)) do
+      nil ->
+        {:error, :malformed}
 
-    case neighbours[next] do
-      nil -> {:error, :malformed}
-      [_, _] -> {:ok, [next | row], placed}
-      _ -> follow_edge(next, neighbours, placed, [next | row])
+      next ->
+        row = [next | row]
+        placed = MapSet.put(placed, next)
+        if match?([_, _], neighbours[next]), do: {:ok, row, placed}, else: follow_edge(next, neighbours, placed, row)
     end
   end
 
@@ -165,9 +166,10 @@ defmodule Aoc.Day06 do
 
   # Anchors on one line fit two orientations, which may still agree on the wanted light.
   defp locate(rows, anchors, wanted) do
-    places = places(rows, [wanted | Map.keys(anchors)])
+    lights = [wanted | Map.keys(anchors)]
+    places = places(rows, lights)
 
-    with true <- Enum.all?([wanted | Map.keys(anchors)], &is_map_key(places, &1)),
+    with true <- Enum.all?(lights, &is_map_key(places, &1)),
          spots =
            for(turn <- turns(), [shift] <- [shifts(anchors, places, turn)], do: add(turn.(places[wanted]), shift)),
          [{x, y}] <- Enum.uniq(spots) do

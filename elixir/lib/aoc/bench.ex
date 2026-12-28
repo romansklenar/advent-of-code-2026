@@ -76,14 +76,14 @@ defmodule Aoc.Bench do
       case outcome do
         {:crash, problem} -> {false, "✗ #{problem}"}
         {:error, :unsupported} -> {true, "refuses this input"}
-        _ -> {true, "#{measure(call)}, first call #{format(first_call)})#{jit_warning()}"}
+        _ -> {true, measure(call, first_call) <> jit_warning()}
       end
 
     IO.puts("day #{day.number} part #{index} #{name}: #{text}")
     valid?
   end
 
-  defp measure(call) do
+  defp measure(call, first_call) do
     {warm_up, {round, steady?}} = time(fn -> warm_up(call, [], now()) end)
     calls = max(1, trunc(@sample * 1.2 / round))
     count = if round > @sample * 10, do: 5, else: 21
@@ -100,7 +100,7 @@ defmodule Aoc.Bench do
     median = samples |> Enum.sort() |> Enum.at(div(count, 2))
 
     "#{format(median)}  (warm-up #{format(warm_up)}#{if not steady?, do: ", NOT STEADY"}, " <>
-      "processor #{two_decimals(processor)}×"
+      "processor #{two_decimals(processor)}×, first call #{format(first_call)})"
   end
 
   # The mean time of a call in the last round, and whether the last rounds agree.

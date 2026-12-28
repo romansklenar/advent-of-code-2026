@@ -1,5 +1,10 @@
 defmodule Aoc.Result do
-  @moduledoc "What `with` does not cover: functions that may fail, applied to a whole collection."
+  @moduledoc "What `with` does not cover: conditions, and functions that may fail, applied to a whole collection."
+
+  @doc "Goes on in a `with` only if a condition holds: `:ok`, else this kind of error."
+  @spec check(boolean(), Aoc.error_kind()) :: :ok | {:error, Aoc.error_kind()}
+  def check(true, _kind), do: :ok
+  def check(false, kind), do: {:error, kind}
 
   @doc "Maps `fun` over `items` and stops at the first error: `{:ok, values}` in order, or that error."
   @spec map(Enumerable.t(item), (item -> Aoc.result(value))) :: Aoc.result([value])

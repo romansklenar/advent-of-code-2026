@@ -3,14 +3,15 @@ defmodule Aoc.Day03 do
   Day 3: how many squares have a tree in each of their four corners, parallel to the map or at any rotation.
   """
 
-  alias Aoc.{Day, Day03, Part, Result, Text}
+  alias Aoc.{Day, Part, Result, Text}
+  alias Aoc.Day03.Best
 
   def day do
     %Day{
       number: 3,
       parts: [
         %Part{naive: &part_one_naive/1, reference: &part_one/1},
-        %Part{naive: &part_two_naive/1, reference: &part_two/1, best: &Day03.Best.part_two/1}
+        %Part{naive: &part_two_naive/1, reference: &part_two/1, best: &Best.part_two/1}
       ]
     }
   end

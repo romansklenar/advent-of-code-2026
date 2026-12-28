@@ -1,14 +1,7 @@
 defmodule Aoc.Day02Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day02
 
   alias Aoc.{Data, Day02}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day02.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "examples of part one", %{part_one: part_one} do
     assert_answer(part_one, Data.example(2), 16)
@@ -65,19 +58,13 @@ defmodule Aoc.Day02Test do
   end
 
   test "random programs over some of the colours", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..500 do
-      colors = Enum.take_random(~c"roygbv", :rand.uniform(6))
-      program = for _ <- 1..:rand.uniform(100), do: Enum.random(colors)
+      colours = Enum.take_random(~c"roygbv", :rand.uniform(6))
+      program = for _ <- 1..:rand.uniform(100), do: Enum.random(colours)
       assert_agreement(day, List.to_string(program))
     end
   end
 
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
-  end
-
   defp programs(0), do: [""]
-  defp programs(length), do: for(program <- programs(length - 1), color <- ~c"roygbv", do: <<color, program::binary>>)
+  defp programs(length), do: for(program <- programs(length - 1), colour <- ~c"roygbv", do: <<colour, program::binary>>)
 end

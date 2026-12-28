@@ -14,9 +14,15 @@ defmodule Aoc.CLI do
 
   def main(arguments) do
     case run(arguments) do
-      true -> :ok
-      false -> System.halt(1)
-      :usage -> IO.write(@usage) && System.halt(2)
+      true ->
+        :ok
+
+      false ->
+        System.halt(1)
+
+      :usage ->
+        IO.write(@usage)
+        System.halt(2)
     end
   end
 

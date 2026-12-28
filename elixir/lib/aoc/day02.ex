@@ -35,9 +35,9 @@ defmodule Aoc.Day02 do
 
   @spec part_two_naive(String.t(), non_neg_integer()) :: Aoc.result(non_neg_integer())
   def part_two_naive(input, limit \\ @naive_limit) do
-    with {:ok, program} <- parse(input) do
-      if length(program) > limit, do: {:error, :unsupported}, else: {:ok, travel_furthest(program, 0)}
-    end
+    with {:ok, program} <- parse(input),
+         :ok <- Result.check(length(program) <= limit, :unsupported),
+         do: {:ok, travel_furthest(program, 0)}
   end
 
   # Tries every remaining instruction before each move. Only equal colours lead to the same waypoint.
@@ -49,8 +49,8 @@ defmodule Aoc.Day02 do
   end
 
   # Walks from waypoint to waypoint until the colour matches.
-  defp next_waypoint(color, position) when rem(position + 1, @lap) == color, do: position + 1
-  defp next_waypoint(color, position), do: next_waypoint(color, position + 1)
+  defp next_waypoint(colour, position) when rem(position + 1, @lap) == colour, do: position + 1
+  defp next_waypoint(colour, position), do: next_waypoint(colour, position + 1)
 
   @spec part_one(String.t()) :: Aoc.result(non_neg_integer())
   def part_one(input) do
@@ -74,14 +74,14 @@ defmodule Aoc.Day02 do
   end
 
   defp parse(input) do
-    Result.map(for(<<byte <- input>>, byte not in @whitespace, do: byte), &color/1)
+    Result.map(for(<<byte <- input>>, byte not in @whitespace, do: byte), &colour/1)
   end
 
-  defp color(?r), do: {:ok, @red}
-  defp color(?o), do: {:ok, 1}
-  defp color(?y), do: {:ok, 2}
-  defp color(?g), do: {:ok, 3}
-  defp color(?b), do: {:ok, 4}
-  defp color(?v), do: {:ok, 5}
-  defp color(_other), do: {:error, :malformed}
+  defp colour(?r), do: {:ok, @red}
+  defp colour(?o), do: {:ok, 1}
+  defp colour(?y), do: {:ok, 2}
+  defp colour(?g), do: {:ok, 3}
+  defp colour(?b), do: {:ok, 4}
+  defp colour(?v), do: {:ok, 5}
+  defp colour(_other), do: {:error, :malformed}
 end

@@ -75,6 +75,11 @@ the reference (load average about 11, medians of 5 or 7):
 | 10 000 | refuses | 156 ms |
 | 40 000 | refuses | 706 ms |
 
+**Dense systems are slow.** With n random midpoints between n names almost every location ends up in every solution,
+and the exact fractions grow: 0.3 s for 400 lines, 5 to 6 s for 800, 46 s for 1 200. The time grows by a power of the
+size, unlike in a search, so there is no limit; the ports with 64-bit fractions should refuse such an input for an
+overflow (read in their code, not run).
+
 ## Rejected attempts
 
 Measured against 1.41–1.43 ms for the reference under a higher load:
@@ -99,4 +104,5 @@ Checked by breaking the reference:
 - no check that the wanted location is unique: the examples, the cycles, the undetermined locations, the random
   inputs and others fail;
 - contradictions ignored: the four tests with contradictions fail, the random inputs among them;
+- no preference for a factor of ±1: no test fails, as only the size of the fractions changes;
 - updated solutions are not kept: only the chain with the repeated line fails, by its time limit.

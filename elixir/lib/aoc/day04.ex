@@ -79,9 +79,6 @@ defmodule Aoc.Day04 do
 
   defp parse(input), do: input |> Text.lines_of_words() |> Result.map(&barcode/1)
 
-  defp barcode([word]), do: if(colours?(word), do: {:ok, word}, else: {:error, :malformed})
+  defp barcode([word]), do: if(Text.all_bytes?(word, &(&1 in ~c"roygbv?")), do: {:ok, word}, else: {:error, :malformed})
   defp barcode(_several_words), do: {:error, :malformed}
-
-  defp colours?(<<colour, rest::binary>>) when colour in ~c"roygbv?", do: colours?(rest)
-  defp colours?(rest), do: rest == <<>>
 end

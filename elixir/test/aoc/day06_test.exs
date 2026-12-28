@@ -1,7 +1,5 @@
 defmodule Aoc.Day06Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day06
 
   alias Aoc.{Data, Day06, Part}
 
@@ -9,11 +7,6 @@ defmodule Aoc.Day06Test do
   @example_anchors %{1 => {11, 20}, 2 => {10, 22}, 3 => {12, 20}}
   # The anchors of the real input.
   @anchors %{1 => {47, 30}, 2 => {29, 59}, 3 => {56, 35}}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day06.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(6), 6)
@@ -23,16 +16,14 @@ defmodule Aoc.Day06Test do
   end
 
   test "every light of the example" do
-    rows = [[4, 9, 2], [1, 6, 5], [3, 8, 7]]
+    columns = [[4, 9, 2], [1, 6, 5], [3, 8, 7]]
 
-    for {row, column} <- Enum.with_index(rows), {light, y} <- Enum.with_index(row) do
-      assert_answer(locating(light, @example_anchors), Data.example(6), "#{10 + column},#{20 + y}")
+    for {column, x} <- Enum.with_index(columns), {light, y} <- Enum.with_index(column) do
+      assert_answer(locating(light, @example_anchors), Data.example(6), "#{10 + x},#{20 + y}")
     end
   end
 
   test "the puzzle's own anchors, on made-up grids", %{part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     for side <- [30, 33, 36], _ <- 1..8 do
       # The anchors span 28 columns and 30 rows, with {29, 30} at their corner.
       left = 29 - Enum.random(0..(side - 28))
@@ -49,8 +40,6 @@ defmodule Aoc.Day06Test do
   end
 
   test "random grids whose middle and points are known", %{part_one: part_one} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..150 do
       side = Enum.random(2..9)
       lights = random_grid(side)
@@ -165,6 +154,8 @@ defmodule Aoc.Day06Test do
     shapes = [
       line: for(a <- 1..8, do: {a, a + 1}),
       long_line: for(a <- 1..20_000, do: {a, a + 1}),
+      # Its corners are so far apart that a square with that side could not be held in memory.
+      comb: for(a <- 1..20_000, wire <- [{a, a + 1}, {a, a + 30_000}], do: wire),
       single_wire: [{1, 2}],
       ring: [{1, 9} | for(a <- 1..8, do: {a, a + 1})],
       star: for(a <- 2..9, do: {1, a}),
@@ -186,8 +177,6 @@ defmodule Aoc.Day06Test do
   end
 
   test "random wirings, some of them grids with a few wires moved", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..1_000 do
       wires = for _ <- 1..:rand.uniform(14), do: {:rand.uniform(9), :rand.uniform(9)}
       assert_agreement(day, text(wires))
@@ -204,18 +193,12 @@ defmodule Aoc.Day06Test do
 
   # The versions share the parser, so this mainly shows that nothing raises.
   test "random bytes", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..5_000 do
       bytes = for _ <- 1..:rand.uniform(12), into: "", do: <<Enum.random(~c"1122334-----,,+x \n")>>
       assert_agreement(day, bytes)
       # A square of four lights, so that what is allowed gives another kind of error than what is not.
       assert_agreement(day, "1-2,3\n4-2,3\n" <> bytes)
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   # Part two for other anchors and another wanted light.

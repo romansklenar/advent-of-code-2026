@@ -14,6 +14,22 @@ defmodule Aoc.SupportTest do
     assert Text.lines_of_words("a\rb\r\n \nc") == [["a", "b"], ["c"]]
   end
 
+  test "every byte up to the space separates words, and no other" do
+    for byte <- 0..255 do
+      words = if byte <= ?\s, do: ["a", "b"], else: [<<?a, byte, ?b>>]
+      assert Text.words(<<?a, byte, ?b>>) == words
+      assert Text.lines_of_words(<<?a, byte, ?b>>) == if(byte == ?\n, do: [["a"], ["b"]], else: [words])
+    end
+  end
+
+  test "a condition in a with, and a condition on every byte" do
+    assert Result.check(true, :malformed) == :ok
+    assert Result.check(false, :no_answer) == {:error, :no_answer}
+    assert Text.all_bytes?("", &(&1 == ?a))
+    assert Text.all_bytes?("aa", &(&1 == ?a))
+    for word <- ["ab", "ba", <<?a, 255>>], do: refute(Text.all_bytes?(word, &(&1 == ?a)))
+  end
+
   test "numbers" do
     huge = Integer.pow(10, 40)
 

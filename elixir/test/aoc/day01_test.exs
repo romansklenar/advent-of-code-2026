@@ -1,14 +1,7 @@
 defmodule Aoc.Day01Test do
-  use ExUnit.Case, async: true
+  use Aoc.DayCase, async: true, day: Aoc.Day01
 
-  import Aoc.Assertions
-
-  alias Aoc.{Data, Day01}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day01.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
+  alias Aoc.Data
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(1), 186_276)
@@ -50,8 +43,6 @@ defmodule Aoc.Day01Test do
   end
 
   test "random lists of few different IDs, so with many ties", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..1_000 do
       ids = for _ <- 1..:rand.uniform(40), do: :rand.uniform(12) - 4
       assert_agreement(day, Enum.join(ids, "\n"))
@@ -60,15 +51,9 @@ defmodule Aoc.Day01Test do
 
   # Up to 32 keys a map happens to iterate in ascending order, which would hide a missing tie-break.
   test "random lists of more than 32 distinct IDs", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..50 do
       ids = for _ <- 1..300, do: :rand.uniform(150)
       assert_agreement(day, Enum.join(ids, " "))
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 end

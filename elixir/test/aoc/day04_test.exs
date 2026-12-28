@@ -1,14 +1,7 @@
 defmodule Aoc.Day04Test do
-  use ExUnit.Case, async: true
+  use Aoc.DayCase, async: true, day: Aoc.Day04
 
-  import Aoc.Assertions
-
-  alias Aoc.{Data, Day04}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day04.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
+  alias Aoc.Data
 
   test "examples", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(4), 16)
@@ -67,16 +60,14 @@ defmodule Aoc.Day04Test do
     end
   end
 
+  test "no other byte is a colour", %{day: day} do
+    for byte <- 33..255, byte not in ~c"roygbv?", do: assert_error(day, <<?r, byte>>, :malformed)
+  end
+
   # Independent random colours nearly always need a list about as long as the barcode. So these documents print
   # a short list, hide a part of it and at times show a wrong colour.
   test "random documents", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..1_500, do: assert_agreement(day, random_document())
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp random_document do

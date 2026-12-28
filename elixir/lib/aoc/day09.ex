@@ -7,13 +7,14 @@ defmodule Aoc.Day09 do
   """
 
   alias Aoc.{Day, Part, Result}
+  alias Aoc.Day09.Best
 
   def day do
     %Day{
       number: 9,
       parts: [
-        %Part{naive: &part_one_naive/1, reference: &part_one/1, best: &Aoc.Day09.Best.part_one/1, example: 3},
-        %Part{naive: &part_two_naive/1, reference: &part_two/1, best: &Aoc.Day09.Best.part_two/1, example: 3}
+        %Part{naive: &part_one_naive/1, reference: &part_one/1, best: &Best.part_one/1, example: 3},
+        %Part{naive: &part_two_naive/1, reference: &part_two/1, best: &Best.part_two/1, example: 3}
       ]
     }
   end
@@ -32,9 +33,9 @@ defmodule Aoc.Day09 do
   @all_sides [:up, :right, :down, :left]
 
   # An empty 6 x 6 board takes the naive part two about half a second; the time grows exponentially.
-  @naive_traces 36
+  @naive_limit 36
 
-  # Half a second of search, or less.
+  # About half a second of search, on very large boards a second.
   @search_steps 500_000
 
   @doc "Crosses out the shapes that fit no shape of a neighbour, over the whole board, until nothing changes."
@@ -72,15 +73,13 @@ defmodule Aoc.Day09 do
   @spec part_two_naive(String.t()) :: Aoc.result(integer())
   def part_two_naive(input) do
     with {:ok, traces} <- parse(input),
-         :ok <- check_size(traces) do
+         :ok <- Result.check(length(traces) <= @naive_limit, :unsupported) do
       case Enum.filter(drawings(traces, Map.new(traces), %{}), &one_circuit?/1) do
         [drawing] -> {:ok, print_time(drawing)}
         _none_or_several -> {:error, :no_answer}
       end
     end
   end
-
-  defp check_size(traces), do: if(length(traces) <= @naive_traces, do: :ok, else: {:error, :unsupported})
 
   # From the top left: the tiles above and to the left are drawn already, those below and to the right are not.
   defp drawings([], _board, drawn), do: [drawn]
@@ -136,7 +135,7 @@ defmodule Aoc.Day09 do
   # Every step of a circuit changes the colour of the chessboard, so it visits both equally often.
   defp check_colours(traces) do
     {black, white} = Enum.split_with(traces, fn {{row, column}, _} -> rem(row + column, 2) == 0 end)
-    if traces != [] and length(black) == length(white), do: :ok, else: {:error, :no_answer}
+    Result.check(traces != [] and length(black) == length(white), :no_answer)
   end
 
   defp known_shapes(board), do: for({tile, {[_, _] = joined, _}} <- board.sides, do: {tile, Enum.sort(joined)})
@@ -283,11 +282,9 @@ defmodule Aoc.Day09 do
     rows =
       input
       |> :binary.split("\n", [:global])
-      |> Enum.map(&String.trim_trailing(&1, "\r"))
-      |> drop_empty()
-      |> Enum.reverse()
-      |> drop_empty()
-      |> Enum.reverse()
+      |> Enum.map_join("\n", &String.trim_trailing(&1, "\r"))
+      |> String.trim("\n")
+      |> :binary.split("\n", [:global])
 
     if Enum.all?(rows, &(byte_size(&1) == byte_size(hd(rows)))) do
       with {:ok, rows} <- Result.map(Enum.with_index(rows), &parse_row/1), do: {:ok, Enum.concat(rows)}
@@ -295,8 +292,6 @@ defmodule Aoc.Day09 do
       {:error, :malformed}
     end
   end
-
-  defp drop_empty(rows), do: Enum.drop_while(rows, &(&1 == ""))
 
   defp parse_row({text, row}), do: parse_tiles(text, row, 0, [])
 

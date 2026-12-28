@@ -1,14 +1,7 @@
 defmodule Aoc.Day03Test do
-  use ExUnit.Case, async: true
+  use Aoc.DayCase, async: true, day: Aoc.Day03
 
-  import Aoc.Assertions
-
-  alias Aoc.{Data, Day03}
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day03.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
+  alias Aoc.Data
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(3), 5)
@@ -71,18 +64,12 @@ defmodule Aoc.Day03Test do
   end
 
   test "random maps", %{day: day} do
-    :rand.seed(:exsss, 1)
     for _ <- 1..500, do: assert_agreement(day, random_map(:rand.uniform(12), :rand.uniform(12)))
   end
 
   # Always more than 32 rows, up to which a map happens to iterate in ascending order.
   test "random larger maps", %{day: day} do
-    :rand.seed(:exsss, 1)
     for _ <- 1..5, do: assert_agreement(day, random_map(32 + :rand.uniform(8), 25 + :rand.uniform(20)))
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp random_map(height, width) do

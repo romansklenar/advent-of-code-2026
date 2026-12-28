@@ -1,16 +1,9 @@
 defmodule Aoc.Day07Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day07
 
   alias Aoc.{Data, Day07}
 
   @chain 20_000
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day07.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "examples", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(7), "10185,13797")
@@ -116,7 +109,6 @@ defmodule Aoc.Day07Test do
     @describetag timeout: 10_000
 
     setup do
-      :rand.seed(:exsss, 1)
       links = for i <- 1..@chain, do: "#{name(i)} is +1,-2 from #{name(i - 1)}"
       %{links: links, start: "#{name(0)} is at 0,0", finish: "X is 0,0 from #{name(@chain)}"}
     end
@@ -154,8 +146,6 @@ defmodule Aoc.Day07Test do
   # Few statements per location leave many undetermined. More than 32 locations, as a smaller map
   # happens to iterate in ascending order.
   test "random statements about places that exist", %{day: day, part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     outcomes =
       for _ <- 1..100 do
         count = 39 + :rand.uniform(41)
@@ -176,10 +166,6 @@ defmodule Aoc.Day07Test do
     # Both outcomes must be common, or the test shows little.
     assert %{ok: ok, error: error} = Enum.frequencies(outcomes)
     assert ok > 20 and error > 20
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp assert_chain(part, lines, answer),

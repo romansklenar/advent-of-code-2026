@@ -80,15 +80,16 @@ about a third of part one, listing the neighbours a quarter, the layout and its 
 
 ## Tests
 
-`make test FILTER=day06`: the example, and every light of it in part two; the puzzle's own anchors on made-up grids;
-150 seeded random grids, turned, flipped and shifted, whose middle and points the generator knows; anchors on a line,
-alone, scaled, tilted, on one point or missing; huge IDs and coordinates; repeated wires, signs, blanks; malformed
-lines; in grids of side 2 to 4 every wire removed, every wrong one added, and every wire replaced by every wrong one;
-lines, rings, stars, rectangles, a cylinder, a torus, a Möbius strip, two components; 1 200 random wirings and 10 000
+`make test FILTER=day06`: the example, and every light of it in part two; the puzzle's own anchors on made-up grids; 150
+seeded random grids, turned, flipped and shifted, whose middle and points the generator knows; anchors on a line, alone,
+scaled, tilted, on one point or missing; huge IDs and coordinates; repeated wires, signs, blanks; malformed lines; in
+grids of side 2 to 4 every wire removed, every wrong one added, and every wire replaced by every wrong one; lines, a
+comb, rings, stars, rectangles, a cylinder, a torus, a Möbius strip, two components; 1 200 random wirings and 10 000
 random texts on which all versions agree; the accepted answers.
 
 Checked by breaking the code:
 
-- a top row that may leave the edge, no check of the rows, no count of the wires, or one
-  orientation missing: each fails at least two tests; taking the first orientation that fits fails only the test of
-  anchors on a line.
+- a top row that may leave the edge, no check of the rows, no count of the wires, or one orientation missing: at least
+  two tests fail each time;
+- taking the first orientation that fits: only the test of anchors on a line fails;
+- no count of the lights in the naive version: only the comb fails, by its memory.

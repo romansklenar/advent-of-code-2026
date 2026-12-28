@@ -23,6 +23,11 @@ defmodule Aoc.Text do
     for line <- :binary.split(text, "\n", [:global]), words = words(line, blanks), words != [], do: words
   end
 
+  @doc "Whether `allowed?` holds for every byte of a word."
+  @spec all_bytes?(String.t(), (byte() -> boolean())) :: boolean()
+  def all_bytes?(<<byte, rest::binary>>, allowed?), do: allowed?.(byte) and all_bytes?(rest, allowed?)
+  def all_bytes?(<<>>, _allowed?), do: true
+
   @doc """
   The integer a whole word stands for, with an optional sign (`+7` too), of any size.
 

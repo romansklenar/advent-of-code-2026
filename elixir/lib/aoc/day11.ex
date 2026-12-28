@@ -20,21 +20,21 @@ defmodule Aoc.Day11 do
   @item 2026
 
   # The naive part two gives up beyond this many ranges, as every condition can double them.
-  @max_ranges 200_000
+  @naive_limit 200_000
 
   # Goes backwards from the item: which values does each line turn into those wanted after it? They are kept as
   # disjoint ranges `{first, last}`.
   @spec part_two_naive(String.t(), pos_integer()) :: Aoc.result(non_neg_integer())
-  def part_two_naive(input, max_ranges \\ @max_ranges) do
+  def part_two_naive(input, limit \\ @naive_limit) do
     with {:ok, program} <- parse(input),
-         {:ok, ranges} <- program |> Enum.reverse() |> Result.reduce([{@item, @item}], &undo(&1, &2, max_ranges)) do
+         {:ok, ranges} <- program |> Enum.reverse() |> Result.reduce([{@item, @item}], &undo(&1, &2, limit)) do
       {:ok, Enum.sum_by(ranges, fn {first, last} -> last - first + 1 end)}
     end
   end
 
-  defp undo(instruction, ranges, max_ranges) do
+  defp undo(instruction, ranges, limit) do
     earlier = ranges |> Enum.flat_map(&before(instruction, &1)) |> join()
-    if length(earlier) <= max_ranges, do: {:ok, earlier}, else: {:error, :unsupported}
+    if length(earlier) <= limit, do: {:ok, earlier}, else: {:error, :unsupported}
   end
 
   # The values the line changes into the range, and those of the range that it leaves alone.

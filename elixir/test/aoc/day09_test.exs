@@ -1,7 +1,5 @@
 defmodule Aoc.Day09Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day09
 
   alias Aoc.{Data, Day09, Part}
 
@@ -14,11 +12,6 @@ defmodule Aoc.Day09Test do
     [:right, :up] => {"L", 11},
     [:left, :up] => {"J", 13}
   }
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day09.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "examples", %{part_one: part_one, part_two: part_two} do
     for {example, one, two} <- [{0, 290_521, 662_985}, {2, 50_104, 50_104}, {3, 1_853_455, 2_663_193}] do
@@ -92,8 +85,6 @@ defmodule Aoc.Day09Test do
   end
 
   test "random boards drawn from a circuit", %{day: day, part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..150 do
       {board, time} = random_circuit(3, :rand.uniform(9))
       assert_agreement(day, board)
@@ -103,7 +94,6 @@ defmodule Aoc.Day09Test do
 
   test "larger ones, a few of which need guesses to find their only circuit", context do
     %{part_one: part_one, part_two: part_two} = context
-    :rand.seed(:exsss, 1)
 
     guessed =
       for _ <- 1..600 do
@@ -120,17 +110,11 @@ defmodule Aoc.Day09Test do
   end
 
   test "random tiles, mostly without a circuit", %{day: day} do
-    :rand.seed(:exsss, 1)
-
     for _ <- 1..3_000 do
       {rows, columns} = {:rand.uniform(5), :rand.uniform(5)}
       line = fn -> for _ <- 1..columns, into: "", do: <<Enum.random(~c"..............####|-F7LJ")>> end
       assert_agreement(day, Enum.map_join(1..rows, "\n", fn _ -> line.() end))
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   defp no_answer, do: {:error, :no_answer}

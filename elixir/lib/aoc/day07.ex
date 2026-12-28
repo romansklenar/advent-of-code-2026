@@ -35,7 +35,7 @@ defmodule Aoc.Day07 do
   # factor * location is the point x,y. `solved` maps a location to the only equation that mentions it.
   defp locate_naive(input, wanted, limit) do
     with {:ok, statements} <- parse(input),
-         :ok <- if(length(statements) > limit, do: {:error, :unsupported}, else: :ok),
+         :ok <- Result.check(length(statements) <= limit, :unsupported),
          {:ok, solved} <- Result.reduce(statements, %{}, &add_equation(equation(&1), &2)) do
       case solved do
         %{^wanted => {factors, x, y}} when map_size(factors) == 1 ->
@@ -204,10 +204,9 @@ defmodule Aoc.Day07 do
 
   defp statement(_), do: {:error, :malformed}
 
-  defp names(words), do: if(Enum.all?(words, &capitals?/1), do: :ok, else: {:error, :malformed})
-
-  defp capitals?(<<letter, rest::binary>>) when letter in ?A..?Z, do: capitals?(rest)
-  defp capitals?(rest), do: rest == ""
+  defp names(words) do
+    Result.check(Enum.all?(words, &Text.all_bytes?(&1, fn byte -> byte in ?A..?Z end)), :malformed)
+  end
 
   defp pair(word) do
     with [x, y] <- :binary.split(word, ","),

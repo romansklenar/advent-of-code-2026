@@ -1,16 +1,9 @@
 defmodule Aoc.Day11Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day11
 
   alias Aoc.{Data, Day11}
 
   @huge Integer.pow(10, 40)
-
-  setup_all do
-    %{parts: [part_one, part_two]} = day = Day11.day()
-    %{day: day, part_one: part_one, part_two: part_two}
-  end
 
   test "example", %{part_one: part_one, part_two: part_two} do
     assert_answer(part_one, Data.example(11), 3545)
@@ -120,8 +113,6 @@ defmodule Aoc.Day11Test do
   end
 
   test "random programs against running every start on a separate machine", %{part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     answers =
       for _ <- 1..300 do
         # Small constants, moved so that the conditions lie near the item number.
@@ -135,16 +126,10 @@ defmodule Aoc.Day11Test do
   end
 
   test "long random programs", %{part_two: part_two} do
-    :rand.seed(:exsss, 1)
-
     for size <- [30, 3000, @huge], _ <- 1..100 do
       lines = for _ <- 1..:rand.uniform(25), do: random_line(size, 0)
       assert_agreement(part_two, text(lines))
     end
-  end
-
-  test "accepted answers", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   # Turns 2^lines starts into 2026: 2026, 2026 - gap, 2026 - 2 * gap and so on.
