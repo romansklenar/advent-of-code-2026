@@ -2,7 +2,7 @@
 
 How to solve all of Advent of Code 2026 in another language and compare it with the ones already here: the
 process, validation and benchmarking, step by step. For developers and for AI agents that start with an empty
-context. Written on 2026-12-28 after the Swift port, the fifth language here. "The user" is the owner of this
+context. Written on 2026-12-28 after the Swift port, the fifth language here, and extended after Kotlin, the sixth. "The user" is the owner of this
 repository; "the lead" is the session or person that runs the port.
 
 `<lang>` is the new directory (`swift`, `go`, …), `NN` a day with two digits, `N` without padding.
@@ -238,9 +238,14 @@ the warm-up.
 
 ## 10. State on 2026-12-28
 
-- Rust, Go, Ruby (with Spinel), Rattle and Swift are complete, pushed, and CI is green (Rattle has no CI job).
-- Kotlin was planned with Swift and dropped by the user the same day, before anything was installed. Notes from that
-  check: JDK 25 LTS, Gradle and ktlint through mise would be needed (their availability in mise was
-  not verified); Kotlin/Native would be the ahead-of-time counterpart of Spinel.
-- Known leftovers: a few stale remarks about Rust in `go/docs/day11.md`, `ruby/docs/day04.md` and `ruby/docs/day10.md`;
-  the VM image is out of date (section 6).
+- Rust, Go, Ruby (with Spinel), Rattle, Swift and Kotlin (JVM and native) are complete (Rattle has no CI job).
+- What the Kotlin port added to this guide: the points below.
+  - **Contracts:** the lead twice wrote a wrong error kind into a day's prompt (days 6 and 7). Tell the agents that
+    `docs/algorithms.md` wins over the prompt, and let the reviews compare the error kinds with other ports' *code*.
+  - **Agents:** with `teammateMode: iterm2` a *named* agent starts in a terminal pane, where its long command line was
+    cut off and it never ran. Agents without a name run inside the session.
+  - **JIT:** each version in a process of its own; state the warm-up, the first call and the processor time.
+  - **VM:** before the run, delete the old port directories in `~/bench` (keep `data/`) and run `bundle install` in
+    `ruby/`. Total time on the VM: about an hour.
+- Known leftovers: stale remarks about Rust in `ruby/docs/day04.md` and `ruby/docs/day10.md` and old Rust times in
+  `go/docs/day01.md`, `day03.md` and `day12.md`; the VM image is out of date (section 6).
