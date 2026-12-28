@@ -1,9 +1,9 @@
 # Day 11: Sprawling Warehouse (Go)
 
 Solution: [`day11/day11.go`](../day11/day11.go) · tests and benchmarks:
-[`day11/day11_test.go`](../day11/day11_test.go) · other languages:
-[Rust](../../rust/docs/day11.md), [Swift](../../swift/docs/day11.md),
-[Kotlin](../../kotlin/docs/day11.md), [Python](../../python/docs/day11.md),
+[`day11/day11_test.go`](../day11/day11_test.go) · other languages: [Rust](../../rust/docs/day11.md),
+[Swift](../../swift/docs/day11.md), [Kotlin](../../kotlin/docs/day11.md),
+[Python](../../python/docs/day11.md), [Elixir](../../elixir/docs/day11.md),
 [Ruby](../../ruby/docs/day11.md), [Rattle](../../rattle/docs/day11.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.

@@ -1,9 +1,9 @@
 # Day 12: Unfathomable Workshop (Go)
 
 Solution: [`day12/day12.go`](../day12/day12.go) · tests and benchmarks:
-[`day12/day12_test.go`](../day12/day12_test.go) · other languages:
-[Rust](../../rust/docs/day12.md), [Swift](../../swift/docs/day12.md),
-[Kotlin](../../kotlin/docs/day12.md), [Python](../../python/docs/day12.md),
+[`day12/day12_test.go`](../day12/day12_test.go) · other languages: [Rust](../../rust/docs/day12.md),
+[Swift](../../swift/docs/day12.md), [Kotlin](../../kotlin/docs/day12.md),
+[Python](../../python/docs/day12.md), [Elixir](../../elixir/docs/day12.md),
 [Ruby](../../ruby/docs/day12.md), [Rattle](../../rattle/docs/day12.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.

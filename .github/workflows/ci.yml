@@ -202,3 +202,26 @@ jobs:
             # Every version once (no timing) on the examples: naive == reference == best.
             - name: bench --check
               run: make bench-check
+
+    elixir:
+        runs-on: ubuntu-24.04
+        name: Elixir
+        defaults:
+            run:
+                working-directory: elixir
+        steps:
+            - uses: actions/checkout@v7
+            - name: Set up Erlang/OTP and Elixir (the versions of elixir/mise.toml)
+              uses: erlef/setup-beam@v1
+              with:
+                otp-version: 29.2.1
+                elixir-version: 1.20.5
+                version-type: strict
+            - name: mix format and compiler warnings
+              run: make lint
+            # Unit tests; the accepted answers are skipped here, as the inputs are not committed.
+            - name: mix test
+              run: make test
+            # Every version once (no timing) on the examples: naive == reference == best.
+            - name: bench --check
+              run: make bench-check

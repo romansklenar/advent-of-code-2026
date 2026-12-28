@@ -1,0 +1,3 @@
+# Erlang/OTP, Elixir and what they write for themselves; delete the directory to uninstall them.
+.toolchain/
+_build/

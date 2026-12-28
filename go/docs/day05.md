@@ -1,9 +1,9 @@
 # Day 5: Rhythmic Factory (Go)
 
 Solution: [`day05/day05.go`](../day05/day05.go) · tests and benchmarks:
-[`day05/day05_test.go`](../day05/day05_test.go) · other languages:
-[Rust](../../rust/docs/day05.md), [Swift](../../swift/docs/day05.md),
-[Kotlin](../../kotlin/docs/day05.md), [Python](../../python/docs/day05.md),
+[`day05/day05_test.go`](../day05/day05_test.go) · other languages: [Rust](../../rust/docs/day05.md),
+[Swift](../../swift/docs/day05.md), [Kotlin](../../kotlin/docs/day05.md),
+[Python](../../python/docs/day05.md), [Elixir](../../elixir/docs/day05.md),
 [Ruby](../../ruby/docs/day05.md), [Rattle](../../rattle/docs/day05.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.

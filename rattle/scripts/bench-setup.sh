@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the benchmark VM (Ubuntu 24.04, after vm-setup.sh): installs every language's toolchain
-# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Python 3.15.3, Ruby 4.1.0 (YJIT) with mise, Rust stable
+# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Python 3.15.3, Erlang/OTP 29.2.1 with Elixir 1.20.5, Ruby 4.1.0 (YJIT) with mise, Rust stable
 # (rustup is there already), and Spinel at the commit the Ruby port's CI uses. Writes ~/BENCH-READY or
 # ~/BENCH-FAILED.
 set -euxo pipefail
@@ -16,6 +16,10 @@ GRADLE_SHA256=dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f
 PYTHON_VERSION=3.15.3
 PYTHON_BUILD=20261215
 PYTHON_SHA256=8b24d2ebd7326059c68fabc9101526523421fc54b3a56e89e77b113111677da5
+OTP_VERSION=29.2.1
+OTP_SHA256=7f2e7c33a3435b7c23f2c79f0b7d4901ae9fe06a63d0b3d7732d7267727bbe17
+ELIXIR_VERSION=1.20.5-otp-29
+ELIXIR_SHA256=f424d6f0bb710a1d4898f2645d8ad6cab3f5eab8d71848c0dda2579d3a8e8a06
 rm -f ~/BENCH-READY ~/BENCH-FAILED
 trap 'echo "exit $?" > ~/BENCH-FAILED' ERR
 export DEBIAN_FRONTEND=noninteractive
@@ -63,6 +67,21 @@ if [ ! -x /opt/python/bin/python3 ]; then
   rm /tmp/python.tgz
 fi
 PYTHON_JIT=1 /opt/python/bin/python3 -c 'import sys; print(sys.version); assert sys._jit.is_enabled()'
+# Elixir on Erlang/OTP: the builds that mise installs too
+if [ ! -x /opt/erlang/bin/erl ]; then
+  curl -fsSL -o /tmp/otp.tgz "https://builds.hex.pm/builds/otp/amd64/ubuntu-24.04/OTP-$OTP_VERSION.tar.gz"
+  echo "$OTP_SHA256  /tmp/otp.tgz" | sha256sum -c -
+  sudo mkdir -p /opt/erlang && sudo tar -C /opt/erlang --strip-components=1 -xzf /tmp/otp.tgz
+  (cd /opt/erlang && sudo ./Install -minimal /opt/erlang)
+  rm /tmp/otp.tgz
+fi
+if [ ! -x /opt/elixir/bin/elixir ]; then
+  curl -fsSL -o /tmp/elixir.zip "https://builds.hex.pm/builds/elixir/v$ELIXIR_VERSION.zip"
+  echo "$ELIXIR_SHA256  /tmp/elixir.zip" | sha256sum -c -
+  sudo mkdir -p /opt/elixir && sudo python3 -m zipfile -e /tmp/elixir.zip /opt/elixir && sudo chmod +x /opt/elixir/bin/*
+  rm /tmp/elixir.zip
+fi
+PATH="/opt/erlang/bin:$PATH" /opt/elixir/bin/elixir -e ':jit = :erlang.system_info(:emu_flavor); IO.puts(System.version())'
 # Rust (stable, for the Rust port and Ruby's YJIT)
 . ~/.cargo/env
 rustup toolchain install stable --profile minimal

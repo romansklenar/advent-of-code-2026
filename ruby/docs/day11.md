@@ -4,7 +4,8 @@ Solution: [`lib/advent_of_code/day11.rb`](../lib/advent_of_code/day11.rb) ·
 tests: [`test/day11_test.rb`](../test/day11_test.rb) · benchmark: [`bench/day11.rb`](../bench/day11.rb) ·
 other languages: [Rust](../../rust/docs/day11.md), [Go](../../go/docs/day11.md),
 [Swift](../../swift/docs/day11.md), [Kotlin](../../kotlin/docs/day11.md),
-[Python](../../python/docs/day11.md), [Rattle](../../rattle/docs/day11.md)
+[Python](../../python/docs/day11.md), [Elixir](../../elixir/docs/day11.md),
+[Rattle](../../rattle/docs/day11.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

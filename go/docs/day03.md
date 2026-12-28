@@ -1,9 +1,9 @@
 # Day 3: Foggy Forest (Go)
 
 Solution: [`day03/day03.go`](../day03/day03.go) · tests and benchmarks:
-[`day03/day03_test.go`](../day03/day03_test.go) · other languages:
-[Rust](../../rust/docs/day03.md), [Swift](../../swift/docs/day03.md),
-[Kotlin](../../kotlin/docs/day03.md), [Python](../../python/docs/day03.md),
+[`day03/day03_test.go`](../day03/day03_test.go) · other languages: [Rust](../../rust/docs/day03.md),
+[Swift](../../swift/docs/day03.md), [Kotlin](../../kotlin/docs/day03.md),
+[Python](../../python/docs/day03.md), [Elixir](../../elixir/docs/day03.md),
 [Ruby](../../ruby/docs/day03.md), [Rattle](../../rattle/docs/day03.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.

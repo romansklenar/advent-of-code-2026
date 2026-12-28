@@ -1,9 +1,9 @@
 # Day 8: Word Pass (Python)
 
 Solution: [`aoc/day08.py`](../aoc/day08.py) · tests: [`tests/test_day08.py`](../tests/test_day08.py) ·
-other languages: [Rust](../../rust/docs/day08.md), [Go](../../go/docs/day08.md),
-[Swift](../../swift/docs/day08.md), [Kotlin](../../kotlin/docs/day08.md),
-[Ruby](../../ruby/docs/day08.md), [Rattle](../../rattle/docs/day08.md)
+other languages: [Rust](../../rust/docs/day08.md), [Go](../../go/docs/day08.md), [Swift](../../swift/docs/day08.md),
+[Kotlin](../../kotlin/docs/day08.md), [Elixir](../../elixir/docs/day08.md), [Ruby](../../ruby/docs/day08.md),
+[Rattle](../../rattle/docs/day08.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

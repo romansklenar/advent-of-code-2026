@@ -14,6 +14,7 @@ day 12 has only part one.
 | `swift/` | Swift port, re-solved from scratch (standard library only, no Foundation). Rules: `swift/README.md` |
 | `kotlin/` | Kotlin port, re-solved from scratch (common standard library only), on the JVM and as a Kotlin/Native program from the same sources. Rules: `kotlin/README.md` |
 | `python/` | Python port, re-solved from scratch (standard library only), on CPython with and without its JIT. Rules: `python/README.md` |
+| `elixir/` | Elixir port, re-solved from scratch (standard library of Elixir and Erlang/OTP only). Rules: `elixir/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM: same algorithm and best per language (warm), whole-process; scripts in `rattle/scripts/bench-*` |
 | `docs/algorithms.md` | One reference algorithm per day, used by every port since 2026-12-19, for a same-algorithm benchmark |
@@ -31,7 +32,7 @@ process, with a brief for agents, validation and benchmarking: `docs/adding-a-la
   Each language has a test that re-runs every solved part on the real input against this file
   (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`, Go: `TestAcceptedAnswers` in each
   `go/dayNN/dayNN_test.go`, Swift: `swift/Tests/AdventOfCodeTests/AnswersTests.swift`, Kotlin: `acceptedAnswers` in each
-  `DayNNTest.kt`, Python: `test_accepted_answers`, which every `python/tests/test_dayNN.py` inherits) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
+  `DayNNTest.kt`, Python: `test_accepted_answers`, which every `python/tests/test_dayNN.py` inherits, Elixir: `Aoc.DayCase`, which every `elixir/test/aoc/dayNN_test.exs` uses) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
   gitignored inputs, so its check is a script (`rattle/scripts/local.sh`,
   `rattle/scripts/check.sh`) that runs each day on its input and compares on the local machine.
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it). aoc-cli 0.12.0 lives in
@@ -112,6 +113,19 @@ commands; the notes are in `python/docs/` (`dayNN.md`, `community.md`, `lessons.
 - Read text with `aoc/text.py`, not with `split()`, `strip()` or `int()`, which accept more than the puzzles mean.
 - A best version only where the reference takes over 10 ms and it is at least twice as fast. `make bench` runs every
   version in a process of its own and says whether the JIT is on (`PYTHON_JIT=1`).
+
+## Elixir port (`elixir/`)
+
+Days 1–12 re-solved from scratch in Elixir 1.20 on Erlang/OTP 29, without packages from Hex. `elixir/README.md` holds the
+conventions and commands; the notes are in `elixir/docs/` (`dayNN.md`, `community.md`, `lessons.md`).
+
+- Run from `elixir/` after `scripts/toolchain.sh`, which installs Erlang and Elixir into the gitignored
+  `elixir/.toolchain/` only (with mise). Before declaring work done: `make check` (lint, tests, every version agrees).
+  Everything but the installation runs in the Bash sandbox, as the `Makefile` turns off Mix's lock.
+- A solution returns `{:ok, answer}` or `{:error, :no_answer | :malformed | :unsupported}` and never raises on an input.
+  Integers are exact, with no 64-bit limit (user decision, 2026-12-28); so limit what can grow in time or memory.
+- The reference keeps `Map` and `MapSet`, also where other ports have an array; `:atomics` and tuples only in a best
+  version. Up to 32 keys a map iterates in ascending order, which hides a missing tie-break: test with more.
 
 ## Rattle port (`rattle/`)
 

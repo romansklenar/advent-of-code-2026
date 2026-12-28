@@ -185,6 +185,10 @@ What the reviews added in the Python port: again no wrong answer, but inputs of 
 gigabytes (days 5, 7, 10 and 12), so let the reviewer build inputs *against* each limit and queue; a benchmark that timed a
 version that crashed; and twelve styles of names and limits, so write those rules into the README before day 1.
 
+What the reviews added in the Elixir port: a best version that refused what the reference answered; limits that bounded
+memory but not time; and gaps that the agreement check hides, as all versions share the parser. So test limits and allowed
+characters with fixed answers. Measure a shared helper on the days with many lines, not only on day 1.
+
 ## 6. Benchmarking
 
 **While developing (Mac):** compare versions only with each other, alternately, with the load average noted. Look at a
@@ -266,8 +270,8 @@ and state the warm-up, run each version in a process of its own, and print the f
 ## 10. State on 2026-12-28
 
 - Rust, Go, Ruby (with Spinel), Rattle, Swift and Kotlin (JVM and native) are complete (Rattle has no CI job).
-- Python is complete too, but not measured on the VM yet.
-- Elixir and Elm follow, each in a worktree of its own. Suggestion: one common VM run for both, after the second
-  one is finished: one consistent table for half the price.
+- Python and Elixir are complete too, but not measured on the VM yet.
+- Elm follows, in a worktree of its own. Suggestion: one common VM run for all three when it is finished: one consistent
+  table for a third of the price.
 - A VM run costs money (n2-standard-32: about 1.7 USD per hour, list price): tell the user the price when asking.
 - Known leftover: the VM image is out of date (section 6).
