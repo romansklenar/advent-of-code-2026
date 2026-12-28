@@ -6,4 +6,5 @@ public let allDays: [Day] = [
     Day04.day,
     Day05.day,
     Day06.day,
+    Day07.day,
 ]
