@@ -69,6 +69,16 @@ for line in (logs / "swift.log").read_text().splitlines():
         put(int(m.group(1)), int(m.group(2)), "Swift", us(m.group(4), m.group(5)),
             best if m.group(3) == "best" else None)
 
+# Kotlin: its own bench command, one process per version, on the JVM and as a native program.
+for log, lang in (("kotlin.log", "Kotlin/JVM"), ("kotlin-native.log", "Kotlin/Native")):
+    for line in (logs / log).read_text().splitlines():
+        m = re.match(r"^day (\d+) part (\d) (reference|best): ([\d.]+) (ns|µs|ms)  \((.*)\)$", line)
+        if m:
+            put(int(m.group(1)), int(m.group(2)), lang, us(m.group(4), m.group(5)),
+                best if m.group(3) == "best" else None)
+            if "NOT STEADY" in m.group(6):
+                print(f"note: {lang} day {m.group(1)} part {m.group(2)} {m.group(3)} did not become steady")
+
 # Ruby: benchmark-ips with YJIT, "part N optimised ... (428.51 μs/i)" for the reference and
 # "part N best ..." for a best twin.
 day = None
@@ -97,7 +107,7 @@ for line in (logs / "rattle.log").read_text().splitlines():
     if m:
         put(int(m.group(1)), int(m.group(2)), "Rattle", int(m.group(3)) / 1000)
 
-LANGS = ["Rust", "Go", "Swift", "Rattle", "Spinel", "Ruby + YJIT"]
+LANGS = ["Rust", "Go", "Swift", "Kotlin/JVM", "Kotlin/Native", "Rattle", "Spinel", "Ruby + YJIT"]
 
 
 def fmt(value):
@@ -139,9 +149,10 @@ for line in (logs / "cold.log").read_text().splitlines():
     if m:
         cold.setdefault(int(m.group(1)), {})[m.group(2)] = float(m.group(3))
 print()
-order = [("rust", "Rust"), ("go", "Go"), ("swift", "Swift"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
+order = [("rust", "Rust"), ("go", "Go"), ("swift", "Swift"), ("kotlin", "Kotlin/JVM"),
+         ("kotlinaot", "JVM + AOT cache"), ("kotlinnative", "Kotlin/Native"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
 print("| Day | " + " | ".join(label for _, label in order) + " |")
 print("|---|" + "---|" * len(order))
 for day in sorted(cold):
-    print(f"| {day} | " + " | ".join(
+    print(f"| {day or 'start-up only'} | " + " | ".join(
         f"{cold[day][key]:.2f} ms" if key in cold[day] else "–" for key, _ in order) + " |")

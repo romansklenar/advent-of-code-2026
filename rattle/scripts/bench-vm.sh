@@ -10,14 +10,15 @@ mkdir -p "$out"
 # The Ruby that ruby/.ruby-version pins (an image built before it may lack it).
 ruby_version=$(cat "$repo/ruby/.ruby-version")
 [ -x ~/.local/share/mise/installs/ruby/$ruby_version/bin/ruby ] || ~/.local/bin/mise install "ruby@$ruby_version"
-export PATH="/opt/swift/usr/bin:/usr/local/go/bin:$HOME/.local/share/mise/installs/ruby/$ruby_version/bin:$HOME/.cargo/bin:$PATH"
+export JAVA_HOME=/opt/jdk
+export PATH="/opt/jdk/bin:/opt/gradle-9.8.1/bin:/opt/swift/usr/bin:/usr/local/go/bin:$HOME/.local/share/mise/installs/ruby/$ruby_version/bin:$HOME/.cargo/bin:$PATH"
 export GOTOOLCHAIN=local
 log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 
 {
   log machine
   nproc; grep -m1 'model name' /proc/cpuinfo; free -g | head -2
-  go version; swift --version 2>&1; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
+  go version; swift --version 2>&1; java -version 2>&1; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
 } > "$out/machine.log" 2>&1
 
 # Warm, in process: each language's own harness.
@@ -28,6 +29,13 @@ log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 # Swift: the runtime libraries linked in, as Go and Rust do.
 swift_flags="-c release --static-swift-stdlib"
 (cd "$repo/swift" && log swift && swift build $swift_flags && .build/release/bench && log swift done) > "$out/swift.log" 2>&1
+# Kotlin: every version in a process of its own, so that one cannot shape the JIT's profile of the next. The same
+# sources on the JVM and as a Kotlin/Native program. The Gradle daemon must not run beside the benchmarks.
+(cd "$repo/kotlin" && make build native stop) > "$out/kotlin-build.log" 2>&1
+jvm=(java -cp "build/dist/*" aoc.MainKt)
+native=build/bin/linuxX64/releaseExecutable/aoc.kexe
+(cd "$repo/kotlin" && log kotlin && scripts/bench.sh --no-naive "${jvm[@]}" -- && log kotlin done) > "$out/kotlin.log" 2>&1
+(cd "$repo/kotlin" && log kotlin-native && scripts/bench.sh --no-naive "$native" -- && log kotlin-native done) > "$out/kotlin-native.log" 2>&1
 (cd "$repo/ruby" && log ruby && bundle exec rake bench && log ruby done) > "$out/ruby.log" 2>&1
 (cd "$repo/ruby" && log spinel && SPINEL="$HOME/spinel/bin/spinel" bundle exec rake spinel:bench && log spinel done) > "$out/spinel.log" 2>&1
 (cd ~/aoc/rattle && log rattle
@@ -39,8 +47,16 @@ swift_flags="-c release --static-swift-stdlib"
 (cd "$repo/go" && go build -o .cache/solve ./cmd/solve)
 (cd "$repo/go" && go build -o .cache/cold ./cmd/cold)
 cold="$repo/go/.cache/cold -runs 21"
+# The JVM's ahead-of-time cache (JDK 25): classes and profiles from one training run over all days.
+(cd "$repo/kotlin" && java -XX:AOTCacheOutput=build/aoc.aot -cp "build/dist/*" aoc.MainKt solve > /dev/null 2>&1)
 {
   log cold
+  for day in "--startup" 1 2 3 4 5 6 7 8 9 10 11 12; do
+    [ "$day" = --startup ] && label=00 || label=$(printf '%02d' "$day")
+    printf 'day %s kotlin  ' "$label"; $cold sh -c "cd $repo/kotlin && java -cp 'build/dist/*' aoc.MainKt solve $day > /dev/null"
+    printf 'day %s kotlinaot ' "$label"; $cold sh -c "cd $repo/kotlin && java -XX:AOTCache=build/aoc.aot -cp 'build/dist/*' aoc.MainKt solve $day > /dev/null"
+    printf 'day %s kotlinnative ' "$label"; $cold sh -c "cd $repo/kotlin && $native solve $day > /dev/null"
+  done
   for day in 01 02 03 04 05 06 07 08 09 10 11 12; do
     n=$((10#$day))
     printf 'day %s rust    ' "$day"; $cold sh -c "cd $repo/rust && target/release/$day > /dev/null"

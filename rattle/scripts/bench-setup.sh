@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the benchmark VM (Ubuntu 24.04, after vm-setup.sh): installs every language's toolchain
-# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, Ruby 4.1.0 (YJIT) with mise, Rust stable
+# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Ruby 4.1.0 (YJIT) with mise, Rust stable
 # (rustup is there already), and Spinel at the commit the Ruby port's CI uses. Writes ~/BENCH-READY or
 # ~/BENCH-FAILED.
 set -euxo pipefail
@@ -9,6 +9,10 @@ GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 SPINEL_COMMIT=7f5ce427d7
 SWIFT_VERSION=6.4.2
 SWIFT_SHA256=2e9ebec040ad459dd89a6d093a02d8314939135104850fae4d5c0f174fb3ba8c
+JDK_VERSION=25.0.5.1_2
+JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+GRADLE_VERSION=9.8.1
+GRADLE_SHA256=dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f
 rm -f ~/BENCH-READY ~/BENCH-FAILED
 trap 'echo "exit $?" > ~/BENCH-FAILED' ERR
 export DEBIAN_FRONTEND=noninteractive
@@ -32,6 +36,21 @@ if [ ! -x /opt/swift/usr/bin/swift ]; then
   rm /tmp/swift.tgz
 fi
 /opt/swift/usr/bin/swift --version
+# Kotlin: the JDK and Gradle, which downloads the Kotlin compilers itself (Kotlin/Native too)
+if [ ! -x /opt/jdk/bin/java ]; then
+  curl -fsSL -o /tmp/jdk.tgz \
+    "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${JDK_VERSION/_/%2B}/OpenJDK25U-jdk_x64_linux_hotspot_$JDK_VERSION.tar.gz"
+  echo "$JDK_SHA256  /tmp/jdk.tgz" | sha256sum -c -
+  sudo mkdir -p /opt/jdk && sudo tar -C /opt/jdk --strip-components=1 -xzf /tmp/jdk.tgz
+  rm /tmp/jdk.tgz
+fi
+/opt/jdk/bin/java -version
+if [ ! -x "/opt/gradle-$GRADLE_VERSION/bin/gradle" ]; then
+  curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+  echo "$GRADLE_SHA256  /tmp/gradle.zip" | sha256sum -c -
+  sudo python3 -m zipfile -e /tmp/gradle.zip /opt && sudo chmod +x "/opt/gradle-$GRADLE_VERSION/bin/gradle"
+  rm /tmp/gradle.zip
+fi
 # Rust (stable, for the Rust port and Ruby's YJIT)
 . ~/.cargo/env
 rustup toolchain install stable --profile minimal
