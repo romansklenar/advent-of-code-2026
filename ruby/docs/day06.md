@@ -22,7 +22,7 @@ Contract (the shared reference, 2026-12-19): the wiring must be exactly an n × 
 `ArgumentError`; so must malformed lines (no wires, a non-numeric ID, a light wired to itself). A
 wire listed from both ends or twice counts once (since 2026-12-12). nil: empty input, an even side
 (no middle), a missing anchor or target, anchors that fit no orientation, or anchors on one line
-when the target's spot depends on the choice (Rust always returns `None` there).
+when the target's spot depends on the choice (as in Rust's reference; its best variant always returns `None` there).
 
 ## Algorithm
 

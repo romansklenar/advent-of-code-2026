@@ -22,9 +22,9 @@ Contract:
 - **One robot per room** (a room is a connected floor area). This is an assumption about the
   input, shared by every port and true of ours and the example; two robots in one room raise
   `AdventOfCode::Unsupported` in both parts. (Part 1 alone would then be an assignment problem,
-  solved in the Rust port with a bitmask DP; part 2 would have to let robots block each other.)
+  solved in Rust's best variant with a bitmask DP; part 2 would have to let robots block each other.)
 - A region must be a rectangle of `#.@S`, else `ArgumentError`. The edge of the map is a wall
-  (the Rust port rejects an open border instead).
+  (as in Rust's reference; its best variant panics on an open border).
 - nil: a room without a shelter, two robots a broadcast never shelters together, or empty input.
   A region without robots needs 0 instructions, so the product is 0.
 
@@ -102,10 +102,10 @@ Rejected:
 - **`part_two_fast`** (`while` loops, about 55 more lines): 1.11–1.19× in CRuby, about 1.0× in
   Spinel; removed for readability on 2026-12-12.
 - **Marking expanded positions and merging the move and estimate loops:** noise (65.5 vs 66.5 ms).
-- **Identical rooms counted once** (as in Rust): not tried, none in our input per the Rust notes.
+- **Identical rooms counted once** (as in Rust's best variant): not tried.
 
-The Rust solution uses the farthest-robot estimate only with a `u128` key and takes 12.5 ms for
-part 2; most of Ruby's time goes to the region with the largest rooms, where neither has a better
+Rust's best variant uses the farthest-robot estimate only with a `u128` key and took 12.5 ms for
+part 2 when this was written; most of Ruby's time goes to the region with the largest rooms, where neither has a better
 estimate.
 
 ## Tests

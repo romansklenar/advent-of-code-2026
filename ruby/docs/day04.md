@@ -22,14 +22,14 @@ Trap: comparing the code with its shift by `p` is not enough, since all position
 
 Contract: anything but `roygbv?` and whitespace raises `ArgumentError`; blank lines and `\r\n` are
 skipped. An empty document gives 0 in part one (an empty sum) and nil in part two (no code to
-print; the Rust version returns 0).
+print; so does Rust's reference, while its best variant returns 0).
 
 ## Algorithm
 
 The shared reference ([`../../docs/algorithms.md`](../../docs/algorithms.md)): try periods from 1
 upwards and check each class by class, stopping at the first class with two known colours. A wrong
-period almost always fails within the first class (after ~19 positions on average, per the Rust
-notes); walking left to right would find the conflict only after hundreds of positions. Part one
+period almost always fails within the first class (after about 19 positions on average, as the first Rust version
+measured); walking left to right would find the conflict only after hundreds of positions. Part one
 solves every line, repeated ones too, as the other ports do (decision 2026-12-19).
 
 Complexity: worst case O(n · answer), i.e. O(n²) per code; memory O(n) for the joined code.
