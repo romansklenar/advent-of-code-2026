@@ -21,11 +21,11 @@ Run from `elm/`. In a git worktree, whose own `data/` has no inputs, set `AOC_DA
 |---|---|
 | `make check` | before a commit: elm-format, every test, and the check that all versions agree |
 | `make test FILTER=day01` | one day's tests with its accepted answers (without `FILTER`: all) |
-| `make solve DAYS="1 7"` | answers on the real input with the time of this first call, checked against `data/answers.txt` |
+| `make solve DAYS="1 7"` | answers on the real input, checked against `data/answers.txt`, with the time of this one call |
 | `make bench DAYS=1` | warm time of one call of every version, each in a process of its own |
 | `make bench-check` | no timing: every version gives the same answer (it says where the naive one refuses the input) |
 | `make build-o2` | the same sources with elm-optimize-level-2; `AOC_PROGRAM=build/aoc-o2.js make bench` runs that program |
-| `make format` | elm-format, in place |
+| `make lint`, `make format` | elm-format: only check, or rewrite in place |
 
 `scripts/aoc.js` lists the commands of the program itself, among them `solve --startup`, which measures the start alone,
 and `bench --no-naive`.
@@ -53,11 +53,12 @@ Benchmark one thing after another on a quiet machine and record the load average
 - `src/DayNN.elm` exposes `partOne` and `partTwo`, records of type `Puzzle.Part`: the example file and up to three
   versions, each `String -> Result Error String`. `src/Days.elm` lists the days, `tests/AllTests.elm` their tests.
 - The versions of a part:
-  - **naive** (`naiveOne`): the first straightforward solution, the oracle for tests. It may refuse an input that would
+  - **naive** (`naiveOne`, `naiveTwo`): the first straightforward solution, the oracle for tests. It may refuse an input that would
     take it too long as `Unsupported`.
-  - **reference** (`solveOne`): the algorithm every port shares, `../docs/algorithms.md`.
+  - **reference** (`solveOne`, `solveTwo`): the algorithm every port shares, `../docs/algorithms.md`.
   - **best** (`solveOne` in `src/DayNN/Best.elm`): only where the reference takes over 10 ms and best is at least twice
     as fast. Otherwise best = reference.
+  - Where the parts differ only by an argument, one `naive` and one `solve` take it, as on day 1.
 - Order of a file: `partOne`, `partTwo`, constants, naive, reference, helpers, parser.
 - Readability comes before speed; parts under 10 ms are not tuned.
 - Solutions use `elm/core` only: no `Debug`, no ports, no JavaScript.

@@ -1,5 +1,6 @@
 module AllTests exposing (Examples, all)
 
+import Day01Test
 import HarnessTest
 import Test exposing (Test)
 
@@ -15,4 +16,5 @@ type alias Examples =
 all : List ( String, Examples -> Test )
 all =
     [ ( "harness", \_ -> HarnessTest.suite )
+    , ( "day01", Day01Test.suite )
     ]

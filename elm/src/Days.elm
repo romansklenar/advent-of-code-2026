@@ -1,5 +1,6 @@
 module Days exposing (all)
 
+import Day01
 import Puzzle exposing (Part)
 
 
@@ -7,4 +8,5 @@ import Puzzle exposing (Part)
 -}
 all : List ( Int, List Part )
 all =
-    []
+    [ ( 1, [ Day01.partOne, Day01.partTwo ] )
+    ]

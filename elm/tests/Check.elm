@@ -15,21 +15,21 @@ import Random exposing (Generator)
 -}
 answer : List Part -> String -> String -> Expectation
 answer parts input wanted =
-    check (List.map (\part -> ( part, Ok wanted )) parts) input
+    check (\_ -> ( "wanted", Ok wanted )) parts input
 
 
 {-| Every version fails with this kind of error.
 -}
 error : List Part -> String -> Error -> Expectation
 error parts input wanted =
-    check (List.map (\part -> ( part, Err wanted )) parts) input
+    check (\_ -> ( "wanted", Err wanted )) parts input
 
 
 {-| Every version gives the same answer or the same kind of error.
 -}
 agree : List Part -> String -> Expectation
 agree parts input =
-    check (List.map (\part -> ( part, part.reference input )) parts) input
+    check (byReference input) parts input
 
 
 {-| A naive version that refuses an input as unsupported fails every check above, since nothing would be compared. Where
@@ -68,20 +68,33 @@ random count generator part =
         Expect.fail (String.fromInt answers ++ " of " ++ String.fromInt count ++ " random inputs have an answer")
 
     else
-        firstFailure (List.concatMap (\input -> failures ( part, part.reference input ) input) inputs)
+        firstFailure (List.concatMap (\input -> failures (byReference input part) part input) inputs)
 
 
-check : List ( Part, Result Error String ) -> String -> Expectation
-check wanted input =
-    if List.isEmpty wanted then
+{-| What an outcome should be, with a word for the message that says where that comes from.
+-}
+type alias Wanted =
+    ( String, Result Error String )
+
+
+{-| Which of two versions that disagree is wrong stays open, so the message names both.
+-}
+byReference : String -> Part -> Wanted
+byReference input part =
+    ( "but the reference gives", part.reference input )
+
+
+check : (Part -> Wanted) -> List Part -> String -> Expectation
+check wanted parts input =
+    if List.isEmpty parts then
         Expect.fail "no part to check"
 
     else
-        firstFailure (List.concatMap (\one -> failures one input) wanted)
+        firstFailure (List.concatMap (\part -> failures (wanted part) part input) parts)
 
 
-failures : ( Part, Result Error String ) -> String -> List String
-failures ( part, wanted ) input =
+failures : Wanted -> Part -> String -> List String
+failures ( source, wanted ) part input =
     List.filterMap
         (\( name, solver ) ->
             let
@@ -92,7 +105,7 @@ failures ( part, wanted ) input =
                 Nothing
 
             else
-                Just (name ++ " on " ++ quote input ++ ": " ++ show outcome ++ ", wanted " ++ show wanted)
+                Just (name ++ " on " ++ quote input ++ ": " ++ show outcome ++ ", " ++ source ++ " " ++ show wanted)
         )
         (Puzzle.versions part)
 
