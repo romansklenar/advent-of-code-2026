@@ -85,15 +85,15 @@ struct Day11Tests {
         }
     }
 
-    @Test func naiveRefusesALargeRange() {
-        let input = "acc = acc + 4000000000000"
-        #expect(partTwo.naive?.outcome(input) == .unsupported)
-        partTwo.expect(input, 1)
+    @Test func largeNumbers() {
+        partTwo.expect("acc = acc + 4000000000000", 1)
+        partTwo.expect("acc = 4000000000000 - acc if acc > 0", 1)
     }
 
-    @Test func versionsAgreeOnRandomPrograms() {
+    /// Also against running the program from every start that can reach the item.
+    @Test func versionsAgreeOnRandomPrograms() throws {
         var random = SeededGenerator(seed: 11)
-        var answers = Set<String>()
+        var answers = Set<Int>()
         for _ in 0..<500 {
             // Conditions near 2026 and mirrors near twice that keep the values around the limits.
             let program = (0..<Int.random(in: 0...8, using: &random)).map { _ in
@@ -106,11 +106,12 @@ struct Day11Tests {
                 return line
             }
             let input = program.joined(separator: "\n")
-            let outcomes = partTwo.outcomes(input)
-            #expect(outcomes.count == 2, "the naive version refused")
-            if case .answer(let answer) = outcomes[0].outcome { answers.insert(answer) }
-            partTwo.expectAgreement(input)
+            let instructions = try Day11.parse(input)
+            let reach = try Day11.reach(of: instructions)
+            let answer = try (-reach...reach).count { try Day11.run(instructions, on: $0) == Day11.item }
+            partTwo.expect(input, answer)
+            answers.insert(answer)
         }
-        #expect(answers.isSuperset(of: ["0", "1", "2", "3", "4"]))
+        #expect(answers.isSuperset(of: [0, 1, 2, 3, 4]))
     }
 }

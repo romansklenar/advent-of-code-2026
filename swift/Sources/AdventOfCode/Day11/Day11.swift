@@ -18,6 +18,15 @@ enum Day11 {
             try mirrors ? operand.subtracting(value) : value.adding(operand)
         }
 
+        /// The values that the instruction moves into `range`.
+        func undo(_ range: Range<Int>) throws(AoCError) -> Range<Int> {
+            if mirrors {
+                return try operand.subtracting(
+                    range.upperBound - 1)..<operand.subtracting(range.lowerBound - 1)
+            }
+            return try range.lowerBound.subtracting(operand)..<range.upperBound.subtracting(operand)
+        }
+
         /// A mirror turns the step up between `value - 1` and `value` into a step down between
         /// their images, so the change moves to the image of `value - 1`.
         func move(_ change: Change) throws(AoCError) -> Change {
@@ -42,7 +51,7 @@ enum Day11 {
 
     static func partOne(_ input: String) throws -> Int { try run(parse(input), on: item) }
 
-    private static func run(_ program: [Instruction], on start: Int) throws(AoCError) -> Int {
+    static func run(_ program: [Instruction], on start: Int) throws(AoCError) -> Int {
         var value = start
         for instruction in program where instruction.condition?.holds(for: value) ?? true {
             value = try instruction.apply(to: value)
@@ -94,29 +103,41 @@ enum Day11 {
         try changes.reduce(0) { try $0.adding($1.by) }
     }
 
-    // MARK: Naive: try every start that can reach the item
-
-    private static let naiveLimit = 100_000
+    // MARK: Naive: go backwards from the item, keeping the set of values that end there
 
     static func partTwoNaive(_ input: String) throws -> Int {
         let program = try parse(input)
-        let reach = try reach(of: program)
-        guard reach <= naiveLimit else { throw AoCError.unsupported("too many locations to try") }
-        return try (-reach...reach).count { try run(program, on: $0) == item }
+        _ = try reach(of: program).adding(1)  // Refuses what the reference refuses.
+        var values = RangeSet(item..<item + 1)
+        for instruction in program.reversed() {
+            let changed = RangeSet(changedValues(instruction.condition))
+            let before = RangeSet(try values.ranges.map(instruction.undo))
+            values = before.intersection(changed).union(values.subtracting(changed))
+        }
+        return values.ranges.reduce(0) { $0 + $1.count }
+    }
+
+    /// The values for which the condition holds. `Int.max` itself is never reached.
+    private static func changedValues(_ condition: Condition?) -> Range<Int> {
+        switch condition {
+        case nil: .min ..< .max
+        case .lessThan(let limit): .min..<limit
+        case .greaterThan(let limit): min(limit, .max - 1) + 1 ..< .max
+        }
     }
 
     // MARK: Shared
 
     /// An instruction changes the distance from 0 by at most |X|, so no start further away than this
     /// can end at the item.
-    private static func reach(of program: [Instruction]) throws -> Int {
+    static func reach(of program: [Instruction]) throws -> Int {
         try program.reduce(item) { reach, instruction in
             guard let change = Int(exactly: instruction.operand.magnitude) else { throw AoCError.overflow }
             return try reach.adding(change)
         }
     }
 
-    private static func parse(_ input: String) throws -> [Instruction] {
+    static func parse(_ input: String) throws -> [Instruction] {
         try input.linesOfWords.map { words in
             guard let instruction = instruction(words) else {
                 throw AoCError.malformed("not an instruction: \(words.joined(separator: " "))")

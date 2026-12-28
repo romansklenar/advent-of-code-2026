@@ -26,13 +26,15 @@ register starts at 2026. Part two: how many integers, negative ones included, en
 **Part one** runs the program. It is already the plain simulation, so there is only the reference and
 no naive twin.
 
-**Part two.** A line changes the distance from 0 by at most |X|, so only starts within
-`reach` = 2026 + Σ|X| of 0 can end at 2026.
+**Part two.**
 
-- **Naive:** run the program on every start in that range. It refuses a `reach` above 100,000 before
-  it starts, so it abstains on the real input and serves as the oracle on the example and on small
-  programs. It shares the parser, `reach` and the single step with the reference.
-- **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). Follow *how
+- **Naive:** go backwards. Start with the set {2026} and, from the last line to the first, replace it by
+  the values from which that line leads into it: the values the line leaves alone, and the shifted or
+  mirrored ones where it runs. The sets are the standard library's `RangeSet`; the answer is the size of
+  the last one. It shares only the parser and the overflow limit with the reference and also solves the
+  real input. The idea is from a community solution ([`community.md`](community.md)).
+- **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). A line changes the
+  distance from 0 by at most |X|, so only starts within `reach` = 2026 + Σ|X| of 0 can end at 2026. Follow *how
   many* starts reach each value of the register, not which ones. That count is a step function,
   kept as an unsorted list of changes ("from `value` upwards, `by` more starts"). At first every
   start in the range counts once. For each line:
@@ -51,9 +53,9 @@ no naive twin.
   instruction to represent; `switch` checks that every case is handled.
 - **`for … in program where …`** puts the condition where the puzzle has it: a line that does not
   apply is skipped.
-- **`count(where:)` takes a throwing closure**, so the brute force is one line and still checks
-  every addition. Passing a method as a value (`moving.map(instruction.move)`) also works with
-  a throwing one.
+- **`RangeSet`** (standard library since Swift 6) has union, intersection and subtraction, so the
+  backward version is a few lines of set algebra.
+- **A throwing method passes as a value** (`moving.map(instruction.move)`).
 - **`abs(Int.min)` traps.** `magnitude` returns a `UInt`, and `Int(exactly:)` then says whether it
   fits. `Y + 1` for a `>` condition would trap at `Int.max` as well; there the limit stays `Int.max`.
   The Go and Rust ports avoid both by refusing the values at each end of the range as malformed.
@@ -67,9 +69,8 @@ running), so **provisional**:
 
 | Version | Part one | Part two |
 |---|---|---|
-| naive, real input | none | refuses |
+| naive, real input | none | 88 ms |
 | **reference, real input** | **81–82 µs** | **184–194 µs** |
-| naive, example | none | 369 µs |
 | reference, example | 5.7 µs | 8.4 µs |
 
 The real-input rows are three runs, the example rows one. In a short profile (1 s, real input, both
@@ -82,20 +83,20 @@ subtraction per line.
 - **Keeping the changes sorted** by value, with a sort after every line. This was the first version:
   193 µs in a single run, so no measurable difference, but it needs a merge step the unsorted list
   does without.
-- **Going backwards from 2026** with sets of ranges: not tried here. The set breaks into many pieces;
-  the Ruby and Rust notes measured it far slower than the forward list.
+- **Running the program from every start within `reach`:** the first naive version. It had to refuse the
+  real input, so it now serves only as a second oracle in the tests.
+- **Going backwards as the reference:** the set breaks into very many ranges, some 400 times slower.
 
 Not tried: a parser on bytes without the arrays of words. It would probably save most of part one,
 but at this size it is not worth the code.
 
 ## Tests
 
-`make test FILTER=Day11Tests`: the example (on which the naive version must not refuse); the empty
+`make test FILTER=Day11Tests`: the example; the empty
 program; single lines with zero, one and two starts; strict conditions just at the limit; blank
 lines, `\r\n` and spacing; malformed lines; overflow in both parts; conditions at `Int.min` and
-`Int.max`; the naive refusal; and 500 seeded random programs with constants chosen so that the
-values stay near the limits. That test also checks that the naive version never abstained and that
-the answers 0 to 4 all occurred.
+`Int.max`; and 500 seeded random programs with constants chosen so that the values stay near the
+limits, where both versions must also agree with running every start. The answers 0 to 4 all occur.
 
 Checked by breaking the code: a mirror without its `+ 1`, a `>` condition split at `Y` instead of
 `Y + 1`, and a `<` that accepts equality each make the example, the random programs and at least one

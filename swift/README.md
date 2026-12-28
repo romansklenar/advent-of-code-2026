@@ -2,7 +2,8 @@
 
 The same puzzles as the other ports next door, solved again from scratch in Swift (standard library
 only, no Foundation). The shared `../data/` holds the inputs, examples and `answers.txt`; nothing is
-copied here. Lessons learnt: [`docs/lessons.md`](docs/lessons.md).
+copied here. Lessons learnt: [`docs/lessons.md`](docs/lessons.md); public Swift
+solutions compared with ours: [`docs/community.md`](docs/community.md).
 
 ## Setup
 
@@ -49,5 +50,5 @@ Benchmark one thing after another on a quiet machine and record the load average
   `AllDays.swift`: the registry.
 - `Tests/AdventOfCodeTests/DayNNTests.swift`: the examples, edge cases, and random inputs on which the
   versions must agree. `AnswersTests.swift` checks every version on the real inputs, except
-  naive ones that refuse them (day 9 part two, days 10 and 12, day 11 part two).
+  naive ones that refuse them (day 9 part two, days 10 and 12).
 - `docs/dayNN.md`: the task in our own words, the solution, measurements, rejected attempts.
