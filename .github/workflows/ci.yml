@@ -179,3 +179,26 @@ jobs:
             # Every benchmark once (no timing) on the examples: each first checks naive == optimised.
             - name: go test -bench (naive == optimised)
               run: go test ./... -run '^$' -bench . -benchtime 1x
+
+    python:
+        runs-on: ubuntu-latest
+        name: Python
+        defaults:
+            run:
+                working-directory: python
+        steps:
+            - uses: actions/checkout@v7
+            - name: Set up Python (the version of python/mise.toml)
+              uses: actions/setup-python@v7
+              with:
+                python-version: 3.15.3
+            - name: ruff and mypy
+              run: |
+                python3 -m pip install --quiet --requirement requirements-dev.txt
+                make lint
+            # Unit tests; the accepted answers are skipped here, as the inputs are not committed.
+            - name: unittest
+              run: make test
+            # Every version once (no timing) on the examples: naive == reference == best.
+            - name: bench --check
+              run: make bench-check
