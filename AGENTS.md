@@ -13,6 +13,7 @@ day 12 has only part one.
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
 | `swift/` | Swift port, re-solved from scratch (standard library only, no Foundation). Rules: `swift/README.md` |
 | `kotlin/` | Kotlin port, re-solved from scratch (common standard library only), on the JVM and as a Kotlin/Native program from the same sources. Rules: `kotlin/README.md` |
+| `python/` | Python port, re-solved from scratch (standard library only), on CPython with and without its JIT. Rules: `python/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM: same algorithm and best per language (warm), whole-process; scripts in `rattle/scripts/bench-*` |
 | `docs/algorithms.md` | One reference algorithm per day, used by every port since 2026-12-19, for a same-algorithm benchmark |
@@ -30,7 +31,7 @@ process, with a brief for agents, validation and benchmarking: `docs/adding-a-la
   Each language has a test that re-runs every solved part on the real input against this file
   (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`, Go: `TestAcceptedAnswers` in each
   `go/dayNN/dayNN_test.go`, Swift: `swift/Tests/AdventOfCodeTests/AnswersTests.swift`, Kotlin: `acceptedAnswers` in each
-  `DayNNTest.kt`) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
+  `DayNNTest.kt`, Python: `test_accepted_answers`, which every `python/tests/test_dayNN.py` inherits) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
   gitignored inputs, so its check is a script (`rattle/scripts/local.sh`,
   `rattle/scripts/check.sh`) that runs each day on its input and compares on the local machine.
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it). aoc-cli 0.12.0 lives in
@@ -97,6 +98,20 @@ the JVM and as a Kotlin/Native program. `kotlin/README.md` holds the conventions
   silently in Kotlin: compute in `Long` and use `plusExact`, `minusExact` and `timesExact` where input values can overflow.
 - Report warm and cold times separately: the JVM needs seconds to warm up. `make bench` runs every version in a process
   of its own and states the warm-up. Kotlin/Native is built and measured on the benchmark VM only.
+
+## Python port (`python/`)
+
+Days 1–12 re-solved from scratch in Python 3.15, standard library only. `python/README.md` holds the conventions and
+commands; the notes are in `python/docs/` (`dayNN.md`, `community.md`, `lessons.md`).
+
+- Run from `python/` after `scripts/toolchain.sh`, which installs Python, ruff and mypy into the gitignored
+  `python/.toolchain/` only (with mise). Before declaring work done: `make check` (lint, types, tests, every version
+  agrees). Everything but the installation runs in the Bash sandbox.
+- A solution raises `NoAnswer`, `Malformed` or `Unsupported` and nothing else. Integers are exact, with no 64-bit limit
+  (user decision, 2026-12-28); so limit what can grow in time or memory.
+- Read text with `aoc/text.py`, not with `split()`, `strip()` or `int()`, which accept more than the puzzles mean.
+- A best version only where the reference takes over 10 ms and it is at least twice as fast. `make bench` runs every
+  version in a process of its own and says whether the JIT is on (`PYTHON_JIT=1`).
 
 ## Rattle port (`rattle/`)
 

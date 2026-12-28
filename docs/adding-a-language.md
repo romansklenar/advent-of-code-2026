@@ -181,6 +181,10 @@ added to its brief:
 What the reviews found in the Swift port: no wrong answer, but a missing test for a limit, a memory limit that many tiny
 regions slipped under, a benchmark command that accepted day 99, and text splitting written eleven times.
 
+What the reviews added in the Python port: again no wrong answer, but inputs of some kilobytes that took minutes or
+gigabytes (days 5, 7, 10 and 12), so let the reviewer build inputs *against* each limit and queue; a benchmark that timed a
+version that crashed; and twelve styles of names and limits, so write those rules into the README before day 1.
+
 ## 6. Benchmarking
 
 **While developing (Mac):** compare versions only with each other, alternately, with the load average noted. Look at a
@@ -262,7 +266,8 @@ and state the warm-up, run each version in a process of its own, and print the f
 ## 10. State on 2026-12-28
 
 - Rust, Go, Ruby (with Spinel), Rattle, Swift and Kotlin (JVM and native) are complete (Rattle has no CI job).
-- Python and Elixir are planned next, each in a worktree of its own. Suggestion: one common VM run for both, after the second
+- Python is complete too, but not measured on the VM yet.
+- Elixir and Elm follow, each in a worktree of its own. Suggestion: one common VM run for both, after the second
   one is finished: one consistent table for half the price.
 - A VM run costs money (n2-standard-32: about 1.7 USD per hour, list price): tell the user the price when asking.
 - Known leftover: the VM image is out of date (section 6).
