@@ -155,3 +155,55 @@ The order of magnitude of the levers, measured on the same tasks:
   "Ruby → Rust" experiment was clear from the first reading of its README, even before
   planning. The experiment remains open: either a small Rails application as a wrapper, or
   skip it.
+
+## 9. Ruby 4.1 and Ractors (2026-12-28)
+
+Prompted by [ract](https://github.com/thadeu/ract) 1.0, a gem with Go-style `go { }`, channels and
+wait groups on top of Ractors, which reports a CPU-bound job four times faster on four cores. Two
+questions: does Ruby 4.1 itself make the port faster, and do Ractors help AoC solutions?
+
+Measured on the same kind of VM as [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64,
+32 vCPU, n2-standard-32, load average about 1.0), `rake bench` one run after another, 16:02–16:17 UTC:
+
+| All 23 parts | Ruby 4.0.10 | Ruby 4.1.0 | Ruby 4.1.0 pinned to core 0 |
+|---|---|---|---|
+| same algorithm | 588 ms | 603 ms | 609 ms |
+| best variant of each part | 540 ms | 558 ms | 563 ms |
+
+- **Ruby 4.1.0 is not faster on x86-64: 2.5–3 % slower in total,** at the edge of the run-to-run
+  noise (earlier runs agreed within 3 %). Single parts move both ways: day 5 part two 17 % faster,
+  day 11 part two 12 % faster, days 1 and 2 13 % slower, day 6 part one's best 22 % slower. On the
+  Mac (Apple M4 Pro, arm64; the two versions alternated day by day at load 5–10) 4.1.0 was 12 %
+  faster (same algorithm 300 → 268 ms). *Hypothesis:* YJIT's arm64 backend gained more than its
+  x86-64 one; not profiled. The port moved to 4.1.0 anyway (user decision, 2026-12-28): the latest
+  stable Ruby, and on the reference machine the difference is about noise.
+- **CRuby uses one core.** The whole 4.1.0 run pinned to one core with `taskset -c 0` took 1 % longer
+  than the unpinned one: its GC and YJIT's compiler run on the main thread.
+
+**Ractors.** Only two days split into independent pieces of milliseconds: day 10 part two (five
+regions, each its own search) and day 12 (every level's rooms, which need only the level below).
+`lib/advent_of_code/parallel.rb` adds `part_two_parallel` and `part_one_parallel` with plain
+Ractors (standard library, no gem: about 70 lines with the helper), outside the solution files,
+because Spinel has no Ractors. The cores were limited with `taskset`, the Ractors with `RACTORS`:
+
+| Cores | Day 10 part two: best → parallel | Day 12: reference → parallel |
+|---|---|---|
+| 1 | 139 → 146 ms (0.95×) | 359 → 387 ms (0.93×) |
+| 4 | 139 → 91 ms (1.5×) | 353 → 161 ms (2.2×) |
+| 8 | 140 → 87 ms (1.6×) | 355 → 90 ms (3.9×) |
+| 32 | 139 → 87 ms (1.6×) | 356 → 91 ms (3.9×) |
+
+- **The gain is capped by the largest piece.** Day 10's largest region alone takes about 60 % of the
+  time, so 1.6× is its ceiling at any core count. Day 12 has 36 rooms per level and stops
+  gaining at 8 cores.
+- **On one core Ractors cost 5–7 %**: creating them and copying the arguments.
+- **Little had to change.** Day 10 ran in Ractors untouched; day 12 needed two constants frozen all
+  the way down (`Ractor.make_shareable`; `.freeze` freezes only the outer Array or Hash), and both
+  days one small extracted method. An error raised inside a Ractor comes back wrapped in
+  `Ractor::RemoteError`: the helper raises the original again, so the tests for bad and unsupported
+  inputs pass unchanged for the parallel variants.
+- **Not a fair row next to the other languages,** which all run single-threaded: with the two
+  parallel variants Ruby's best total would drop from 558 to about 241 ms on this VM, below Spinel's
+  best, 402 ms, but only because it uses eight cores. The parallel variants are therefore their own
+  category, never a "best" twin. The other 21 parts take microseconds to a few milliseconds, too
+  little to pay for a Ractor.

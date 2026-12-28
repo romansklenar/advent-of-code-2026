@@ -13,7 +13,9 @@ So a solution's own code uses one core, but a runtime may do background work on 
 Go's garbage collector does: its concurrent mark workers run beside the program, which helps Go
 most on its allocation-heavy parts. CRuby's GC and YJIT's compilation run on the main thread;
 Rust, Swift and Rattle have no collector; Spinel's runtime was not checked. A strict one-core run
-(`taskset -c 0`, `GOMAXPROCS=1`) has not been made.
+of every language (`taskset -c 0`, `GOMAXPROCS=1`) has not been made; for Ruby alone it was
+(2026-12-28): pinned to one core, its whole run took 1 % longer, so CRuby gains nothing from the
+idle cores ([`../ruby/docs/lessons.md`](../ruby/docs/lessons.md), section 9).
 
 Two tables, from the same run:
 
@@ -30,7 +32,7 @@ Two tables, from the same run:
 | Swift | swift 6.4.2, `-c release --static-swift-stdlib` | `bench`: median of 21 samples of ≥ 10 ms |
 | Rattle | compiler `3237c14`, proved O3 builds | `dayNN --bench` (`rattle/aoc`): median of 21 samples of ≥ 10 ms |
 | Spinel | 7f5ce427d7 (Ruby AOT, gcc 13.3) | `rake spinel:bench` (the Ruby port's runner) |
-| Ruby | CRuby 4.0.10 + YJIT | benchmark-ips (`rake bench`) |
+| Ruby | CRuby 4.0.10 + YJIT (the port is on 4.1.0 since; on this VM 2.5 % slower in total, see below) | benchmark-ips (`rake bench`) |
 
 Every part starts from the input text, so parsing is included. Scripts:
 `rattle/scripts/bench-setup.sh` (toolchains), `rattle/scripts/bench-vm.sh` (the run) and
@@ -146,3 +148,12 @@ dependencies; CRuby + YJIT itself starts in about 48 ms on this machine.
 - **Where the reference is slower than a port's best, the difference is the algorithm or a
   language trick that the reference rules out** — that is the point of having both tables.
 
+## Ruby on more cores: Ractors (2026-12-28)
+
+Every table above is single-threaded. Ruby 4.1's Ractors run Ruby code on several cores at once, so
+the Ruby port has parallel variants of the two days that split into independent pieces: day 10 part
+two on 4+ cores 139 → 87 ms (1.6×, capped by its largest region), day 12 on 8+ cores 356 → 91 ms
+(3.9×); on one core they cost 5–7 %. With them Ruby's best total would be about 241 ms instead of
+558 ms, which is a different category, not a row to compare: the other ports could split these days
+the same way. Ruby 4.1.0 itself was 2.5 % slower than 4.0.10 in total on this VM (588 → 603 ms, same
+algorithm). Details: [`../ruby/docs/lessons.md`](../ruby/docs/lessons.md), section 9.
