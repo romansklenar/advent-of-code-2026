@@ -6,33 +6,25 @@ never their code. Then two correctness reviews and one readability review across
 `dayNN.md`; lessons of the other ports: [Rust](../../rust/docs/lessons.md), [Go](../../go/docs/lessons.md),
 [Ruby](../../ruby/docs/lessons.md).
 
-## 1. Speed: close to Go in total, far behind on text
+## 1. Speed: close to Go where it computes, far behind where it reads text
 
-Reference algorithms, one warm call on the real input, Apple M4 Pro, Swift then Go in the same session, load
-average 2.5–4.2. **Provisional:** the cross-language table is measured on one quiet x86-64 machine
-([`../../docs/benchmarks.md`](../../docs/benchmarks.md)) and does not include Swift yet.
+From the run of all languages on one quiet x86-64 VM (2026-12-28,
+[`../../docs/benchmarks.md`](../../docs/benchmarks.md)), one warm call, all 23 parts:
 
-| Day | Swift, part 1 / 2 | Go, part 1 / 2 | Swift / Go |
-|---|---|---|---|
-| 1 | 81 / 82 µs | 52 / 45 µs | 1.5× / 1.8× |
-| 2 | 4.4 / 4.8 µs | 0.66 / 0.87 µs | 6.7× / 5.5× |
-| 3 | 62 / 591 µs | 48 / 473 µs | 1.3× / 1.2× |
-| 4 | 175 / 201 µs | 71 / 96 µs | 2.5× / 2.1× |
-| 5 | 8.6 µs / 1.08 ms | 4.9 µs / 0.61 ms | 1.7× / 1.8× |
-| 6 | 718 / 707 µs | 169 / 164 µs | 4.3× / 4.3× |
-| 7 | 777 / 753 µs | 213 / 205 µs | 3.6× / 3.7× |
-| 8 | 6.7 / 10.3 µs | 2.2 / 3.4 µs | 3.1× / 3.0× |
-| 9 | 1.10 / 1.14 ms | 1.31 / 1.47 ms | 0.8× / 0.8× |
-| 10 | 119 µs / 24.1 ms | 124 µs / 20.7 ms | 1.0× / 1.2× |
-| 11 | 83 / 183 µs | not measured / 55 µs | – / 3.3× |
-| 12 | 16.3 ms | 14.5 ms | 1.1× |
+| | Rust | Go | Swift | Rattle | Spinel | Ruby + YJIT |
+|---|---|---|---|---|---|---|
+| same algorithm | 65.3 ms | 87.9 ms | **101.1 ms** | 48.4 ms | 426 ms | 581 ms |
+| best per language | 45.7 ms | 47.8 ms | **69.8 ms** | 48.4 ms | 402 ms | 536 ms |
 
-- **The total is about 1.2× Go's** (without day 11 part one), because days 10 and 12 make up most of it and
-  Swift keeps up there. On day 9, state in arrays and small option sets, it is faster.
-- **Parsing is the weak spot:** the days that are mostly text are 2–7× slower. In a profile of day 6 the time
-  is spread over `split`, hashing, allocation and `Int(_:)`, with no single cause.
-- **Best variants** exist only for part two of day 5 (4×) and day 10 (2.4×). The latter mostly replaces the
-  Dictionary with a flat array.
+- **1.2× slower than Go in total**, because days 10 and 12 make up most of it and Swift keeps up there. On day
+  9, state in arrays and small option sets, it is 1.3× faster than Go's reference.
+- **Reading text is the weak spot:** on days 1, 2, 4, 6, 7 and 11 Swift is 2–8× slower than Go. In a profile of
+  day 6 the time is spread over `split`, hashing, allocation and `Int(_:)`, with no single cause.
+- **Linux is harder on Swift than macOS:** in a run on an Apple M4 Pro the same day the text days were 1.5–7×
+  slower than Go, day 1 only 1.5–1.8× instead of 2.6–2.8×. We did not look for the reason.
+- **Best variants** exist only for part two of day 5 (2.4×) and day 10 (2.8×). The latter, mostly a flat array
+  instead of a Dictionary, is level with Rattle, the fastest there.
+- **Cold:** a whole day takes 2.5–6 ms in most cases, start-up included, close to Go.
 
 ## 2. What Swift is like for these puzzles
 
@@ -81,7 +73,7 @@ What we looked up (2026-12-28) and what it changed here:
 ## 5. Rejected
 
 - **A hand-written loop for `words`:** 10–25 % faster on days 1, 7 and 11, nothing on day 6, and three times
-  as long. Not worth it (alternating runs, load about 4).
+  as long. Not worth it (alternating runs on the Mac, load about 4).
 - **Typed throws everywhere:** used where a day's author found them natural; plain `throws` reads the same.
 
 ## 6. Tools
