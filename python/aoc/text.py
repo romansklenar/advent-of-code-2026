@@ -19,7 +19,7 @@ def lines_of_words(text: str) -> list[list[str]]:
 
 def to_number(word: str) -> int:
     """The integer of any length, with an optional sign (`+7` too)."""
-    if word.isascii() and word.removeprefix("-" if word.startswith("-") else "+").isdecimal():
+    if word.isascii() and (word.isdecimal() or (word[:1] in ("+", "-") and word[1:].isdecimal())):
         return int(word)
     raise Malformed(f"not an integer: {word[:30]!r}")
 

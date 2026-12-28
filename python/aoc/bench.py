@@ -1,5 +1,6 @@
 """Warm benchmarks: the time of one call in a running process, for every version of every part."""
 
+import math
 import os
 import subprocess
 import sys
@@ -72,7 +73,7 @@ def measure(version: Version, text: str) -> str:
         steady = len(last) == STEADY_ROUNDS and max(last) <= min(last) * (1 + STEADY)
     warm_up = perf_counter() - start
 
-    calls = max(1, int(SAMPLE * 1.2 / rounds[-1]))
+    calls = math.ceil(SAMPLE * 1.2 / rounds[-1])
     count = 5 if rounds[-1] > SAMPLE * 10 else 21
     processor, elapsed = process_time(), perf_counter()
     samples = [_time_of(calls, version, text) / calls for _ in range(count)]
