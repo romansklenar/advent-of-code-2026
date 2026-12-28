@@ -171,7 +171,8 @@ profile before optimising. Repository numbers from the Mac are marked provisiona
    line in `bench-vm.sh`; a parser and the column in `bench-table.py` (`LANGS` and `order`).
    Link statically if that is how the language ships programs, as Go and Rust do; say so in the docs.
 2. Settings of the VM are in the gitignored `vm.env`, at present only in `.claude/worktrees/rattle-port/rattle/vm.env`
-   on the owner's machine (template: `rattle/scripts/vm.env.example`). Mask the project id in all output.
+   on the owner's machine (template: `rattle/scripts/vm.env.example`). Mask the project id in all output,
+   and the login name on the VM too: it appears in home paths and prompts and can name the employer.
 3. Create the VM from the image family `aoc-rattle`, type `n2-standard-32`, with the options in `rattle/README.md`, plus
    `--max-run-duration 3h --instance-termination-action DELETE`, so that it removes itself if anything goes wrong.
 4. **The image is out of date:** it has no Swift and an older Rattle build. Run `bench-setup.sh` on the VM, and
