@@ -6,6 +6,15 @@ average at about 1.0 (the benchmark itself). Rust ran first, after the proved Ra
 server was stopped and the run waited until the one-minute load was below 1. This replaces the run of
 2026-12-19, which did not have Swift; the other languages' totals came out within 3 % of it.
 
+**Cores.** Every solution is single-threaded: no port uses threads, goroutines, Ractors or tasks in
+its solutions or benchmarks (the Rust template's threads only run `cargo solve` processes). The run
+was *not* pinned to one core, though: no `taskset`, and Go ran with its default `GOMAXPROCS` (32).
+So a solution's own code uses one core, but a runtime may do background work on the idle ones.
+Go's garbage collector does: its concurrent mark workers run beside the program, which helps Go
+most on its allocation-heavy parts. CRuby's GC and YJIT's compilation run on the main thread;
+Rust, Swift and Rattle have no collector; Spinel's runtime was not checked. A strict one-core run
+(`taskset -c 0`, `GOMAXPROCS=1`) has not been made.
+
 Two tables, from the same run:
 
 - **Same algorithm**: every port runs the shared reference algorithm of each day
