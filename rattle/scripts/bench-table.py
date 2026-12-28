@@ -62,6 +62,13 @@ for key, values in runs.items():
 for key, values in best_runs.items():
     put(*key, "Go", statistics.median(values), best)
 
+# Swift: its own bench command, "day N part P reference: 80.53 µs" (or "best").
+for line in (logs / "swift.log").read_text().splitlines():
+    m = re.match(r"^day (\d+) part (\d) (reference|best): ([\d.]+) (ns|µs|ms)$", line)
+    if m:
+        put(int(m.group(1)), int(m.group(2)), "Swift", us(m.group(4), m.group(5)),
+            best if m.group(3) == "best" else None)
+
 # Ruby: benchmark-ips with YJIT, "part N optimised ... (428.51 μs/i)" for the reference and
 # "part N best ..." for a best twin.
 day = None
@@ -90,7 +97,7 @@ for line in (logs / "rattle.log").read_text().splitlines():
     if m:
         put(int(m.group(1)), int(m.group(2)), "Rattle", int(m.group(3)) / 1000)
 
-LANGS = ["Rust", "Go", "Rattle", "Spinel", "Ruby + YJIT"]
+LANGS = ["Rust", "Go", "Swift", "Rattle", "Spinel", "Ruby + YJIT"]
 
 
 def fmt(value):
@@ -132,7 +139,7 @@ for line in (logs / "cold.log").read_text().splitlines():
     if m:
         cold.setdefault(int(m.group(1)), {})[m.group(2)] = float(m.group(3))
 print()
-order = [("rust", "Rust"), ("go", "Go"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
+order = [("rust", "Rust"), ("go", "Go"), ("swift", "Swift"), ("rattle", "Rattle"), ("ruby", "Ruby + YJIT")]
 print("| Day | " + " | ".join(label for _, label in order) + " |")
 print("|---|" + "---|" * len(order))
 for day in sorted(cold):
