@@ -47,7 +47,8 @@ Benchmark one thing after another on a quiet machine and record the load average
     would take it too long as unsupported.
   - **reference** (`part_one`): the algorithm every port shares, `../docs/algorithms.md`.
   - **best** (`part_one_best`, in `aoc/dayNN_best.py`): only where the reference takes over 10 ms and best is at least
-    twice as fast. Otherwise best = reference.
+    twice as fast. Otherwise best = reference. It takes the parser and checks from `dayNN.py` with `lazy from … import`,
+    as that file imports it in turn.
 - Order of a file: constants, naive, reference, helpers, parser, `DAY`.
 - Readability comes before speed; parts under 10 ms are not tuned.
 - Errors (`aoc/errors.py`): `NoAnswer`, `Malformed` or `Unsupported`. A solution raises nothing else on any input and never
