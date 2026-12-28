@@ -61,6 +61,10 @@ Benchmark one thing after another on a quiet machine and record the load average
   - Where the parts differ only by an argument, one `naive` and one `solve` take it, as on day 1.
 - Order of a file: `partOne`, `partTwo`, constants, naive, reference, helpers, parser.
 - Readability comes before speed; parts under 10 ms are not tuned.
+- Names shared by all days: a limit is a constant `maxStates`, `maxGuesses`, … with a comment on the time and memory it
+  bounds; the open nodes of a search are its `queue`, whatever the data structure; the parser is `parse`.
+- A limit that a test must reach is a parameter of an exposed function (`solveTwoWithin maxStates`), so that the test can
+  lower it.
 - Solutions use `elm/core` only: no `Debug`, no ports, no JavaScript.
 - **Errors are values** (`Puzzle.Error`): `NoAnswer`, `Malformed`, `Unsupported`. A solution never crashes on an input:
   no `modBy 0`, and no recursion other than a tail call where the depth depends on the input.
