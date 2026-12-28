@@ -70,6 +70,10 @@ defmodule Aoc.SupportTest do
     assert_agreement(%Part{reference: fn _ -> {:error, :unsupported} end}, "")
   end
 
+  test "a number beyond the limit of the virtual machine is unsupported, not a crash" do
+    assert Part.outcome(fn _ -> {:ok, Integer.pow(2, 1_000_000_000)} end, "") == {:error, :unsupported}
+  end
+
   test "a crash does not show the input" do
     assert {:crash, text} = Part.outcome(fn input -> String.to_integer(input) end, "secret")
     assert text =~ "ArgumentError at"

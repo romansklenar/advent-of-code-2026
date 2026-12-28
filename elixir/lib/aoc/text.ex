@@ -28,7 +28,5 @@ defmodule Aoc.Text do
     {:ok, String.to_integer(word)}
   rescue
     ArgumentError -> {:error, :malformed}
-    # Millions of digits.
-    SystemLimitError -> {:error, :unsupported}
   end
 end

@@ -22,8 +22,8 @@ defmodule Aoc do
     * `:no_answer`: the input is well-formed but has no answer (fewer than three distinct IDs on day 1)
     * `:malformed`: the input is not what the puzzle describes
     * `:unsupported`: a well-formed input this solution does not handle: a shape outside the day's
-      model, or a search that would take too much time or memory. Never a large number: Elixir's
-      integers are exact.
+      model, or a search that would take too much time or memory. Not a large number, as integers are
+      exact; only beyond a million digits the virtual machine gives up, which `Aoc.Part` turns into this error.
   """
   @type error_kind :: :no_answer | :malformed | :unsupported
 

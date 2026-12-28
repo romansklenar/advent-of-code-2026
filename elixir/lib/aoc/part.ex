@@ -43,6 +43,8 @@ defmodule Aoc.Part do
       _ -> {:crash, "returned neither an answer nor a known error"}
     end
   rescue
+    # An integer of millions of digits: the one limit that exact integers have.
+    SystemLimitError -> {:error, :unsupported}
     error -> {:crash, "#{inspect(error.__struct__)} at #{location(__STACKTRACE__)}"}
   catch
     kind, _ -> {:crash, "#{kind} at #{location(__STACKTRACE__)}"}
