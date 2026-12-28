@@ -1,0 +1,5 @@
+# The JDK, Gradle, ktlint and every downloaded library; delete the directory to uninstall them.
+.toolchain/
+.gradle/
+.kotlin/
+build/

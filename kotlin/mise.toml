@@ -1,0 +1,5 @@
+# Installed by scripts/toolchain.sh into kotlin/.toolchain/ (gitignored), not into the system.
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"
+gradle = "9.8.1"
+ktlint = "2.0.0"
