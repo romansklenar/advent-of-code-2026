@@ -33,7 +33,7 @@ Two tables, from the same run:
 | Rust | rustc 1.101.0, `--release` | criterion (`cargo bench --bench dayNN`), its median |
 | Go | go 1.27.5 | `go test -bench -count 5`, the median of the five |
 | Swift | swift 6.4.2, `-c release --static-swift-stdlib` | `bench`: median of 21 samples of ≥ 10 ms |
-| Kotlin/JVM | Kotlin 2.5.0, Temurin JDK 25.0.5.1, default settings (G1, 32 cores visible) | `bench`: each version in a new JVM, warmed up for 3–10 s until five rounds of 0.5 s agree within 3 %, then the median of 21 samples of ≥ 10 ms (5 for calls over 100 ms) |
+| Kotlin/JVM | Kotlin 2.5.0, Temurin JDK 25.0.5.1, default settings (G1, 32 cores visible, a heap of up to a quarter of the 125 GiB) | `bench`: each version in a new JVM, warmed up for 3–10 s until five rounds of 0.5 s agree within 3 %, then the median of 21 samples of ≥ 10 ms (5 for calls over 100 ms) |
 | Kotlin/Native | Kotlin 2.5.0, release build of the same sources | the same `bench` |
 | Rattle | compiler `3237c14`, proved O3 builds | `dayNN --bench` (`rattle/aoc`): median of 21 samples of ≥ 10 ms |
 | Spinel | 7f5ce427d7 (Ruby AOT, gcc 13.3) | `rake spinel:bench` (the Ruby port's runner) |
@@ -107,7 +107,7 @@ puzzle texts did not.
 Every part of the day in one process, start-up included, median of 21 runs, each through `sh -c`
 (the same overhead for all; timed by `go/cmd/cold`). Spinel is not in this table: its own cold run
 (`rake spinel:cold`) times one part per process, with a start-up of about 1 ms against CRuby's
-48 ms.
+33 ms.
 
 | Day | Rust | Go | Swift | Kotlin/JVM | JVM + AOT cache | Kotlin/Native | Rattle | Ruby, no YJIT¹ |
 |---|---|---|---|---|---|---|---|---|
@@ -132,6 +132,7 @@ the code, so a cold day costs far more than its warm time.
 ¹ **Ruby ran without YJIT here, by mistake:** the `Gemfile.lock` pins an older Bundler than Ruby 4.1.0 brings, so Bundler
 restarted the program and dropped the `--yjit` flag. That hardly matters on short days and doubles or triples days 10 and
 12. In the morning's run, with Ruby 4.0.10 and YJIT, a short day took about 270 ms, day 10 457 ms and day 12 628 ms.
+Why short days are now so much faster we did not find out; loading the libraries was most of their time.
 `bench-vm.sh` now sets `RUBYOPT` instead; the column has not been measured again. The warm tables are not affected.
 
 ## Reading the tables

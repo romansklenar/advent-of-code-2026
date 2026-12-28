@@ -74,7 +74,8 @@ From the run of all languages on one quiet x86-64 VM ([`benchmarks.md`](../../do
   five rounds of half a second agree within 3 %; on the VM every line became steady.
 - **A cross-check with JMH** (once, on the Mac): 14.4 against 14.0–14.4 ms on day 10, but 47 against 40 µs on day 1. A plain
   loop outside both harnesses also gave 40 µs. Inlining, the thread, the way of reading the file and the heap size
-  did not explain it; the reason is unknown.
+  did not explain it. With `-XX:+UseSerialGC` the plain loop took 46 µs, so the garbage collector may be involved; we did
+  not find out.
 - **Bundler can drop a flag.** Not about Kotlin, but found by looking at a suspicious number: it restarts Ruby as the
   version pinned in `Gemfile.lock` and loses `--yjit`. Ruby's cold column of this run is without YJIT for that reason.
 

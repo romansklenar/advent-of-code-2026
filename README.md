@@ -90,9 +90,9 @@ solution).
 |---|---|---|---|---|---|---|---|---|
 | same algorithm | 65.3 ms | 88.0 ms | 100.8 ms | 115.0 ms | 301 ms | 48.2 ms | 433 ms | 602 ms |
 | best per language | 45.3 ms | 48.0 ms | 69.5 ms | 52.4 ms | 122 ms | 48.2 ms | 414 ms | 559 ms |
-| cold, a typical day (one process) | 1.3–3.5 ms | 2.2–4 ms | 2.4–6.5 ms | 140–190 ms (48–86 ms with an AOT cache) | 2.6–17 ms | 1–3 ms | – | ≈ 270 ms (with Bundler)¹ |
+| cold, a typical day (one process) | 1.3–3.5 ms | 2.2–4 ms | 2.4–6.5 ms | 140–190 ms (48–86 ms with an AOT cache) | 2.6–17 ms | 1–3 ms | – | 101–181 ms (with Bundler, by mistake without YJIT)¹ |
 
-¹ From an earlier run the same day; see the note in [`docs/benchmarks.md`](docs/benchmarks.md).
+¹ Without YJIT, long days are slower: see the note in [`docs/benchmarks.md`](docs/benchmarks.md).
 
 With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's
 default hashes with SipHash); with each language's best, Rust, Go, Rattle and Kotlin on the JVM end up close. Swift
