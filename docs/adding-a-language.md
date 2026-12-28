@@ -247,5 +247,4 @@ the warm-up.
   - **JIT:** each version in a process of its own; state the warm-up, the first call and the processor time.
   - **VM:** before the run, delete the old port directories in `~/bench` (keep `data/`) and run `bundle install` in
     `ruby/`. Total time on the VM: about an hour.
-- Known leftovers: stale remarks about Rust in `ruby/docs/day04.md` and `ruby/docs/day10.md` and old Rust times in
-  `go/docs/day01.md`, `day03.md` and `day12.md`; the VM image is out of date (section 6).
+- Known leftover: the VM image is out of date (section 6).

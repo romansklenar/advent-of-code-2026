@@ -11,7 +11,8 @@ Adopted on 2026-12-19.
 1. **Portable:** idiomatic in Rust, Go, Swift, Kotlin, Ruby (also Spinel's static subset) and Rattle's Rust
    dialect, with common data structures only (`Vec`, the default hash map and set, sort, a queue,
    a binary heap). No language-specific tricks: no FxHash, `math/big`, SIMD or wide-word bit
-   tricks, no packed-integer keys.
+   tricks, no packed-integer keys (one exception, day 10 part two, where the state of all robots is packed by plain
+   arithmetic).
 2. **Best complexity** among the ports' solutions: a slow algorithm mostly measures itself.
 3. **Readable and simple** (readability comes slightly before speed in this repo).
 4. **The same work and contract:** the same parsing and validation, and no reliance on a property
@@ -79,7 +80,8 @@ The algorithms agree; these edges of the contract still differ between the ports
 - **Day 8 seeds:** Go, Swift and Kotlin accept upper case, Ruby any word characters, Rust and Rattle only
   lower case.
 - **Day 9:** in part two Swift and Kotlin refuse a board without a search when a chessboard check rules a loop out
-  ("no answer"), and stop at 2²⁰ guesses (unsupported). Go accepts spaces around rows, Swift and Kotlin do not.
+  ("no answer"), and stop at 2²⁰ guesses (unsupported). Go has no such
+  check and stops once its guesses have copied 2²⁵ cells (unsupported). Go accepts spaces around rows, Swift and Kotlin do not.
 - **Day 10:** Ruby refuses ragged regions, the others pad them with walls. Joint states beyond 64
   bits are unsupported except in Ruby; Swift also stops at 2²⁴ states, Kotlin at 2²² for the
   whole input, Rattle at 50 million. Kotlin ignores blanks at the end of a line, Go only at the end of the input, Swift
