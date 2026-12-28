@@ -44,6 +44,12 @@ python=/opt/python/bin/python3
 # Elixir: every version in a virtual machine of its own. The bench line says so if the JIT is off.
 (cd "$repo/elixir" && make build) > "$out/elixir-build.log" 2>&1
 (cd "$repo/elixir" && log elixir && scripts/bench.sh --no-naive _build/aoc -- && log elixir done) > "$out/elixir.log" 2>&1
+# Elixir's parallel versions by number of cores: not for the tables, which compare single-threaded solutions.
+(cd "$repo/elixir" && log elixir-parallel
+  for cores in 1 4 8 32; do echo "cores $cores"
+    for part in "10 2" "12 1"; do taskset -c "0-$((cores - 1))" _build/aoc bench $part parallel; done
+  done
+  log elixir-parallel done) > "$out/elixir-parallel.log" 2>&1
 (cd "$repo/ruby" && log ruby && bundle exec rake bench && log ruby done) > "$out/ruby.log" 2>&1
 (cd "$repo/ruby" && log spinel && SPINEL="$HOME/spinel/bin/spinel" bundle exec rake spinel:bench && log spinel done) > "$out/spinel.log" 2>&1
 (cd ~/aoc/rattle && log rattle
