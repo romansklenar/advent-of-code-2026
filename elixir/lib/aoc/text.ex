@@ -10,12 +10,17 @@ defmodule Aoc.Text do
 
   @doc "The words of the whole text."
   @spec words(String.t()) :: [String.t()]
-  def words(text), do: :binary.split(text, @blanks, [:global, :trim_all])
+  def words(text), do: words(text, @blanks)
+
+  defp words(text, blanks), do: :binary.split(text, blanks, [:global, :trim_all])
 
   @doc "The words of every line that is not blank. Only `\\n` ends a line."
   @spec lines_of_words(String.t()) :: [[String.t()]]
   def lines_of_words(text) do
-    for line <- :binary.split(text, "\n", [:global]), words = words(line), words != [], do: words
+    # Compiled once: preparing the 33 patterns again for every line would cost more than the splitting.
+    blanks = :binary.compile_pattern(@blanks)
+
+    for line <- :binary.split(text, "\n", [:global]), words = words(line, blanks), words != [], do: words
   end
 
   @doc """

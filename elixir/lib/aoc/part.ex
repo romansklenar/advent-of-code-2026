@@ -11,7 +11,12 @@ defmodule Aoc.Part do
   defstruct [:naive, :reference, :best, example: 0]
 
   @type version :: (String.t() -> Aoc.result(term()))
-  @type t :: %__MODULE__{naive: version() | nil, reference: version(), best: version() | nil}
+  @type t :: %__MODULE__{
+          naive: version() | nil,
+          reference: version(),
+          best: version() | nil,
+          example: non_neg_integer()
+        }
 
   @typedoc "The answer as text, the kind of error, or a crash, which is always a bug."
   @type outcome :: Aoc.result(String.t()) | {:crash, String.t()}
