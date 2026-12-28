@@ -1,0 +1,3 @@
+# Python, ruff, mypy and every cache; delete the directory to uninstall them.
+.toolchain/
+__pycache__/
