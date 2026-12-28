@@ -51,6 +51,10 @@ struct Day09Tests {
         let rooms = Array(repeating: ".......##.......", count: 7).joined(separator: "\n")
         #expect(partTwo.reference.outcome(rooms) == .unsupported)
         #expect(partTwo.naive?.outcome(rooms) == .unsupported)
+        // The wall between the rooms must not make every guess dearer.
+        let row = "......." + String(repeating: "#", count: 10_000) + "......."
+        let farApart = Array(repeating: row, count: 7).joined(separator: "\n")
+        #expect(partTwo.reference.outcome(farApart) == .unsupported)
         // Large boards cost the naive version memory, so it tries fewer shapes there.
         #expect(partTwo.naive?.outcome(emptyBoard(200, 200)) == .unsupported)
     }

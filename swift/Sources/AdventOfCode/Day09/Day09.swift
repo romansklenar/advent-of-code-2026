@@ -68,6 +68,8 @@ enum Day09 {
         private var pending: [Int] = []
         /// All changes in order, so that a guess can be taken back without copying the board.
         private var changes: [Change] = []
+        /// The traces still open when the search starts, the only ones it has to look at.
+        private var openTraces: [Int] = []
 
         private enum Change {
             case connected(Int, Sides, otherEnds: (Int, Int))
@@ -165,6 +167,7 @@ enum Day09 {
             var guessesLeft = guessLimit
             var guesses: [(tile: Int, side: Sides, changesBefore: Int)] = []
             var consistent = true
+            openTraces = possible.indices.filter { possible[$0] != connected[$0] }
             while true {
                 if consistent, let (tile, side) = undecided() {
                     guessesLeft -= 1
@@ -187,10 +190,9 @@ enum Day09 {
         /// An open side, at the end of a path when there is one: there a guess decides the most.
         private func undecided() -> (Int, Sides)? {
             let open = { possible[$0].subtracting(connected[$0]) }
-            let tiles = possible.indices
             guard
-                let tile = tiles.first(where: { !open($0).isEmpty && !connected[$0].isEmpty })
-                    ?? tiles.first(where: { !open($0).isEmpty })
+                let tile = openTraces.first(where: { !open($0).isEmpty && !connected[$0].isEmpty })
+                    ?? openTraces.first(where: { !open($0).isEmpty })
             else { return nil }
             return Sides.each.first(where: open(tile).contains).map { (tile, $0) }
         }

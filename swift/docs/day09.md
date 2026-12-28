@@ -56,8 +56,10 @@ it in bounds, neither of which touches the real input:
   the loop ends where it started, so it visits both colours equally often. A board with more traces of one
   colour has no loop. An empty 9 × 9 board took a minute without the check and takes 0.04 ms with it.
 - **A limit of 2²⁰ guesses**, then `unsupported`. Two 7 × 7 rooms that pass the check together but have no
-  loop took 10 s and are now refused after about 0.35 s. The limit counts guesses, not time: on a much
-  larger board each guess costs more.
+  loop took 10 s and are now refused after about 0.35 s. A guess looks only at the traces that were open
+  before the first one, so a large wall between the rooms does not make it dearer (since 2026-12-28; before, 30 000
+  columns of wall took some 30 s). The limit counts guesses, not time: guesses that decide very many traces each
+  still cost more.
 
 ## What Swift brought
 
