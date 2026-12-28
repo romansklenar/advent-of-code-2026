@@ -3,7 +3,8 @@
 Solution: [`Day09.elm`](../src/Day09.elm), best version: [`Day09/Best.elm`](../src/Day09/Best.elm) · tests:
 [`Day09Test.elm`](../tests/Day09Test.elm) · other languages: [Rust](../../rust/docs/day09.md),
 [Go](../../go/docs/day09.md), [Swift](../../swift/docs/day09.md), [Kotlin](../../kotlin/docs/day09.md),
-[Ruby](../../ruby/docs/day09.md), [Rattle](../../rattle/docs/day09.md)
+[Python](../../python/docs/day09.md), [Elixir](../../elixir/docs/day09.md), [Ruby](../../ruby/docs/day09.md),
+[Rattle](../../rattle/docs/day09.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -82,8 +83,8 @@ Made-up boards, one first call of part two each, load average 5 to 11:
 | empty 1000 × 1000 (1 MB) | `Unsupported` | 6.0 s, 1.2 GB | 2.0 s, 1.3 GB |
 
 The slowest of some twenty boards of 100 kB took the reference 1.6 s. In part one a board whose first row follows trace
-by trace from its right end needs a sweep for every second column: with 25 000
-columns the naive version gave up after 5.4 s, the reference took 0.5 s.
+by trace from its right end needs a sweep for every second column: with 25 000 columns the naive version gave up after
+5.4 s, the reference took 0.5 s.
 
 ## Rejected attempts
 

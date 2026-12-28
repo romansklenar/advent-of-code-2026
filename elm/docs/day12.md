@@ -1,9 +1,10 @@
 # Day 12: Unfathomable Workshop (Elm)
 
-Solution: [`Day12.elm`](../src/Day12.elm), [`Day12/Best.elm`](../src/Day12/Best.elm) · tests:
+Solution: [`Day12.elm`](../src/Day12.elm), best version: [`Day12/Best.elm`](../src/Day12/Best.elm) · tests:
 [`Day12Test.elm`](../tests/Day12Test.elm) · other languages: [Rust](../../rust/docs/day12.md),
 [Go](../../go/docs/day12.md), [Swift](../../swift/docs/day12.md), [Kotlin](../../kotlin/docs/day12.md),
-[Ruby](../../ruby/docs/day12.md), [Rattle](../../rattle/docs/day12.md)
+[Python](../../python/docs/day12.md), [Elixir](../../elixir/docs/day12.md), [Ruby](../../ruby/docs/day12.md),
+[Rattle](../../rattle/docs/day12.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -27,7 +28,7 @@ Blank lines, blanks around a line and `\r\n` do not matter.
 
 ## Solution
 
-- **Naive:** draws the map and walks from the whole left column at once, one step at a time. It refuses over 200,000
+- **Naive:** draws the map and walks from the whole left column at once, one step at a time. It refuses over 200 000
   cells before it draws, so with eight expansions it only answers for diagrams of a single cell. The tests therefore
   use `afterExpansions`, the same part with another number of expansions.
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). A cell is a block of level 0, a
@@ -37,7 +38,8 @@ Blank lines, blanks around a line and `\r\n` do not matter.
   level are measured.
 - **The check:** four doors describe a block only if no other opening on its border leads to one more opening. The
   reference runs the same search from each such opening and refuses the input if it gets to another; dead ends are
-  fine. Most other ports do this with a union-find, Kotlin looks at what is in reach, as here.
+  fine. Most other ports do this with a union-find; Kotlin, Python and Elixir look at what is in reach, as
+  here.
 - **Best:** finds the routes once and then only adds. If a room has no loops, there is exactly one route between two
   of its doors, and it is a fixed list of ways through smaller rooms. From one level to the next only the steps of
   those ways change, not the route, unless other doors are connected than before; then the routes are searched again.
@@ -55,7 +57,7 @@ each time the routes are searched, then levels × length of all routes.
 that crashes there). On others a detour may, although the answer fits. As in Kotlin, `addSteps` then stops at 2⁵³, and
 only an answer of that size is refused.
 
-**The limit.** `maxCells` = 200,000 counts the cells of one diagram of every room, once per level. Made-up schematics of
+**The limit.** `maxCells` = 200 000 counts the cells of one diagram of every room, once per level. Made-up schematics of
 open rooms, all loops, took up to 5 s just below it (sides 19 to 99, load 10 to 12). Without it one of 104 kB took 12 s.
 The real input is well below it. It holds for the best version too, although that is fast without loops.
 

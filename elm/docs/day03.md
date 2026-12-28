@@ -2,7 +2,8 @@
 
 Solution: [`Day03.elm`](../src/Day03.elm) · tests: [`Day03Test.elm`](../tests/Day03Test.elm) · other languages:
 [Rust](../../rust/docs/day03.md), [Go](../../go/docs/day03.md), [Swift](../../swift/docs/day03.md),
-[Kotlin](../../kotlin/docs/day03.md), [Ruby](../../ruby/docs/day03.md), [Rattle](../../rattle/docs/day03.md)
+[Kotlin](../../kotlin/docs/day03.md), [Python](../../python/docs/day03.md), [Elixir](../../elixir/docs/day03.md),
+[Ruby](../../ruby/docs/day03.md), [Rattle](../../rattle/docs/day03.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -52,9 +53,9 @@ In each version both parts are one function that takes the rotation, `Upright` o
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two or three runs each (one
-naive run did not get steady). Node 26.15.1,
-Elm 0.19.3, Apple M4 Pro, load average 6 to 8 (other work running), so **provisional**:
+One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two or three runs each (one naive run
+did not get steady). Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average 6 to 8 (other work running), so
+**provisional**:
 
 | Version | Part one | Part two | First call (part one, two) |
 |---|---|---|---|

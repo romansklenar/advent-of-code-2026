@@ -42,11 +42,15 @@ function acceptedAnswer(day, part) {
   return line ? line.slice(start.length).trimEnd() : null;
 }
 
+// A wrong path must not silently skip the checks.
+function requireData() {
+  if (!fs.existsSync(path.join(DATA, 'examples'))) fail(`no examples in ${DATA}; set AOC_DATA`);
+}
+
 function examples() {
+  requireData();
   const directory = path.join(DATA, 'examples');
-  const names = fs.existsSync(directory) ? fs.readdirSync(directory).filter(name => name.endsWith('.txt')) : [];
-  // A wrong path must not silently skip the checks.
-  if (names.length === 0) fail(`no examples in ${directory}; set AOC_DATA`);
+  const names = fs.readdirSync(directory).filter(name => name.endsWith('.txt'));
   return names.map(name => [name, fs.readFileSync(path.join(directory, name), 'utf8')]);
 }
 
@@ -105,6 +109,7 @@ async function selectParts(ask, days) {
 
 // Prints each part's answer, whether it is the accepted one, and the time of this first call.
 async function solve(days) {
+  requireData();
   const ask = startSolutions();
   let succeeded = true;
   for (const part of await selectParts(ask, days)) {
@@ -129,7 +134,7 @@ async function solve(days) {
 // Every version must answer like the reference; only a naive one may refuse the input, which is then said. An example may
 // have no answer, as that of day 6 for part two, but the real input must have one.
 async function benchCheck(days) {
-  examples();
+  requireData();
   const ask = startSolutions();
   let succeeded = true;
   for (const part of await selectParts(ask, days)) {
@@ -152,7 +157,7 @@ async function benchCheck(days) {
 }
 
 async function bench(days, skip) {
-  examples();
+  requireData();
   const parts = await selectParts(startSolutions(), days);
   console.log(environment());
   let succeeded = true;

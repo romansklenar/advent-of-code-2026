@@ -1,9 +1,10 @@
 # Day 10: Icy Expanse (Elm)
 
-Solution: [`Day10.elm`](../src/Day10.elm), best: [`Day10/Best.elm`](../src/Day10/Best.elm) · tests:
+Solution: [`Day10.elm`](../src/Day10.elm), best version: [`Day10/Best.elm`](../src/Day10/Best.elm) · tests:
 [`Day10Test.elm`](../tests/Day10Test.elm) · other languages: [Rust](../../rust/docs/day10.md),
 [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md), [Kotlin](../../kotlin/docs/day10.md),
-[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
+[Python](../../python/docs/day10.md), [Elixir](../../elixir/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
+[Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -21,11 +22,12 @@ robot is in a shelter.
 - no region, a robot that cannot reach a shelter, or robots that no broadcasts shelter together: `NoAnswer`;
 - two robots in one compartment, in both parts: `Unsupported`, as the puzzle does not say how they block each other;
 - a product beyond 2⁵³ − 1, in both parts: `Unsupported`;
-- part two: a region whose robots can be placed in more than 2⁵³ − 1 ways, or more than 2¹⁹ states stored for the whole
-  input: `Unsupported`.
+- part two: a region whose robots can be placed in more than 2⁵³ − 1 ways, or more than 2¹⁹ states met in the
+  whole input: `Unsupported`.
 
-Apart from `Malformed`, the first region with an error decides. A region without robots needs 0 instructions. Everything
-outside the rows is crystal, so a region needs no border and its rows may differ in length.
+Apart from `Malformed`, the first region with an error decides, and within a region a shared compartment comes before a
+missing shelter, as in Swift (Kotlin looks for shared compartments in all regions first). A region without robots needs
+0 instructions. Everything outside the rows is crystal, so a region needs no border and its rows may differ in length.
 
 This is Swift's and Kotlin's contract with smaller limits: they have 64 bits for a state, and 2²⁴ and 2²² states.
 
@@ -33,24 +35,26 @@ This is Swift's and Kotlin's contract with smaller limits: they have 64 bits for
 
 - **Naive** (both parts): a breadth-first search over the positions of all robots together, on the map itself. The parts
   differ in the function that lists where one instruction can lead. It refuses an input before the search if the
-  placements of the robots, times their number, add up to more than 500,000. So it refuses our input. It shares the
+  placements of the robots, times their number, add up to more than 500 000. So it refuses our input. It shares the
   parser, the flood fill and its checks with the reference.
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md).
   - **Part one:** robots never meet, so it adds up the distances to the nearest shelters from one flood fill per robot.
   - **Part two:** A\* over the states, the tiles of all robots packed into one number whose bases are the sizes of the
     compartments. The estimate is the largest of the exact answers for every robot alone and for every two robots with
-    at most 4,096 placements, from tables filled backwards from the shelters. The queue is a stack of states per
+    at most 4 096 placements, from tables filled backwards from the shelters. The queue is a stack of states per
     estimated total. A robot alone is a pair with `nobody`, who is always sheltered (the idea is from the Rattle port).
 - **Best, part two:** the same search and estimates. The next states come from adding a number per robot and direction,
   so a state is unpacked only to estimate it. For regions with up to 2²² placements the fewest broadcasts are in blocks
   of an `Array`, which all start as the same empty block, so that a tiny region does not pay for its size. Part one is
   under 10 ms: best = reference.
 
-**The limit** counts the table entries as well as the states of the searches, over all regions, before a table is built.
-The check for 2⁵³ comes even earlier and bounds the robots to 52, so their pairs are few. Made-up inputs of up to 100 kB
-(halls, mazes, tiny regions, regions full of tables, many robots that can never all be sheltered) set the number: with
-2²⁰ the worst of the first ones took 12 s. With 2¹⁹ the worst of all takes 6.5 s and fits into 200 MB of heap; the
-estimates for many robots make a state expensive.
+**The limit** counts, over all regions, the entries of the tables, before one is built, and the states that a search
+meets, also those from which the robots can never be sheltered. The check for 2⁵³ comes even earlier and bounds the
+robots to 52, so their pairs are few. It was set with made-up inputs of up to 100 kB: halls, mazes, tiny regions,
+regions full of tables, many robots that can never all be sheltered. At 2²⁰ the worst of those tried first took 12 s, so
+it was halved. At 2¹⁹ the worst of all takes 7.2 s and about 240 MB; the estimates for many robots make a state
+expensive. A review found that states without a way to the shelters were not counted at first: an input of 43 kB then
+took over 11 s.
 
 ## What Elm brought
 
@@ -77,8 +81,8 @@ average 7.4 to 9.0 (other work running), so **provisional**:
 
 Best is 2.1 to 2.2 times as fast, so it only just earns its place; two of its three runs were not steady within 20 s.
 The rows of the example are from slightly older code. In a profile of the reference about 29 % of the time was in
-`Dict.get` and 12 % in `Dict.insert`, inclusive.
-elm-optimize-level-2, one run each with older code: 346 ms for the reference, 177 ms for best, 2.4 ms in part one.
+`Dict.get` and 12 % in `Dict.insert`, inclusive. elm-optimize-level-2, one run each with older code: 346 ms for the
+reference, 177 ms for best, 2.4 ms in part one.
 
 ## Rejected attempts
 
@@ -87,8 +91,8 @@ Variants of the reference for part two, which took 482 to 605 ms at that time (l
 - **Only an `Array` for the fewest broadcasts:** 383–455 ms.
 - **The same with a hand-written loop that packs a state:** 365–401 ms.
 - **A `Dict` of blocks of 32 states:** 722 ms, one run.
-- **Other limits for the tables,** three single calls each, against 433–483 ms: no pairs 703–755 ms; up to 1,024
-  placements 438–590 ms; up to 65,536 placements 431–759 ms; every pair 2.2–3.7 s.
+- **Other limits for the tables,** three single calls each, against 433–483 ms: no pairs 703–755 ms; up to 1 024
+  placements 438–590 ms; up to 65 536 placements 431–759 ms; every pair 2.2–3.7 s.
 
 ## Tests
 

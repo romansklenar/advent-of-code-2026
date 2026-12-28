@@ -2,7 +2,8 @@
 
 Solution: [`Day07.elm`](../src/Day07.elm) · tests: [`Day07Test.elm`](../tests/Day07Test.elm) · other languages:
 [Rust](../../rust/docs/day07.md), [Go](../../go/docs/day07.md), [Swift](../../swift/docs/day07.md),
-[Kotlin](../../kotlin/docs/day07.md), [Ruby](../../ruby/docs/day07.md), [Rattle](../../rattle/docs/day07.md)
+[Kotlin](../../kotlin/docs/day07.md), [Python](../../python/docs/day07.md), [Elixir](../../elixir/docs/day07.md),
+[Ruby](../../ruby/docs/day07.md), [Rattle](../../rattle/docs/day07.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -94,10 +95,10 @@ locations, from 200 lines up, all left the exact range within 1.4 s; whether 64 
 `make test FILTER=day07`: both examples (`07-2.txt` is our own; the puzzle has none for part two); lines read in every
 direction; cycles, also with thirds; halves on the way and as a result; locations that are missing or not determined; a
 location twice in one line; repeated lines that agree or contradict each other; blanks and malformed lines; both ends of
-the exact range, doubling and halving chains beyond it; chains of 20 000 offsets backwards and shuffled, one of 100 000
-in the worst order, and one with the repeated line above; statements about 50 and 51 free
-locations; 2 000 seeded random inputs, some with a false line, on which both versions agree, and 2 000 on which an
-answer must be the place the lines were made from; the accepted answers.
+the exact range, doubling and halving chains beyond it, a sum of fractions whose common denominator is; chains of 20 000
+offsets backwards and shuffled, one of 100 000 in the worst order, and one with the repeated line above; statements
+about 50 and 51 free locations; 2 000 seeded random inputs, some with a false line, on which both versions agree, and 2
+000 on which an answer must be the place the lines were made from; the accepted answers.
 
 Checked by breaking the code:
 
@@ -106,5 +107,6 @@ Checked by breaking the code:
 - stale definitions are used for new lines: the tests run out of memory, most likely as definitions form a circle;
 - no check that the location is unique, in both: a test of undetermined locations and the random inputs fail;
 - contradictions ignored in both: only fixed answers fail, as the versions still agree;
-- a plain `+` in `add`: the test of a sum beyond the range fails. A plain `*` in `multiply` fails none,
-  probably because every product is then added to something and `add` checks most of its numbers again.
+- a plain `+` in `add`: the test of a sum beyond the range fails. Plain products there fail only the test of 3¹⁰ths and
+  2²⁰ths, which a review added. A plain `*` in `multiply` fails none, probably because every product is then added to
+  something and `add` checks most of its numbers again.

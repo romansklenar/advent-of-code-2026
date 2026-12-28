@@ -45,7 +45,11 @@ solveTwoWithin steps text =
 
 sameColours : Sketch -> Bool
 sameColours { stride, traces } =
-    List.foldl (\( at, _ ) balance -> balance + 1 - 2 * modBy 2 (at // stride + modBy stride at)) 0 traces == 0
+    let
+        ( black, white ) =
+            List.partition (\( at, _ ) -> modBy 2 (at // stride + modBy stride at) == 0) traces
+    in
+    List.length black == List.length white
 
 
 
@@ -498,12 +502,7 @@ parse : String -> Result Error Sketch
 parse text =
     let
         rows =
-            Text.lines text
-                |> List.map dropCarriageReturn
-                |> dropEmpty
-                |> List.reverse
-                |> dropEmpty
-                |> List.reverse
+            Text.rowsOfMap text
 
         width =
             Maybe.withDefault 0 (Maybe.map String.length (List.head rows))
@@ -524,25 +523,6 @@ parse text =
 
     else
         Err Malformed
-
-
-dropCarriageReturn : String -> String
-dropCarriageReturn line =
-    if String.endsWith "\u{000D}" line then
-        String.dropRight 1 line
-
-    else
-        line
-
-
-dropEmpty : List String -> List String
-dropEmpty rows =
-    case rows of
-        "" :: rest ->
-            dropEmpty rest
-
-        _ ->
-            rows
 
 
 parseTile : Char -> Result Error Int

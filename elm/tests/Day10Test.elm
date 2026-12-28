@@ -74,6 +74,8 @@ suite example =
                 \_ -> Check.error both "@S#@.S@" Unsupported
             , test "two robots in one compartment without a shelter" <|
                 \_ -> Check.error both "@.@" Unsupported
+            , test "two robots in one compartment and another one without a shelter" <|
+                \_ -> Check.error both "@.#@S@" Unsupported
             , test "the first region with an error counts" <|
                 \_ -> Check.error both "@S\n\n@.\n\n@@S" NoAnswer
             ]
@@ -113,6 +115,10 @@ suite example =
                 \_ -> Check.answer [ Day10.partTwoWithin 4 ] "@S" "1"
             , test "one state too few" <|
                 \_ -> Check.error [ onlyLimited 3 ] "@S" Unsupported
+            , test "states that never lead to the shelters count too, just enough" <|
+                \_ -> Check.answer [ Day10.partTwoWithin 28 ] "@.S.#.@.S" "2"
+            , test "states that never lead to the shelters count too, one too few" <|
+                \_ -> Check.error [ onlyLimited 27 ] "@.S.#.@.S" Unsupported
             , test "no room for the table" <|
                 \_ -> Check.error [ onlyLimited 1 ] "@S" Unsupported
             , test "just enough states for many regions" <|
@@ -150,11 +156,7 @@ suite example =
 -}
 onlyLimited : Int -> Part
 onlyLimited limit =
-    let
-        part =
-            Day10.partTwoWithin limit
-    in
-    { part | naive = Nothing }
+    Check.withoutNaive (Day10.partTwoWithin limit)
 
 
 regions : Int -> String -> String

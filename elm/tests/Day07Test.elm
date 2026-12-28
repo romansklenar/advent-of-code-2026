@@ -136,6 +136,8 @@ suite example =
                 \_ -> Check.error shovel (halvings 52) NoAnswer
             , test "53 halvings" <|
                 \_ -> Check.error shovel (halvings 53) Unsupported
+            , test "a sum of 3^10ths and 2^20ths" <|
+                \_ -> Check.error shovel thirdsAndHalves Unsupported
             ]
         , describe "long chains of offsets"
             [ test "each definition needs the next one" <|
@@ -268,6 +270,31 @@ halvings count =
             :: (name 0 ++ " is at 1,-1")
             :: List.map (\number -> name (number + 1) ++ " is between ORIGIN and " ++ name number) (List.range 0 (count - 1))
             ++ [ "SHOVEL is 0,0 from " ++ name count ]
+        )
+
+
+{-| Ten times two thirds of one place, and twenty times a half of another. The two places nearly add up to 0, so their
+sum stays small, but bringing it to one denominator leaves the range.
+-}
+thirdsAndHalves : String
+thirdsAndHalves =
+    let
+        named prefix number =
+            prefix ++ name number
+
+        twoThirds number =
+            [ named "P" (number + 1) ++ " is between " ++ named "P" number ++ " and " ++ named "Q" number
+            , named "Q" number ++ " is between " ++ named "P" (number + 1) ++ " and ORIGIN"
+            ]
+
+        half number =
+            named "H" (number + 1) ++ " is between " ++ named "H" number ++ " and ORIGIN"
+    in
+    lines
+        ([ "ORIGIN is at 0,0", named "P" 0 ++ " is at 8400001,0", named "H" 0 ++ " is at -152744879597,0" ]
+            ++ List.concatMap twoThirds (List.range 0 9)
+            ++ List.map half (List.range 0 19)
+            ++ [ "SHOVEL is between " ++ named "P" 10 ++ " and " ++ named "H" 20 ]
         )
 
 

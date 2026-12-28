@@ -36,7 +36,7 @@ maxRanges =
 
 
 
--- PART ONE
+-- REFERENCE, PART ONE
 
 
 solveOne : Solver
@@ -74,7 +74,7 @@ holds condition acc =
 
 
 
--- PART TWO, NAIVE: goes backwards from the item and keeps the set of values that still lead to it.
+-- NAIVE, PART TWO: goes backwards from the item and keeps the set of values that still lead to it.
 
 
 {-| Both ends are included.
@@ -182,7 +182,7 @@ join ranges =
 
 
 
--- PART TWO, REFERENCE: goes forwards and follows how many locations lead to each value, not which ones.
+-- REFERENCE, PART TWO: goes forwards and follows how many locations lead to each value, not which ones.
 
 
 {-| From the value `at` upwards, `by` more locations lead to each value. An unsorted list of changes, which add up to 0,

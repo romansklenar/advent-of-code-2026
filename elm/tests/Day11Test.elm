@@ -104,7 +104,7 @@ suite example =
             , test "part two, one larger in two instructions" <|
                 \_ -> Check.error [ Day11.partTwo ] "acc = acc + -4503599627368469\nacc = 1 - acc" Unsupported
             , test "part two, a sum beyond it on the way to an answer that fits: only the reference refuses" <|
-                \_ -> Check.error [ withoutNaive Day11.partTwo ] sumOutOfRange Unsupported
+                \_ -> Check.error [ Check.withoutNaive Day11.partTwo ] sumOutOfRange Unsupported
             , test "part two, the naive version's answer to that" <|
                 \_ -> Check.answer [ naiveWithin 1000 ] sumOutOfRange "4503599627370498"
             , test "bounds at both ends that every value meets" <|
@@ -134,12 +134,7 @@ malformed name input =
 
 naiveWithin : Int -> Part
 naiveWithin maxRanges =
-    { example = "", naive = Nothing, reference = Day11.naiveTwoWithin maxRanges, best = Nothing }
-
-
-withoutNaive : Part -> Part
-withoutNaive part =
-    { part | naive = Nothing }
+    Check.only (Day11.naiveTwoWithin maxRanges)
 
 
 neverRuns : String

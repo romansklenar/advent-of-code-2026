@@ -2,7 +2,8 @@
 
 Solution: [`Day08.elm`](../src/Day08.elm) · tests: [`Day08Test.elm`](../tests/Day08Test.elm) · other languages:
 [Rust](../../rust/docs/day08.md), [Go](../../go/docs/day08.md), [Swift](../../swift/docs/day08.md),
-[Kotlin](../../kotlin/docs/day08.md), [Ruby](../../ruby/docs/day08.md), [Rattle](../../rattle/docs/day08.md)
+[Kotlin](../../kotlin/docs/day08.md), [Python](../../python/docs/day08.md), [Elixir](../../elixir/docs/day08.md),
+[Ruby](../../ruby/docs/day08.md), [Rattle](../../rattle/docs/day08.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -19,7 +20,7 @@ The contract is the one of Swift and Kotlin, except for the range of numbers:
 - a start below 1, a length below 0 or a number beyond 2⁵³ − 1: `Malformed`;
 - a password of length 0 is `""`, wherever it starts, even if the start of part two would leave the range;
 - a password of more than 2²⁰ letters, or one that ends beyond position 2⁵³ − 1: `Unsupported`. The other ports go up
-  to 2⁶⁰, Ruby has no limit;
+  to 2⁶⁰; Ruby and Python have no limit for the position, Elixir one far beyond;
 - a seed of one letter grows to two and stops, as step 2 would need a third: `NoAnswer` for a password beyond them. The
   limits are checked first.
 

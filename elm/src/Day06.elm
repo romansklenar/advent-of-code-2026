@@ -152,7 +152,7 @@ distancesFrom start wires =
 
 
 spread : Wires -> Int -> List Int -> Dict Int Int -> Dict Int Int
-spread wires distance frontier distances =
+spread wires distance queue distances =
     let
         reach light ( reached, known ) =
             if Dict.member light known then
@@ -162,7 +162,7 @@ spread wires distance frontier distances =
                 ( light :: reached, Dict.insert light distance known )
 
         ( next, all ) =
-            List.foldl (\light state -> Set.foldl reach state (neighbours light wires)) ( [], distances ) frontier
+            List.foldl (\light state -> Set.foldl reach state (neighbours light wires)) ( [], distances ) queue
     in
     if List.isEmpty next then
         distances

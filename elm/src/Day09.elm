@@ -225,7 +225,11 @@ solveTwoWithin steps text =
 -}
 sameColours : Sketch -> Bool
 sameColours sketch =
-    Dict.foldl (\( row, column ) _ balance -> balance + 1 - 2 * modBy 2 (row + column)) 0 sketch == 0
+    let
+        ( black, white ) =
+            List.partition (\( row, column ) -> modBy 2 (row + column) == 0) (Dict.keys sketch)
+    in
+    List.length black == List.length white
 
 
 {-| `toCheck` are the traces with a side decided since they were last looked at, `unfinished` those that the search has
@@ -572,12 +576,7 @@ parse : String -> Result Error Sketch
 parse text =
     let
         rows =
-            Text.lines text
-                |> List.map dropCarriageReturn
-                |> dropEmpty
-                |> List.reverse
-                |> dropEmpty
-                |> List.reverse
+            Text.rowsOfMap text
 
         width =
             Maybe.withDefault 0 (Maybe.map String.length (List.head rows))
@@ -587,25 +586,6 @@ parse text =
 
     else
         Err Malformed
-
-
-dropCarriageReturn : String -> String
-dropCarriageReturn line =
-    if String.endsWith "\u{000D}" line then
-        String.dropRight 1 line
-
-    else
-        line
-
-
-dropEmpty : List String -> List String
-dropEmpty rows =
-    case rows of
-        "" :: rest ->
-            dropEmpty rest
-
-        _ ->
-            rows
 
 
 parseRow : ( Int, String ) -> Sketch -> Result Error Sketch

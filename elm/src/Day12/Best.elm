@@ -45,6 +45,7 @@ fewestSteps expansions { side, rooms } =
         findIn diagramOf =
             findRoutes side (Dict.toList (Dict.map (\_ room -> flatten side (diagramOf room)) rooms))
 
+        -- The routes stay valid while the same ways exist on the next level; otherwise they are searched again.
         climb levels routes steps =
             if levels == 0 then
                 Just (Dict.get (wayThrough (Char.toCode 'T') west east) steps)

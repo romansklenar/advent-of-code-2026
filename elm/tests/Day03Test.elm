@@ -78,6 +78,8 @@ suite example =
         , describe "the limit"
             [ test "just enough" <|
                 \_ -> Check.answer [ within 2 ] (map [ "##", "##" ]) "1"
+            , test "counts no more pairs than the lower row has trees" <|
+                \_ -> Check.answer [ within 1 ] (map [ "#", ".", "." ]) "0"
             , test "one pair too many" <|
                 \_ -> Check.error [ within 1 ] (map [ "##", "##" ]) Unsupported
             , test "a large map full of trees" <|
@@ -107,7 +109,7 @@ leaningRight =
 -}
 within : Int -> Part
 within limit =
-    { example = "03.txt", naive = Nothing, reference = Day03.solveWithin limit Upright, best = Nothing }
+    Check.only (Day03.solveWithin limit Upright)
 
 
 {-| A square at any rotation fits exactly into an upright one. One with sides of `size` steps contains `size` such

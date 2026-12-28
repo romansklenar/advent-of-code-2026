@@ -73,18 +73,9 @@ countDiagonals : Rotation -> Set ( Int, Int ) -> Int
 countDiagonals rotation trees =
     let
         countFrom tree =
-            Set.foldl
-                (\other count ->
-                    if tree < other && isDiagonal rotation trees tree other then
-                        count + 1
-
-                    else
-                        count
-                )
-                0
-                trees
+            Set.size (Set.filter (\other -> tree < other && isDiagonal rotation trees tree other) trees)
     in
-    Set.foldl (\tree count -> count + countFrom tree) 0 trees
+    List.sum (List.map countFrom (Set.toList trees))
 
 
 {-| From the centre, half a diagonal leads to its ends, and the same turned by 90° to the other two corners. These

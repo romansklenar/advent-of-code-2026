@@ -29,6 +29,13 @@ maxPresses =
     5000000
 
 
+{-| The most buttons for the naive versions, which more would take too long.
+-}
+maxNaiveButtons : Int
+maxNaiveButtons =
+    50
+
+
 
 -- NAIVE: presses the labels on the display as text. Part one tries every sequence of three presses, part two presses
 -- every button on every known display until nothing new appears.
@@ -87,14 +94,14 @@ untilNothingNew labels known =
         untilNothingNew labels more
 
 
-{-| The labels of the buttons, without their brackets. More than 50 would take the naive versions too long.
+{-| The labels of the buttons, without their brackets.
 -}
 fewLabels : String -> Result Error (List String)
 fewLabels text =
     parse text
         |> Result.andThen
             (\buttons ->
-                if List.length buttons > 50 then
+                if List.length buttons > maxNaiveButtons then
                     Err Unsupported
 
                 else
@@ -178,14 +185,14 @@ sumOfDistinct displays =
 
 
 -- REFERENCE: presses every button on every value once. Part one goes round by round with a Set, part two follows the
--- values until none is left, with an Array of the 10,000 values that its display can show.
+-- values until none is left, with an Array of the 10 000 values that its display can show.
 
 
 solveOneWithin : Int -> Solver
 solveOneWithin presses text =
     parse text
         |> Result.andThen (\buttons -> pressRounds 3 presses buttons [ 0 ] (Set.singleton 0))
-        |> Result.andThen (Set.foldl (\value sum -> Result.andThen (Checked.add value) sum) (Ok 0))
+        |> Result.andThen (Set.toList >> Results.foldl Checked.add 0)
         |> Puzzle.int
 
 

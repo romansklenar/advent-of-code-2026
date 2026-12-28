@@ -34,8 +34,9 @@ the shared reference avoids it on purpose, to be exact on every input that it ac
 
 ## Style
 
-- **Packages.** Janiczek uses `Dict.Extra`, `List.Extra`, a grid, dictionaries that also look up by value, and numbers in
-  other bases. That removes most helpers from his files. This port allows only `elm/core`, like the other languages here.
+- **Packages.** Janiczek uses `Dict.Extra`, `List.Extra`, a grid, dictionaries that also look up by value, and numbers
+  in other bases. That removes most helpers from his files. This port allows only `elm/core`, like the other languages
+  here.
 - **Annotations inside `let`.** Janiczek writes the type of nearly every local value. It helps where a pipeline changes
   the type on the way.
 - **One template per day.** His files have the same sections (types, parse, compute, tests, boilerplate), so a reader

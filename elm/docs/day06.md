@@ -2,7 +2,8 @@
 
 Solution: [`Day06.elm`](../src/Day06.elm) · tests: [`Day06Test.elm`](../tests/Day06Test.elm) · other languages:
 [Rust](../../rust/docs/day06.md), [Go](../../go/docs/day06.md), [Swift](../../swift/docs/day06.md),
-[Kotlin](../../kotlin/docs/day06.md), [Ruby](../../ruby/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
+[Kotlin](../../kotlin/docs/day06.md), [Python](../../python/docs/day06.md), [Elixir](../../elixir/docs/day06.md),
+[Ruby](../../ruby/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -106,5 +107,5 @@ Checked by breaking the code:
 
 - a top row that may leave the edge: the example, the known random grids and the accepted answers fail;
 - no count of the wires, no check of the rows, or no comparison in the naive version: only tests of wrong wirings fail;
-- one orientation missing, in both versions: three tests with known points fail, but not the example nor the accepted
-  answers.
+- the orientation `( y, x )` or `( x, -y )` missing, in both versions: three tests with known points fail, but not the
+  example nor the accepted answers, which need other ones.

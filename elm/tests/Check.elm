@@ -1,4 +1,4 @@
-module Check exposing (agree, answer, error, naiveMayRefuse, random)
+module Check exposing (agree, answer, error, naiveMayRefuse, only, random, withoutNaive)
 
 {-| The checks every day's tests share. Each runs every version of the given parts on one input.
 
@@ -7,7 +7,7 @@ Messages are plain text made here, as `Expect.equal` cannot print values in an o
 -}
 
 import Expect exposing (Expectation)
-import Puzzle exposing (Error(..), Part)
+import Puzzle exposing (Error(..), Part, Solver)
 import Random exposing (Generator)
 
 
@@ -50,6 +50,18 @@ naiveMayRefuse part =
                 )
                 part.naive
     }
+
+
+{-| A part with this version alone, for a version with a lowered limit.
+-}
+only : Solver -> Part
+only solver =
+    { example = "", naive = Nothing, reference = solver, best = Nothing }
+
+
+withoutNaive : Part -> Part
+withoutNaive part =
+    { part | naive = Nothing }
 
 
 {-| The versions of a part agree on `count` random inputs, always the same ones. The inputs must reach both answers and

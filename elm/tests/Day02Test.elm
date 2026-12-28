@@ -93,7 +93,7 @@ suite example =
 -}
 naiveTwoUpToSix : Part
 naiveTwoUpToSix =
-    { example = "", naive = Nothing, reference = Day02.naiveTwoWithin 6, best = Nothing }
+    Check.only (Day02.naiveTwoWithin 6)
 
 
 programsUpTo : Int -> List String

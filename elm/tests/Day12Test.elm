@@ -43,13 +43,15 @@ suite example =
             , test "a loop, longer below" <|
                 \_ -> Check.answer [ Day12.afterExpansions 0 ] (loop "XPPPX" "XPLPX") "34"
             ]
+
+        -- The naive version walks through any opening, so it cannot be compared where the others refuse.
         , describe "openings off the middle"
             [ test "two that are connected" <|
-                \_ -> Check.error [ referenceOnly (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "TTT", "TTT", "TTT" ], [ "...", "...", "..." ] ) ]) Unsupported
+                \_ -> Check.error [ Check.withoutNaive (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "TTT", "TTT", "TTT" ], [ "...", "...", "..." ] ) ]) Unsupported
             , test "one that leads to a middle door" <|
-                \_ -> Check.error [ referenceOnly (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "XXX", "TTT", "XXX" ], [ "###", "...", "#.." ] ), wall 3 ]) Unsupported
+                \_ -> Check.error [ Check.withoutNaive (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "XXX", "TTT", "XXX" ], [ "###", "...", "#.." ] ), wall 3 ]) Unsupported
             , test "connected only on the level above" <|
-                \_ -> Check.error [ referenceOnly (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "XXX", "TTT", "TXX" ], [ "#.#", "...", "#.#" ] ), wall 3 ]) Unsupported
+                \_ -> Check.error [ Check.withoutNaive (Day12.afterExpansions 1) ] (schematic [ ( 'T', [ "XXX", "TTT", "TXX" ], [ "#.#", "...", "#.#" ] ), wall 3 ]) Unsupported
             , test "dead ends, in a room and on the level above" <|
                 \_ -> Check.answer [ Day12.afterExpansions 1 ] deadEnds "124"
             , test "in a room that is not used" <|
@@ -90,7 +92,9 @@ suite example =
             [ test "just within it" <|
                 \_ -> Check.answer [ Day12.afterExpansionsWithin (2 * 9 * 3) 1 ] corridor "26"
             , test "one beyond it" <|
-                \_ -> Check.error [ referenceOnly (Day12.afterExpansionsWithin (2 * 9 * 3 - 1) 1) ] corridor Unsupported
+                \_ -> Check.error [ Check.withoutNaive (Day12.afterExpansionsWithin (2 * 9 * 3 - 1) 1) ] corridor Unsupported
+            , test "the real limit" <|
+                \_ -> Check.error [ Day12.partOne ] (schematic [ ( 'T', List.repeat 101 (String.repeat 101 "X"), List.repeat 101 (String.repeat 101 "#") ), wall 101 ]) Unsupported
             ]
         , describe "random schematics"
             [ test "side 3, two expansions" <|
@@ -120,13 +124,6 @@ malformed name input =
 
 
 -- PARTS
-
-
-{-| Without the naive version, which walks through any opening and has a limit of its own.
--}
-referenceOnly : Part -> Part
-referenceOnly part =
-    { part | naive = Nothing }
 
 
 {-| Compares with the naive version only where the reference does not refuse the schematic.

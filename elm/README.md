@@ -53,18 +53,18 @@ Benchmark one thing after another on a quiet machine and record the load average
 - `src/DayNN.elm` exposes `partOne` and `partTwo`, records of type `Puzzle.Part`: the example file and up to three
   versions, each `String -> Result Error String`. `src/Days.elm` lists the days, `tests/AllTests.elm` their tests.
 - The versions of a part:
-  - **naive** (`naiveOne`, `naiveTwo`): the first straightforward solution, the oracle for tests. It may refuse an input that would
-    take it too long as `Unsupported`.
+  - **naive** (`naiveOne`, `naiveTwo`): the first straightforward solution, the oracle for tests. It may refuse an input
+    that would take it too long as `Unsupported`.
   - **reference** (`solveOne`, `solveTwo`): the algorithm every port shares, `../docs/algorithms.md`.
-  - **best** (`solveOne` in `src/DayNN/Best.elm`): only where the reference takes over 10 ms and best is at least twice
-    as fast. Otherwise best = reference.
+  - **best** (in `src/DayNN/Best.elm`, whole solvers or only the search): only where the reference takes over 10 ms and
+    best is at least twice as fast. Otherwise best = reference.
   - Where the parts differ only by an argument, one `naive` and one `solve` take it, as on day 1.
 - Order of a file: `partOne`, `partTwo`, constants, naive, reference, helpers, parser.
 - Readability comes before speed; parts under 10 ms are not tuned.
 - Names shared by all days: a limit is a constant `maxStates`, `maxGuesses`, … with a comment on the time and memory it
   bounds; the open nodes of a search are its `queue`, whatever the data structure; the parser is `parse`.
-- A limit that a test must reach is a parameter of an exposed function (`solveTwoWithin maxStates`), so that the test can
-  lower it.
+- A limit that a test must reach is a parameter of an exposed function (`solveTwoWithin maxStates`), so that the test
+  can lower it.
 - Solutions use `elm/core` only: no `Debug`, no ports, no JavaScript.
 - **Errors are values** (`Puzzle.Error`): `NoAnswer`, `Malformed`, `Unsupported`. A solution never crashes on an input:
   no `modBy 0`, and no recursion other than a tail call where the depth depends on the input.
@@ -75,7 +75,8 @@ Benchmark one thing after another on a quiet machine and record the load average
   `Unsupported`. A larger number in the text is `Malformed`.
 - `//`, `truncate` and `Bitwise` keep only 32 bits: for larger values use `Checked.floorDiv`. `modBy`, `remainderBy`,
   `floor` and `round` are exact.
-- Read words with `Text.words` and `Text.linesOfWords`, maps with `Text.lines`, numbers with `Text.toNumber`. Not with
+- Read words with `Text.words` and `Text.linesOfWords`, maps with `Text.rowsOfMap` or, where blanks around a row are
+  allowed, `Text.words`, other text by `Text.lines`, numbers with `Text.toNumber`. Not with
   `String.words`, `String.lines` or `String.toInt`, which know more blanks and round.
 - `Dict` and `Set` are balanced trees with ordered keys and stand in for the hash maps of the other ports. Keys are
   numbers, characters, strings, and tuples and lists of them; keys packed into an `Int` belong into a best version.
@@ -84,4 +85,4 @@ Benchmark one thing after another on a quiet machine and record the load average
   escape the measurement.
 - `tests/DayNNTest.elm`: the examples, edge cases and random inputs on which the versions must agree, with the checks of
   `tests/Check.elm`. `make test` adds the accepted answers on the real input by itself.
-- `docs/dayNN.md`: the task in our own words, the solution, measurements, rejected attempts.
+- `docs/dayNN.md`: the task in our own words, the solution, what Elm brought, measurements, rejected attempts, tests.

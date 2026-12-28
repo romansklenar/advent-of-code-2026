@@ -128,7 +128,7 @@ walk lastColumn steps queue unvisited =
         let
             next =
                 Set.toList queue
-                    |> List.concatMap (\cell -> List.map (neighbour cell) directions)
+                    |> List.concatMap (\cell -> List.map (\direction -> neighbour direction cell) directions)
                     |> List.filter (\cell -> Set.member cell unvisited)
         in
         walk lastColumn (steps + 1) (Set.fromList next) (List.foldl Set.remove unvisited next)
@@ -363,7 +363,7 @@ doorsNextTo ( point, direction ) inside =
                 |> List.map (\( other, steps ) -> ( ( point, other ), steps ))
 
         nextPoint =
-            neighbour point direction
+            neighbour direction point
     in
     if Dict.member nextPoint inside then
         ( ( nextPoint, opposite direction ), 1 ) :: sameBlock
@@ -483,8 +483,8 @@ opposite ( down, right ) =
     ( -down, -right )
 
 
-neighbour : Point -> Direction -> Point
-neighbour ( row, column ) ( down, right ) =
+neighbour : Direction -> Point -> Point
+neighbour ( down, right ) ( row, column ) =
     ( row + down, column + right )
 
 

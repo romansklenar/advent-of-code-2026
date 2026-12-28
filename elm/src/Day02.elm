@@ -176,24 +176,7 @@ parse text =
 
 isBlank : Char -> Bool
 isBlank letter =
-    case letter of
-        ' ' ->
-            True
-
-        '\t' ->
-            True
-
-        '\n' ->
-            True
-
-        '\u{000D}' ->
-            True
-
-        '\u{000C}' ->
-            True
-
-        _ ->
-            False
+    letter == ' ' || letter == '\t' || letter == '\n' || letter == '\u{000D}' || letter == '\u{000C}'
 
 
 toColour : Char -> Result Error Colour

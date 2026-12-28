@@ -1,4 +1,4 @@
-module Puzzle exposing (Error(..), Part, Solver, describe, int, unsolved, versions)
+module Puzzle exposing (Error(..), Part, Solver, describe, int, versions)
 
 {-| What a solution is: up to three versions of a part, each from the input text to an answer or a kind of error.
 -}
@@ -60,10 +60,3 @@ describe error =
 
         Unsupported ->
             "unsupported input"
-
-
-{-| The stub of a day nobody has solved yet.
--}
-unsolved : Part
-unsolved =
-    { example = "", naive = Nothing, reference = \_ -> Err Unsupported, best = Nothing }

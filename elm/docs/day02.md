@@ -2,7 +2,8 @@
 
 Solution: [`Day02.elm`](../src/Day02.elm) · tests: [`Day02Test.elm`](../tests/Day02Test.elm) · other languages:
 [Rust](../../rust/docs/day02.md), [Go](../../go/docs/day02.md), [Swift](../../swift/docs/day02.md),
-[Kotlin](../../kotlin/docs/day02.md), [Ruby](../../ruby/docs/day02.md), [Rattle](../../rattle/docs/day02.md)
+[Kotlin](../../kotlin/docs/day02.md), [Python](../../python/docs/day02.md), [Elixir](../../elixir/docs/day02.md),
+[Ruby](../../ruby/docs/day02.md), [Rattle](../../rattle/docs/day02.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

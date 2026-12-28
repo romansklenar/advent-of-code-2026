@@ -2,7 +2,8 @@
 
 Solution: [`Day04.elm`](../src/Day04.elm) · tests: [`Day04Test.elm`](../tests/Day04Test.elm) · other languages:
 [Rust](../../rust/docs/day04.md), [Go](../../go/docs/day04.md), [Swift](../../swift/docs/day04.md),
-[Kotlin](../../kotlin/docs/day04.md), [Ruby](../../ruby/docs/day04.md), [Rattle](../../rattle/docs/day04.md)
+[Kotlin](../../kotlin/docs/day04.md), [Python](../../python/docs/day04.md), [Elixir](../../elixir/docs/day04.md),
+[Ruby](../../ruby/docs/day04.md), [Rattle](../../rattle/docs/day04.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -89,8 +90,7 @@ The same sources through elm-optimize-level-2, in turns with the plain program: 
 
 - **`String.startsWith` and `compare`** were meant to avoid the generic `==`, but are not faster and read worse.
 - **An `Array`** is a tree, so every access walks down some levels; it is slower everywhere.
-- **`String.contains`** makes the parser's check one line instead of a long `case`, but the whole part 1.1 to 1.2 times
-  slower.
+- **`String.contains`** makes the parser's check shorter, but the whole part 1.1 to 1.2 times slower.
 
 Not tried: comparing many positions at once with bit masks, as in Rust's best variant, and solving equal barcodes only
 once, as in Ruby's. The search is the smaller share, so they could save little.
@@ -107,6 +107,6 @@ Checked by breaking the code:
 
 - comparing with the previous position, or with the first one even if illegible: the `?` traps, the random documents,
   an example and an accepted answer fail; the first mistake leaves those of part two unnoticed;
-- following only the first 1 000 instructions, or trying at most 2 000 counts: only the test with the long list fails.
-  With 1 501 colours it had missed the first of these, so it got longer;
+- giving up after a fixed number of instructions or counts: only the test with the long list fails. A shorter list had
+  missed one of these mistakes, so it got longer;
 - no check of the characters, or joining the words of a line: the tests of malformed input fail.

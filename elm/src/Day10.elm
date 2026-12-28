@@ -10,7 +10,7 @@ the puzzle does not say how a broadcast resolves that.
 
 import Array exposing (Array)
 import Checked
-import Day10.Best
+import Day10.Best as Best
 import Dict exposing (Dict)
 import Puzzle exposing (Error(..), Part, Solver)
 import Results
@@ -136,7 +136,7 @@ move : Map -> Direction -> Position -> Position
 move map direction position =
     let
         target =
-            step direction position
+            neighbour direction position
     in
     if isOpen map target then
         target
@@ -252,7 +252,7 @@ fewestBroadcasts rooms tables allowance =
 -}
 bestBroadcasts : List Room -> List (List Table) -> Int -> Result Error ( Int, Int )
 bestBroadcasts rooms tables allowance =
-    Day10.Best.fewestBroadcasts (\tiles -> estimate tables (0 :: tiles) 0) (List.drop 1 rooms) allowance
+    Best.fewestBroadcasts (\tiles -> estimate tables (0 :: tiles) 0) (List.drop 1 rooms) allowance
 
 
 {-| Takes state after state off the queue. An estimate is never too high, and a broadcast lowers it by at most one. So
@@ -309,7 +309,8 @@ visitNeighbours plan made tiles search =
     List.foldl (\moves -> visit plan made (List.map2 follow moves tiles)) search plan.moves
 
 
-{-| Stores and queues a state, unless it is known with as few broadcasts or can never lead to the shelters.
+{-| Stores a state, unless it is known with as few broadcasts, and queues it, unless it can never lead to the shelters.
+States of the second kind count too, as their estimates take as long.
 -}
 visit : Plan -> Int -> List Tile -> Search -> Search
 visit plan made tiles search =
@@ -318,15 +319,16 @@ visit plan made tiles search =
             pack plan.rooms tiles
 
         store allowance =
-            case estimate plan.tables tiles 0 of
-                Just remaining ->
-                    { fewest = Dict.insert state made search.fewest
-                    , allowance = allowance
-                    , queue = push (made + remaining) ( made, state ) search.queue
-                    }
+            { fewest = Dict.insert state made search.fewest
+            , allowance = allowance
+            , queue =
+                case estimate plan.tables tiles 0 of
+                    Just remaining ->
+                        push (made + remaining) ( made, state ) search.queue
 
-                Nothing ->
-                    search
+                    Nothing ->
+                        search.queue
+            }
     in
     case Dict.get state search.fewest of
         Just known ->
@@ -523,7 +525,7 @@ toRoom { robot, tiles, shelters } =
             Maybe.withDefault 0 (Dict.get position numbers)
 
         movesTo direction =
-            List.indexedMap (\tile position -> Maybe.withDefault tile (Dict.get (step direction position) numbers)) tiles
+            List.indexedMap (\tile position -> Maybe.withDefault tile (Dict.get (neighbour direction position) numbers)) tiles
 
         addOrigin ( from, to ) origins =
             Array.set to (from :: originsOf to origins) origins
@@ -577,7 +579,8 @@ productOverRegions : Int -> (Int -> Map -> List Compartment -> Result Error ( In
 productOverRegions limit fewest text =
     let
         multiply map ( product, allowance ) =
-            Results.traverse (compartment map) (robotsOn map)
+            Results.traverse (explore map) (robotsOn map)
+                |> Result.andThen (Results.traverse (toCompartment map))
                 |> Result.andThen (fewest allowance map)
                 |> Result.andThen
                     (\( instructions, stillAllowed ) ->
@@ -590,28 +593,33 @@ productOverRegions limit fewest text =
         |> Puzzle.int
 
 
-compartment : Map -> Position -> Result Error Compartment
-compartment map robot =
+{-| The distance of every tile that this robot can reach, unless it can reach another robot.
+-}
+explore : Map -> Position -> Result Error ( Position, Dict Position Int )
+explore map robot =
     let
         distances =
             flood map 0 [ robot ] Dict.empty
-
-        tiles =
-            Dict.keys distances
-
-        shelters =
-            Dict.filter (\position _ -> at map position == "S") distances
     in
-    if List.length (List.filter (\position -> at map position == "@") tiles) > 1 then
+    if List.length (List.filter (\position -> at map position == "@") (Dict.keys distances)) > 1 then
         Err Unsupported
 
     else
-        case List.minimum (Dict.values shelters) of
-            Just toShelter ->
-                Ok { robot = robot, tiles = tiles, shelters = Dict.keys shelters, toShelter = toShelter }
+        Ok ( robot, distances )
 
-            Nothing ->
-                Err NoAnswer
+
+toCompartment : Map -> ( Position, Dict Position Int ) -> Result Error Compartment
+toCompartment map ( robot, distances ) =
+    let
+        shelters =
+            Dict.filter (\position _ -> at map position == "S") distances
+    in
+    case List.minimum (Dict.values shelters) of
+        Just toShelter ->
+            Ok { robot = robot, tiles = Dict.keys distances, shelters = Dict.keys shelters, toShelter = toShelter }
+
+        Nothing ->
+            Err NoAnswer
 
 
 {-| The distance of every tile that can be reached, going outwards one layer at a time.
@@ -669,8 +677,8 @@ directions =
     [ Up, Down, Left, Right ]
 
 
-step : Direction -> Position -> Position
-step direction ( row, column ) =
+neighbour : Direction -> Position -> Position
+neighbour direction ( row, column ) =
     case direction of
         Up ->
             ( row - 1, column )
@@ -687,7 +695,7 @@ step direction ( row, column ) =
 
 neighbours : Position -> List Position
 neighbours position =
-    List.map (\direction -> step direction position) directions
+    List.map (\direction -> neighbour direction position) directions
 
 
 {-| The tile at a position, or an empty string outside the rows.

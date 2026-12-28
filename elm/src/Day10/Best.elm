@@ -180,7 +180,7 @@ tilesOf digits rest tiles =
             tiles
 
 
-{-| Stores and queues a state, unless it is known with as few broadcasts or can never lead to the shelters.
+{-| Stores a state, unless it is known with as few broadcasts, and queues it, unless it can never lead to the shelters.
 
 `Search …` is faster here than `{ search | … }`, which copies the fields in a loop.
 
@@ -195,19 +195,19 @@ visit plan made state search =
         search
 
     else
+        let
+            fewest =
+                setCost state made search.fewest
+
+            allowance =
+                if known == unknown then
+                    search.allowance - 1
+
+                else
+                    search.allowance
+        in
         case plan.estimate (tilesOf plan.digits state []) of
             Just remaining ->
-                let
-                    fewest =
-                        setCost state made search.fewest
-
-                    allowance =
-                        if known == unknown then
-                            search.allowance - 1
-
-                        else
-                            search.allowance
-                in
                 if made + remaining == search.total then
                     Search fewest allowance search.total (( made, state ) :: search.queue) search.later
 
@@ -222,7 +222,7 @@ visit plan made state search =
                         )
 
             Nothing ->
-                search
+                Search fewest allowance search.total search.queue search.later
 
 
 
@@ -249,7 +249,7 @@ blockSize =
     1024
 
 
-{-| The most states of a region that gets blocks, so 4,096 blocks at most.
+{-| The most states of a region that gets blocks, so 4 096 blocks at most.
 -}
 maxInBlocks : Int
 maxInBlocks =

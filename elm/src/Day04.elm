@@ -195,27 +195,4 @@ toBarcode words =
 
 isColourOrIllegible : Char -> Bool
 isColourOrIllegible char =
-    case char of
-        'r' ->
-            True
-
-        'o' ->
-            True
-
-        'y' ->
-            True
-
-        'g' ->
-            True
-
-        'b' ->
-            True
-
-        'v' ->
-            True
-
-        '?' ->
-            True
-
-        _ ->
-            False
+    char == 'r' || char == 'o' || char == 'y' || char == 'g' || char == 'b' || char == 'v' || char == '?'

@@ -111,6 +111,17 @@ text =
                         && Text.words " \n"
                         == []
                     )
+        , test "every character up to the space is a blank, and no other" <|
+            \_ ->
+                let
+                    blanks =
+                        List.range 0 200
+                            |> List.filter (\code -> Text.words ("a" ++ String.fromChar (Char.fromCode code) ++ "b") == [ "a", "b" ])
+                in
+                isTrue
+                    (blanks
+                        == List.range 0 32
+                    )
         , test "lines" <|
             \_ ->
                 isTrue
@@ -123,6 +134,8 @@ text =
                     )
         , test "linesOfWords" <|
             \_ -> isTrue (Text.linesOfWords "a b\n \n\u{000D}\n c\u{000D}\n" == [ [ "a", "b" ], [ "c" ] ])
+        , test "rowsOfMap" <|
+            \_ -> isTrue (Text.rowsOfMap "\n\u{000D}\n# \u{000D}\n\n.\n\n" == [ "# ", "", "." ])
         , test "numbers" <|
             \_ ->
                 isTrue

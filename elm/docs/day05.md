@@ -2,7 +2,8 @@
 
 Solution: [`Day05.elm`](../src/Day05.elm) · tests: [`Day05Test.elm`](../tests/Day05Test.elm) · other languages:
 [Rust](../../rust/docs/day05.md), [Go](../../go/docs/day05.md), [Swift](../../swift/docs/day05.md),
-[Kotlin](../../kotlin/docs/day05.md), [Ruby](../../ruby/docs/day05.md), [Rattle](../../rattle/docs/day05.md)
+[Kotlin](../../kotlin/docs/day05.md), [Python](../../python/docs/day05.md), [Elixir](../../elixir/docs/day05.md),
+[Ruby](../../ruby/docs/day05.md), [Rattle](../../rattle/docs/day05.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -24,7 +25,8 @@ Rules the puzzle leaves open:
 - `Unsupported` in both parts: more than five million presses to try.
 
 This is the contract of Swift and Kotlin with a smaller range of numbers: they have 64 bits. The limit differs too:
-Kotlin refuses part one beyond a million values and has no limit in part two, the other ports document none.
+Kotlin, Python and Elixir limit the number of values in part one instead, and part two has no limit of this kind in any
+other port.
 
 ## Solution
 
@@ -32,7 +34,7 @@ Kotlin refuses part one beyond a million values and has no limit in part two, th
   presses every button on every known display until nothing new appears. Both refuse more than 50 buttons.
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). Both parts share one `press`.
   Part one goes three rounds with a `Set`, pressing only on values that were new in the round before. Part two follows
-  the values until none is left, with an `Array` of 10,000 truth values: O(V · b) steps for V reachable values and b
+  the values until none is left, with an `Array` of 10 000 truth values: O(V · b) steps for V reachable values and b
   buttons.
 - **Best = reference:** both parts take less than 10 ms.
 
@@ -82,7 +84,8 @@ Variants of part two, run in turns with the reference, two rounds, load average 
 
 Made-up unfavourable inputs, one cold call each, load average 6 to 8: 168 appending buttons took 2.8 to 4.9 s in part
 one, at the edge of the limit. In part two 500 buttons that reach every value took 0.5 to 0.8 s, and 100 kB of buttons
-with very long replacements 1.3 s. 100 kB of short buttons are refused within a second.
+with very long replacements 1.3 s; the worst found later, 480 buttons that append some 200 digits each, 3.7 s. 100 kB of
+short buttons are refused within a second.
 
 ## Rejected attempts
 

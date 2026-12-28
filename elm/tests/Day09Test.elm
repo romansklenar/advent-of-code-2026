@@ -38,7 +38,7 @@ within steps =
 -}
 sweepsWithin : Int -> Part
 sweepsWithin looks =
-    { example = "", naive = Nothing, reference = Day09.naiveOneWithin looks, best = Nothing }
+    Check.only (Day09.naiveOneWithin looks)
 
 
 suite : (String -> String) -> Test
@@ -75,6 +75,8 @@ suite example =
         , describe "searches without an end are refused"
             [ test "two rooms far apart that pass the colour check only together" <|
                 \_ -> Check.error [ within 5000 ] (rooms 7 10000) Unsupported
+            , test "the real limit" <|
+                \_ -> Check.error [ partTwo ] (rooms 7 2) Unsupported
             , test "the examples need no guess" <|
                 \_ -> Check.answer [ within 1 ] (example "09-3.txt") "2663193"
             , test "an empty 4 x 4 board needs one" <|

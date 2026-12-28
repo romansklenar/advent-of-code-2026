@@ -3,7 +3,7 @@ module Day05Test exposing (suite)
 import Check
 import Day05
 import Expect exposing (Expectation)
-import Puzzle exposing (Error(..), Part, Solver)
+import Puzzle exposing (Error(..), Part)
 import Random exposing (Generator)
 import Test exposing (Test, describe, test)
 
@@ -136,13 +136,13 @@ suite example =
             ]
         , describe "the limit on presses"
             [ test "part one, just enough" <|
-                \_ -> Check.answer [ limited (Day05.solveOneWithin 3) ] "[1]" "123"
+                \_ -> Check.answer [ Check.only (Day05.solveOneWithin 3) ] "[1]" "123"
             , test "part one, one too few" <|
-                \_ -> Check.error [ limited (Day05.solveOneWithin 2) ] "[1]" Unsupported
+                \_ -> Check.error [ Check.only (Day05.solveOneWithin 2) ] "[1]" Unsupported
             , test "part two, just enough" <|
-                \_ -> Check.answer [ limited (Day05.solveTwoWithin 5) ] "[1]" "1234"
+                \_ -> Check.answer [ Check.only (Day05.solveTwoWithin 5) ] "[1]" "1234"
             , test "part two, one too few" <|
-                \_ -> Check.error [ limited (Day05.solveTwoWithin 4) ] "[1]" Unsupported
+                \_ -> Check.error [ Check.only (Day05.solveTwoWithin 4) ] "[1]" Unsupported
             , test "part one with 200 buttons" <|
                 \_ -> Check.error one (row (List.range 100 299)) Unsupported
             , test "part two with 510 buttons that reach every value" <|
@@ -155,11 +155,6 @@ suite example =
                 \_ -> Check.random 150 fewButtons Day05.partTwo
             ]
         ]
-
-
-limited : Solver -> Part
-limited solver =
-    { example = "05.txt", naive = Nothing, reference = solver, best = Nothing }
 
 
 {-| Buttons that append these numbers.

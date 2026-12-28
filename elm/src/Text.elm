@@ -1,4 +1,4 @@
-module Text exposing (lines, linesOfWords, toNumber, words)
+module Text exposing (lines, linesOfWords, rowsOfMap, toNumber, words)
 
 {-| Reading the input. `String.words` and `String.lines` know more than a puzzle means: the blanks of every script, a
 lone carriage return as the end of a line. `String.toInt` rounds large numbers.
@@ -55,6 +55,38 @@ lines text =
 
     else
         String.split "\n" text
+
+
+{-| The lines of a map in which blanks are not allowed: without the `\r` of a `\r\n` and without the empty lines around
+the map.
+-}
+rowsOfMap : String -> List String
+rowsOfMap text =
+    lines text
+        |> List.map dropCarriageReturn
+        |> dropEmpty
+        |> List.reverse
+        |> dropEmpty
+        |> List.reverse
+
+
+dropCarriageReturn : String -> String
+dropCarriageReturn line =
+    if String.endsWith "\u{000D}" line then
+        String.dropRight 1 line
+
+    else
+        line
+
+
+dropEmpty : List String -> List String
+dropEmpty rows =
+    case rows of
+        "" :: rest ->
+            dropEmpty rest
+
+        _ ->
+            rows
 
 
 {-| An integer with an optional sign (`+7` too), made of ASCII digits only. One beyond `Checked.limit` is malformed.
