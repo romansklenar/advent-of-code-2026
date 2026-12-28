@@ -93,6 +93,17 @@ struct Day10Tests {
         partOne.expect(robots(33), 99)
     }
 
+    @Test func tooManyJointPositionsAreRefused() throws {
+        // Twelve robots move as one over four tiles. Their 24 bits are too many for the flat array of best.
+        let region = try Day10.Region([Array(Array(repeating: "@..S", count: 12).joined(separator: "#").utf8)]
+        )
+        let robots = try Day10.compartments(of: region)
+        for search in [Day10.fewestBroadcasts, Day10.fewestBroadcastsBest] {
+            #expect(try search(robots, 4) == 3)
+            #expect(throws: AoCError.unsupported("too many joint positions")) { try search(robots, 3) }
+        }
+    }
+
     @Test func compartmentsTooLargeForAPairTable() {
         var random = SeededGenerator(seed: 10)
         for _ in 0..<10 {

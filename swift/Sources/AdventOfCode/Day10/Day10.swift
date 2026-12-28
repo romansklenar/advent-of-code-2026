@@ -23,10 +23,11 @@ enum Day10 {
         try productOverRegions(input) { try fewestBroadcasts(compartments(of: $0)) }
     }
 
-    /// Keeps the search below about 2 GB.
+    /// Keeps the reference below about 1.1 GB.
     static let stateLimit = 1 << 24
 
-    private static func fewestBroadcasts(_ robots: [Compartment]) throws -> Int {
+    /// The limit is a parameter only for the tests.
+    static func fewestBroadcasts(_ robots: [Compartment], stateLimit: Int = stateLimit) throws -> Int {
         guard robots.allSatisfy({ $0.nearestShelter != nil }) else { throw AoCError.noAnswer }
         // The extra robot never moves and is always sheltered: its pairs are the robots on their own.
         let compartments = robots + [.sheltered]

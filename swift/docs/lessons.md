@@ -48,7 +48,26 @@ average 2.5–4.2. **Provisional:** the cross-language table is measured on one 
 - **A generic helper is not always specialised.** On day 4 `trimmingPrefix(while:)` on bytes looked up
   metadata at run time; `drop(while:)` made part one 3.8× faster.
 
-## 3. Tests and review
+## 3. Memory
+
+What we looked up (2026-12-28) and what it changed here:
+
+- **An array is copied only when its storage is shared and then written**
+  ([OptimizationTips](https://github.com/swiftlang/swift/blob/main/docs/OptimizationTips.rst)). Changing it in
+  place through `mutating` or `inout`, with an undo log for the search, needs no unsafe code.
+- **Depth times size is what fills memory.** The naive version of day 9 held one copy of the board per open
+  attempt: 1.3 GB and 28 s on an empty 200 × 200 board. Allowing fewer attempts on larger boards took one line
+  and brought it to 9 MB and 0.09 s.
+- **A cheap necessary condition beats a faster search.** The chessboard check of day 9 turned a minute into
+  0.04 ms, where no tuning of memory would have helped.
+- **A Dictionary grows in powers of two and stays at most three quarters full**
+  ([HashTable](https://github.com/swiftlang/swift/blob/main/stdlib/public/core/HashTable.swift)). Day 10 therefore limits
+  its number of states, and its best variant uses a flat array where the states fit one.
+- **Not used:** `InlineArray` ([SE-0453](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0453-vector.md)) and
+  `span` ([SE-0456](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0456-stdlib-span-properties.md)) need macOS 26;
+  `borrowing` and `consuming` would not remove a copy here.
+
+## 4. Tests and review
 
 - **A check that may abstain must say when it does.** A naive version may refuse a huge input. The shared
   agreement check then compared nothing and passed; making that a failure showed at once that some random
@@ -59,13 +78,13 @@ average 2.5–4.2. **Provisional:** the cross-language table is measured on one 
 - **Agents that do not see each other repeat each other.** Splitting text was written in eleven days, a
   little differently each time. The review across days moved the common cases to `Support/Text.swift`.
 
-## 4. Rejected
+## 5. Rejected
 
 - **A hand-written loop for `words`:** 10–25 % faster on days 1, 7 and 11, nothing on day 6, and three times
   as long. Not worth it (alternating runs, load about 4).
 - **Typed throws everywhere:** used where a day's author found them natural; plain `throws` reads the same.
 
-## 5. Tools
+## 6. Tools
 
 - **The Command Line Tools are enough**, without Xcode, but SwiftPM does not find the macro plugin of Swift
   Testing there; the `Makefile` passes its path.

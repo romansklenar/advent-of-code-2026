@@ -5,7 +5,7 @@ extension Day10 {
         try productOverRegions(input) { try fewestBroadcastsBest(compartments(of: $0)) }
     }
 
-    private static func fewestBroadcastsBest(_ robots: [Compartment]) throws -> Int {
+    static func fewestBroadcastsBest(_ robots: [Compartment], stateLimit: Int = stateLimit) throws -> Int {
         guard robots.allSatisfy({ $0.nearestShelter != nil }) else { throw AoCError.noAnswer }
         let compartments = robots + [.sheltered]
         let packing = try Packing(compartments)
@@ -26,7 +26,7 @@ extension Day10 {
         guard total < unreachable else { throw AoCError.noAnswer }
         var open: [[(state: UInt64, made: Int)]] = Array(repeating: [], count: total + 1)
         open[total].append((0, 0))
-        var fewest = Fewest(stateWidth: packing.width)
+        var fewest = Fewest(stateWidth: packing.width, limit: stateLimit)
         _ = try fewest.lower(0, to: 0)
         while total < open.count {
             guard let (state, made) = open[total].popLast() else {
@@ -72,8 +72,11 @@ extension Day10 {
         /// By state, for states of at most 22 bits (16 MB); empty for wider ones.
         private var flat: [Int32] = []
         private var byState: [UInt64: Int32] = [:]
+        /// How many states `byState` may hold.
+        private let limit: Int
 
-        init(stateWidth: Int) {
+        init(stateWidth: Int, limit: Int) {
+            self.limit = limit
             if stateWidth <= 22 { flat = Array(repeating: .max, count: 1 << stateWidth) }
         }
 
@@ -83,7 +86,7 @@ extension Day10 {
         mutating func lower(_ state: UInt64, to made: Int) throws -> Bool {
             guard made < self[state] else { return false }
             if flat.isEmpty {
-                guard byState.count < stateLimit else {
+                guard byState.count < limit else {
                     throw AoCError.unsupported("too many joint positions")
                 }
                 byState[state] = Int32(made)

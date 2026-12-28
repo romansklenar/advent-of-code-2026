@@ -76,7 +76,7 @@ building), so **provisional**; three runs, the versions one after another in eac
 | *example:* best | = reference | 0.43 ms |
 
 On the example best is slower than the reference (not profiled). A made-up region that reaches the limit of 2²⁴ states was refused after 4.4 s with
-a peak of 1.1 GB; no test covers that limit, as it would be slow.
+a peak of 1.1 GB. The tests check the limit itself with a small one.
 
 ## Rejected attempts
 

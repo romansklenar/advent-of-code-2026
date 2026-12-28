@@ -75,6 +75,8 @@ The algorithms agree; these edges of the contract still differ between the ports
   Rattle and Swift.
 - **Day 8 seeds:** Go and Swift accept upper case, Ruby any word characters, Rust and Rattle only
   lower case.
+- **Day 9 part two:** Swift refuses a board without a search when a chessboard check rules a loop out
+  ("no answer"), and stops at 2²⁰ guesses (unsupported).
 - **Day 10:** Ruby refuses ragged regions, the others pad them with walls. Joint states beyond 64
   bits are unsupported except in Ruby; Swift also stops at 2²⁴ states, Rattle at 50 million.
 - **Parsers:** Rust's day 9 still panics on an empty or ragged board and on an unknown tile.

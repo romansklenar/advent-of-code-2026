@@ -38,12 +38,18 @@ enum Day09 {
     }
 
     static func partTwo(_ input: String) throws -> Int {
-        var wiring = Wiring(try Board(input), singleLoop: true)
-        guard wiring.traceCount > 0, wiring.connectSketch(), let time = wiring.printTimeOfOnlyLoop() else {
+        let board = try Board(input)
+        guard board.hasBalancedColours else { throw AoCError.noAnswer }
+        var wiring = Wiring(board, singleLoop: true)
+        guard wiring.traceCount > 0, wiring.connectSketch(), let time = try wiring.printTimeOfOnlyLoop()
+        else {
             throw AoCError.noAnswer
         }
         return time
     }
+
+    /// How many connections part two guesses before it gives up: the search is exponential at worst.
+    static let guessLimit = 1 << 20
 
     /// The connections between neighbouring traces, as far as they are known.
     private struct Wiring {
@@ -154,12 +160,15 @@ enum Day09 {
         /// Guesses connections that nothing forces, and goes on after the first loop to see that
         /// there is no other. Nil: no loop, or several. The stack of guesses is an array, because a
         /// large board could need more of them than recursion has room for.
-        mutating func printTimeOfOnlyLoop() -> Int? {
+        mutating func printTimeOfOnlyLoop() throws -> Int? {
             var time: Int?
+            var guessesLeft = guessLimit
             var guesses: [(tile: Int, side: Sides, changesBefore: Int)] = []
             var consistent = true
             while true {
                 if consistent, let (tile, side) = undecided() {
+                    guessesLeft -= 1
+                    if guessesLeft < 0 { throw AoCError.unsupported("too many guesses") }
                     guesses.append((tile, side, changes.count))
                     consistent = connect(tile, side) && followUp()
                     continue
@@ -215,12 +224,14 @@ enum Day09 {
         return board.printTime { candidates[$0].count == 1 ? candidates[$0].first : nil }
     }
 
-    /// How many shapes part two tries before it gives up.
-    private static let naiveLimit = 2000
+    /// How many tiles part two copies before it gives up: every attempt copies the board, and all
+    /// attempts on the way to a complete board are in memory at once.
+    private static let naiveLimit = 200_000
 
     static func partTwoNaive(_ input: String) throws -> Int {
         let board = try Board(input)
-        var attempts = naiveLimit
+        // At least one, so that a board without a choice is solved at any size.
+        var attempts = 1 + naiveLimit / board.tiles.count
         let loops = try loops(candidates(board), board, &attempts)
         guard loops.count == 1 else { throw AoCError.noAnswer }
         return board.printTime { loops[0][$0].first }
@@ -327,6 +338,17 @@ enum Day09 {
                 tiles.append(.obstruction)
             }
             tiles += Array(repeating: .obstruction, count: width)
+        }
+
+        /// Whether a chessboard laid over the board has as many black traces as white ones. Without that
+        /// there is no single loop: each of its steps changes the colour and it ends where it started, so
+        /// it visits the colours equally often, and it visits every trace once.
+        var hasBalancedColours: Bool {
+            var surplus = 0
+            for (tile, content) in tiles.enumerated() where content != .obstruction {
+                surplus += (tile / width + tile % width).isMultiple(of: 2) ? 1 : -1
+            }
+            return surplus == 0
         }
 
         func neighbour(of tile: Int, _ side: Sides) -> Int {

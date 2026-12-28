@@ -6,7 +6,7 @@ public enum AoCError: Error, Equatable {
     /// The input is malformed.
     case malformed(String)
     /// A well-formed input this solution does not handle: a value beyond `Int`, a shape outside the
-    /// day's model, or a search that a naive version refuses.
+    /// day's model, or a search that would take too much time or memory.
     case unsupported(String)
 
     public static let overflow = AoCError.unsupported("a value beyond Int")

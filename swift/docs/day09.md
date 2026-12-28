@@ -23,6 +23,7 @@ one, `09-3.txt`, for both. Errors:
 - a board that contradicts itself: `noAnswer` in both parts;
 - no single loop, more than one, or no trace at all: `noAnswer` in part two. In part one a board without
   traces, also an empty input, costs 0;
+- a search that needs too many guesses: `unsupported`;
 - rows of different lengths, a blank line inside the board, an unknown tile, a space: `malformed`.
   Empty lines around the board and `\r\n` are accepted.
 
@@ -43,13 +44,20 @@ be far larger than memory.
     that connection out. A second loop means `noAnswer`.
 - **Naive:** each tile has a `Set` of shapes. Sweep the whole board, crossing out the shapes that do not
   fit any shape of a neighbour, until nothing changes. Part two tries the remaining shapes of the first
-  undecided tile, and only a complete board is checked for being one loop. It collects every loop. After
-  2000 attempts it refuses (`unsupported`), as it does on the real input. It shares the parser and the
+  undecided tile, and only a complete board is checked for being one loop. It collects every loop. Every attempt
+  copies the board, so the number of attempts shrinks with its size; beyond that it refuses (`unsupported`), as it does on the real input. It shares the parser and the
   sum with the reference, so the tests check those against fixed answers.
 - **Best = reference:** nothing we tried came near 1.5× (see below).
 
-Deduction is linear in the number of tiles; the search is exponential in the worst case: an
-empty 9 × 9 board, which has no loop because its number of tiles is odd, took about a minute.
+Deduction is linear in the number of tiles; the search is exponential in the worst case. Two things keep
+it in bounds, neither of which touches the real input:
+
+- **A chessboard check before the search.** Every step of a loop changes the colour of the chessboard and
+  the loop ends where it started, so it visits both colours equally often. A board with more traces of one
+  colour has no loop. An empty 9 × 9 board took a minute without the check and takes 0.04 ms with it.
+- **A limit of 2²⁰ guesses**, then `unsupported`. Two 7 × 7 rooms that pass the check together but have no
+  loop took 10 s and are now refused after about 0.35 s. The limit counts guesses, not time: on a much
+  larger board each guess costs more.
 
 ## What Swift brought
 
@@ -91,8 +99,7 @@ Each compared with the reference in the same session (1.17–1.28 ms, load about
 | neighbours from an array of offsets instead of a `switch` | 1.20 ms | 1.27 ms |
 | `-Ounchecked` (no overflow or bounds checks) | 1.09 ms | 1.13 ms |
 
-Not tried: lookup tables over shape masks, which made Go's best version faster, and a check of
-chessboard parity, which would refuse some boards without a search.
+Not tried: lookup tables over shape masks, which made Go's best version faster.
 
 ## Tests
 

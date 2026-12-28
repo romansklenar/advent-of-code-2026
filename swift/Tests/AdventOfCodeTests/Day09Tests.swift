@@ -38,6 +38,23 @@ struct Day09Tests {
         #expect(partTwo.reference.outcome(emptyBoard(100, 100)) == .failure(AoCError.noAnswer.kind))
     }
 
+    /// Without a search: the colours of a chessboard are not balanced, on an odd board or on this even one.
+    @Test func unbalancedColours() {
+        for board in [emptyBoard(9, 9), emptyBoard(101, 101), "#......\n.......\n......."] {
+            #expect(partTwo.reference.outcome(board) == .failure(AoCError.noAnswer.kind))
+        }
+        day.expectAgreement("...#\n....\n.#..\n....")
+    }
+
+    /// Two rooms, each with one tile too many of a different colour: balanced, but without a loop.
+    @Test func hardBoardsAreRefused() {
+        let rooms = Array(repeating: ".......##.......", count: 7).joined(separator: "\n")
+        #expect(partTwo.reference.outcome(rooms) == .unsupported)
+        #expect(partTwo.naive?.outcome(rooms) == .unsupported)
+        // Large boards cost the naive version memory, so it tries fewer shapes there.
+        #expect(partTwo.naive?.outcome(emptyBoard(200, 200)) == .unsupported)
+    }
+
     @Test func twoLoopsAreNotOne() {
         let first = 5 * 1 + 7 * 1001 + 11 * 2 + 13 * 1002
         let second = 5 * 2001 + 7 * 3001 + 11 * 2002 + 13 * 3002
