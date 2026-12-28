@@ -3,12 +3,12 @@
 Every port implements the same algorithm for each day in its `part_one`/`part_two`, so the
 "same algorithm" table in [`benchmarks.md`](benchmarks.md) compares languages, not solutions. Each
 port's fastest solution, where it is faster than the reference, stays beside it as a best variant
-for the "best per language" table (Rust `best::`, Go `best.go`, Swift `DayNNBest.swift`, Ruby `*_best`; Rattle has none).
+for the "best per language" table (Rust `best::`, Go `best.go`, Swift `DayNNBest.swift`, Kotlin `DayNNBest.kt`, Ruby `*_best`; Rattle has none).
 Adopted on 2026-12-19.
 
 **How a reference was chosen, in order:**
 
-1. **Portable:** idiomatic in Rust, Go, Swift, Ruby (also Spinel's static subset) and Rattle's Rust
+1. **Portable:** idiomatic in Rust, Go, Swift, Kotlin, Ruby (also Spinel's static subset) and Rattle's Rust
    dialect, with common data structures only (`Vec`, the default hash map and set, sort, a queue,
    a binary heap). No language-specific tricks: no FxHash, `math/big`, SIMD or wide-word bit
    tricks, no packed-integer keys.
@@ -46,7 +46,7 @@ Adopted on 2026-12-19.
 - **Each language's default hash map and set**, keys as plain values or tuples, and no result or
   amount of work that depends on iteration order.
 - **Dense arrays only where the puzzle bounds the domain** (day 5's 10 000 values).
-- **Checked 64-bit integers in Rust, Go, Swift and Rattle**, overflow an error ("unsupported"); day 7's
+- **Checked 64-bit integers in Rust, Go, Swift, Kotlin and Rattle**, overflow an error ("unsupported"); day 7's
   fractions are checked `i64` pairs there. Ruby keeps its exact integers and `Rational`, so on
   inputs beyond 64 bits it answers where the others refuse (Spinel's binaries stop with a
   `RangeError`).
@@ -62,23 +62,34 @@ The algorithms agree; these edges of the contract still differ between the ports
 
 - **Which error kind:** for ambiguous day 6 anchors, a non-integer day 7 result, and contradictory
   or non-unique day 9 boards, Go and Ruby report "no answer" where Rattle reports "unsupported" or
-  "malformed". Swift sides with Go and Ruby.
+  "malformed". Swift and Kotlin side with Go and Ruby.
 - **Empty input:** day 3 gives 0 in Ruby and "no answer" elsewhere; day 6 is malformed in Rattle and
-  "no answer" elsewhere; day 9 gives 0 in part one and "no answer" in part two in Go, Rattle and
-  Swift, but raises in Ruby and panics in Rust; day 12 raises in Ruby, is malformed in Go and "no
+  "no answer" elsewhere; day 9 gives 0 in part one and "no answer" in part two in Go, Rattle,
+  Swift and Kotlin, but raises in Ruby and panics in Rust; day 12 raises in Ruby, is malformed in Go and "no
   answer" elsewhere.
-- **Number range:** day 5 works in `u64` in Rust and Rattle, in signed 64 bits in Go and Swift. A
-  larger number on a button is malformed in Swift, unsupported in Go, Rust and Rattle, and exact in
-  Ruby; Swift also limits both sides of `[A->B]`. On day 11 Go and Rust refuse the two values at each
-  end of the 64-bit range as malformed; Swift and Rattle read them.
+- **Number range:** day 5 works in `u64` in Rust and Rattle, in signed 64 bits in Go, Swift and Kotlin. A
+  larger number on a button is malformed in Swift and Kotlin, unsupported in Go, Rust and Rattle, and exact in
+  Ruby; Swift and Kotlin also limit both sides of `[A->B]`. Go counts the leading zeros and all 19 digits of a number to
+  append against its limit, where Swift and Kotlin only do so for the value. On day 11 Go and Rust refuse the two values at each
+  end of the 64-bit range as malformed; Swift, Kotlin and Rattle read them, but in Rattle a condition `acc > Y` with the
+  largest one is unsupported. In part two Kotlin refuses a program whose starts within reach do not fit 64 bits
+  (twice the sum of all constants), also where Go and Swift still answer.
 - **Day 4:** whitespace inside a line separates barcodes in Rust and Ruby, and is malformed in Go,
-  Rattle and Swift.
-- **Day 8 seeds:** Go and Swift accept upper case, Ruby any word characters, Rust and Rattle only
+  Rattle, Swift and Kotlin.
+- **Day 8 seeds:** Go, Swift and Kotlin accept upper case, Ruby any word characters, Rust and Rattle only
   lower case.
-- **Day 9 part two:** Swift refuses a board without a search when a chessboard check rules a loop out
-  ("no answer"), and stops at 2²⁰ guesses (unsupported).
+- **Day 9:** in part two Swift and Kotlin refuse a board without a search when a chessboard check rules a loop out
+  ("no answer"), and stop at 2²⁰ guesses (unsupported). Go accepts spaces around rows, Swift and Kotlin do not.
 - **Day 10:** Ruby refuses ragged regions, the others pad them with walls. Joint states beyond 64
-  bits are unsupported except in Ruby; Swift also stops at 2²⁴ states, Rattle at 50 million.
+  bits are unsupported except in Ruby; Swift also stops at 2²⁴ states, Kotlin at 2²² for the
+  whole input, Rattle at 50 million. Kotlin ignores blanks at the end of a line, Go only at the end of the input, Swift
+  never.
+- **Day 5 part one:** only Kotlin refuses to collect more than a million values.
+- **Day 6 IDs:** Swift and Kotlin accept a sign (`+7`), Go and Rust do not.
+- **Day 12 overflow:** Rust and Rattle count in `u64`, Go, Swift and Kotlin in signed 64 bits, Ruby exactly. Kotlin
+  refuses only an answer beyond the range, the others also a detour on the way.
+- **White space:** Swift and Kotlin treat every character up to the space as a separator (also NUL), and no other blank
+  (U+00A0 is malformed); in Go it is the other way round. Day 2 has one rule everywhere.
 - **Parsers:** Rust's day 9 still panics on an empty or ragged board and on an unknown tile.
 - **Best variants** keep their own, older contracts (documented per day); they are not part of the
   same-algorithm comparison.
