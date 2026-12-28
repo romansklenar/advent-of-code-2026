@@ -5,10 +5,10 @@ They share `../data/` (inputs, examples, `answers.txt`); nothing is copied here.
 
 ## Setup
 
-Ruby 4.0.10 (`.ruby-version`, installed with mise) and gems vendored into `vendor/bundle`:
+Ruby 4.1.0 (`.ruby-version`, installed with mise) and gems vendored into `vendor/bundle`:
 
 ```sh
-export PATH="$HOME/.local/share/mise/installs/ruby/4.0.10/bin:$PATH"   # or let mise activate it
+export PATH="$HOME/.local/share/mise/installs/ruby/4.1.0/bin:$PATH"    # or let mise activate it
 bundle install
 ```
 

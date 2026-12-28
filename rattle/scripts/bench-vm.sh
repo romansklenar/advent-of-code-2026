@@ -7,7 +7,10 @@ set -uo pipefail
 repo=~/bench
 out=~/bench-results
 mkdir -p "$out"
-export PATH="/opt/swift/usr/bin:/usr/local/go/bin:$HOME/.local/share/mise/installs/ruby/4.0.10/bin:$HOME/.cargo/bin:$PATH"
+# The Ruby that ruby/.ruby-version pins (an image built before it may lack it).
+ruby_version=$(cat "$repo/ruby/.ruby-version")
+[ -x ~/.local/share/mise/installs/ruby/$ruby_version/bin/ruby ] || ~/.local/bin/mise install "ruby@$ruby_version"
+export PATH="/opt/swift/usr/bin:/usr/local/go/bin:$HOME/.local/share/mise/installs/ruby/$ruby_version/bin:$HOME/.cargo/bin:$PATH"
 export GOTOOLCHAIN=local
 log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 

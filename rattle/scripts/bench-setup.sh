@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the benchmark VM (Ubuntu 24.04, after vm-setup.sh): installs every language's toolchain
-# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, Ruby 4.0.10 (YJIT) with mise, Rust stable
+# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, Ruby 4.1.0 (YJIT) with mise, Rust stable
 # (rustup is there already), and Spinel at the commit the Ruby port's CI uses. Writes ~/BENCH-READY or
 # ~/BENCH-FAILED.
 set -euxo pipefail
@@ -38,10 +38,10 @@ rustup toolchain install stable --profile minimal
 rustup default stable
 # Ruby with mise
 [ -x ~/.local/bin/mise ] || curl -fsSL https://mise.run | sh
-~/.local/bin/mise install ruby@4.0.10
-~/.local/share/mise/installs/ruby/4.0.10/bin/ruby --yjit -e 'p RubyVM::YJIT.enabled?'
+~/.local/bin/mise install ruby@4.1.0
+~/.local/share/mise/installs/ruby/4.1.0/bin/ruby --yjit -e 'p RubyVM::YJIT.enabled?'
 # Spinel (its build runs ruby)
-export PATH="$HOME/.local/share/mise/installs/ruby/4.0.10/bin:$PATH"
+export PATH="$HOME/.local/share/mise/installs/ruby/4.1.0/bin:$PATH"
 if [ ! -x ~/spinel/bin/spinel ]; then
   rm -rf ~/spinel && git clone -q https://github.com/matz/spinel ~/spinel
   git -C ~/spinel checkout -q "$SPINEL_COMMIT"

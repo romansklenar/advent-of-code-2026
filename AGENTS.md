@@ -49,7 +49,7 @@ AOT compiler for a CRuby vs Spinel comparison. `ruby/README.md` holds the conven
 the notes are in `ruby/docs/` (`dayNN.md`, `spinel.md`, `lessons.md`); measurements of every
 language are in `docs/benchmarks.md`.
 
-- Run from `ruby/` with Ruby 4.0.10 (mise) and `bundle exec`; before declaring work done:
+- Run from `ruby/` with Ruby 4.1.0 (mise) and `bundle exec`; before declaring work done:
   `bundle exec rake`, `bundle exec rubocop`, `bundle exec rake bench:check`.
 - Solution files must stay compilable by Spinel (no requires except `require_relative`, no `eval`,
   dynamic `send`/`define_method`, refinements or `Data`).
