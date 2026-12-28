@@ -1,0 +1,10 @@
+{
+  "name": "aoc-2026-elm-tools",
+  "description": "The Elm compiler and its tools, installed by scripts/toolchain.sh",
+  "private": true,
+  "dependencies": {
+    "elm": "0.19.3-0",
+    "elm-format": "0.8.8",
+    "elm-optimize-level-2": "0.4.0"
+  }
+}
