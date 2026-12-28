@@ -2,8 +2,8 @@
 
 How to solve all of Advent of Code 2026 in another language and compare it with the ones already here: the
 process, validation and benchmarking, step by step. For developers and for AI agents that start with an empty
-context. Written on 2026-12-28 after the Swift port, the fifth language here, and extended after Kotlin, the sixth. "The user" is the owner of this
-repository; "the lead" is the session or person that runs the port.
+context. Written on 2026-12-28 after the Swift port, the fifth language here, and extended after Kotlin, the sixth.
+"The user" is the owner of this repository; "the lead" is the session or person that runs the port.
 
 `<lang>` is the new directory (`swift`, `go`, …), `NN` a day with two digits, `N` without padding.
 
@@ -27,7 +27,7 @@ numbers and lessons matter more than winning.
 | Topic | Decision |
 |---|---|
 | Language of work | Chat in Czech; code, docs and commit messages in English |
-| Installing | Check what is needed first, then **ask before installing** anything, with sizes. No Docker images of a gigabyte or more on the owner's machine |
+| Installing | Check what is needed first, then **ask before installing** anything, with sizes. Everything goes into one gitignored directory, `<lang>/.toolchain/`, so that deleting it uninstalls it (model: `kotlin/scripts/toolchain.sh`: mise with all its directories redirected, package caches too). No Docker images of a gigabyte or more on the owner's machine |
 | Solving | **Each day in its own subagent, in parallel, always with a clean context and good input instructions** |
 | From scratch | Never translate another port. Own solution first, then the other ports' *docs*, never their source |
 | Versions | At most three per part: naive (oracle), reference (shared algorithm), best. No micro-variants |
@@ -39,6 +39,7 @@ numbers and lessons matter more than winning.
 | Submitting | Always ask before submitting an answer (the event is complete, so there should be nothing to submit) |
 | Benchmarks | Final numbers only from the cloud VM: **same image, machine type and parameters as the other languages, all of them in one run**. Numbers from the Mac are provisional |
 | VM | Delete it with its disk after every run and check that nothing is left |
+| After day 1 | Stop and let the user approve the harness, the brief and the way of working before days 2–12 |
 | Limits found on the way | Improve them if the code stays readable; research online first, with sources |
 | Community | Compare with public solutions in the same language; adopt only what is simpler or clearly faster |
 
@@ -53,6 +54,9 @@ numbers and lessons matter more than winning.
    - Linux x86-64 support, because both CI and the benchmark VM run it.
 3. **Check free disk space** and give sizes in the request to install.
 4. **Agree on the plan with the user**: scope, versions, what counts as done. Then build.
+5. **In a git worktree** (several ports at once): branch `port/<lang>` from `origin/main`. The gitignored files exist only in
+   the main checkout, so point `AOC_DATA` to its `data/` and never copy it. Install the toolchain into the worktree's own
+   `<lang>/.toolchain/`. Touch shared files only at the very end, in commits of their own, after a rebase on `origin/main`.
 
 ## 3. The harness (lead, before any day)
 
@@ -72,6 +76,9 @@ Keep it small; Swift's is about 460 lines, commands and Makefile included. It mu
 - **`solve [days]`** prints answer, ✓ or ✗ and time; `solve` with a start-up-only option.
 - **`bench [days]`** prints one line per version, `day 1 part 1 reference: 80.53 µs`: median of 21 samples of at least
   10 ms. **`bench --check`** only checks agreement. Both reject days that do not exist.
+- **What the harness must not let pass** (each happened): a naive version that refuses an input where the test expects an
+  answer, unless the test says so; every version crashing with the same error in `bench --check`; a failing test that is
+  not named; a message that prints the real input or the accepted answer.
 - **`make check`** = lint + tests + `bench --check`. Tests of a compiled language run optimised.
 - **A shared helper for splitting text into words**, on bytes. Without it every day writes its own.
 - **`README.md`** with the conventions, and an empty stub per day so that the project always builds.
@@ -81,8 +88,10 @@ Avoid heavy libraries in the harness: they show up in the cold-start numbers (Sw
 ## 4. Solving the days
 
 **Order:** day 1 alone, to try out the brief. Review it critically, fix brief and harness. Then days 2–12 in waves of
-about four, hardest first: 12, 10, 9, 7, then 11, 3, 5, 6, 4, 8, 2. Start the next agent when one finishes. In the Swift
-port one day took an agent 4 to 15 minutes and about 100,000 to 160,000 tokens.
+four at most, hardest first: 12, 10, 9, 7, then 11, 3, 5, 6, 4, 8, 2. Start the next agent when one finishes. One day took
+an agent 4 to 15 minutes and about 100,000 to 160,000 tokens in the Swift port, 8 to 30 minutes and 120,000 to 190,000 in
+the Kotlin port. Spawn agents **without a name**: with `teammateMode: iterm2` a named one starts in a terminal pane, where its
+command line was cut off and it never ran.
 
 **Isolation:** give each agent a private copy of `<lang>/` in the scratchpad, with `AOC_DATA` pointing to the real
 `data/`. It copies back only its own files. So one agent's broken build cannot stop another.
@@ -122,34 +131,46 @@ Report (250 words): checks, algorithms, times with load, what the language helpe
 disagreement between docs and code, anything uncertain.
 ```
 
-Exact commands belong in the brief too, with the note which of them must run outside the sandbox.
+Exact commands belong in the brief too, with the note which of them must run outside the sandbox. What the Kotlin port
+added to its brief:
+
+- `data/puzzles/NN.md` contains the accepted answers: never copy them anywhere.
+- `solve` runs the version named *reference*; register the naive one there until the reference exists. On days 9, 10 and
+  12 a naive version cannot reach the accepted answer, so the own real solution comes first.
+- Where the prompt and `docs/algorithms.md` disagree, `docs/algorithms.md` wins. The lead's own traps were wrong twice.
+- To measure a rejected variant, register it for a while as an extra part and run it in turns with the reference. Other
+  agents keep the machine busy: do not wait for quiet, call every number provisional.
+- Keep a command under about 90 s, or the tool moves it to the background.
+- Say at the top of the *prompt*, not only in the brief: no git at all, not even `git status`.
 
 ### Traps per day
 
 | Day | Trap |
 |---|---|
+| all | Only `\n` ends a line, and only characters up to the space are blank: library functions often know more (a lone `\r`, U+00A0, digits of other scripts, a leading `+`, `1_000`). Decide on purpose, compare with "Contract differences" |
 | 1 | Ties go to the smaller ID; product can overflow; fewer than three distinct IDs is *no answer* |
 | 2 | Input ends with a newline; keep a naive version that really simulates |
 | 3 | Ragged maps; `a..<b` with b < a crashes in some languages |
 | 4 | `?` matches anything but matching is not transitive: compare with the first *legible* colour; no small cut-off for the length |
 | 5 | A digit after a displayed 0 replaces it; multi-digit replacements go left to right without overlaps; one search for both parts is wrong in general |
-| 6 | Check that the wiring really is a grid; repeated wires count once |
-| 7 | The input repeats names; solve a linear system with exact fractions; prove that the target is unique |
+| 6 | Check that the wiring really is a grid; repeated wires count once; anchors on one line still have an answer when all fitting orientations agree. The examples never use the puzzle's own anchors: test them on a made-up grid |
+| 7 | The input repeats names; solve a linear system with exact fractions; prove that the target is unique; contradictions are *malformed*; reduce fractions before multiplying |
 | 8 | Integer binary search, no floating point; a naive version must refuse before it allocates |
-| 9 | Propagation alone may finish the real input, so test the search on made-up boards; chessboard parity rules out many boards at once |
-| 10 | Hardest search: plain joint search is impossible on the real input; state what is unsupported; limit states and memory |
+| 9 | Propagation alone may finish the real input, so test the search on made-up boards; chessboard parity rules out many boards at once. A limit on guesses does not bound the time: try two 7 × 7 rooms with 10,000 columns of wall between them |
+| 10 | Hardest search: plain joint search is impossible on the real input; state what is unsupported; limit states and memory for the whole input, not per region |
 | 11 | Part one is a plain simulation (no twin); for part two a set of ranges walked backwards is a good oracle that solves the real input |
-| 12 | Part one only; 64-bit distances; the full map can never be built |
+| 12 | Part one only; 64-bit distances; the full map can never be built. A plain queue with flat arrays beat the heap 5–6× |
 
 ## 5. Validation
 
 1. **All days together:** tests, lint, `solve` with 23 ✓, `bench --check`.
 2. **Examples only:** run the same with `AOC_DATA` pointing to a directory that has just `examples/` (this is CI).
-3. **Three reviews with clean contexts, read-only:** correctness of days 1–6, of days 7–12 (both must reproduce every
+3. **Three reviews with clean contexts, read-only** (let them compare the error kinds with other ports' *code*, and let the
+   readability reviewer try its proposals in its own copy): correctness of days 1–6, of days 7–12 (both must reproduce every
    finding in their own copy, with random and mutated inputs), and readability across all days.
 4. **Apply the findings once**, after all reviews are in, then repeat step 1.
 5. **Test the tests:** break about five solutions in a copy and see the right tests fail, again after any mass edit of
-   assertions.
+   assertions. Every new test must fail once on broken code: one passed for the wrong reason.
 6. **Search the files for accepted answers** (plain and with thousands separators) and read the measurement sections
    for sizes of the real input. In every commit, not only at the end.
 7. **Linux:** build and test on the VM. Tests must skip, not fail, where inputs exist but answers do not. Compare the VM's
@@ -180,6 +201,7 @@ profile before optimising. Repository numbers from the Mac are marked provisiona
    Then stop the Bazel server.
 5. Upload with `git archive HEAD` (committed code only) over `~/bench`. The inputs are already on the image; answers and
    puzzle texts never go there.
+   Delete the old port directories in `~/bench` first (keep `data/`), and run `bundle install` in `ruby/`.
 6. Wait until the one-minute load is below 1, then start `bench-vm.sh` detached with `nohup`. It took 33 minutes for six
    columns. Poll for `~/bench-results/DONE`.
 7. Download the logs, run `bench-table.py`, look for errors in the logs, and compare the other languages with the
@@ -193,8 +215,9 @@ best-per-language compares whole solutions. Never compare numbers from different
 
 **Mistakes that made numbers wrong before:** machine under load (up to 1.5×); a stale build; environment variables leaking
 into child processes (Ruby's start-up more than doubled); comparing the same binary twice because of `$TMPDIR`; publishing
-provisional numbers that another session copied. For a JIT language: report warm and cold separately and state
-the warm-up.
+provisional numbers that another session copied. Flags that get lost: Bundler restarted Ruby as the version pinned
+in `Gemfile.lock` and dropped `--yjit`; ask the runtime itself what is on. For a JIT language: report warm and cold separately
+and state the warm-up, run each version in a process of its own, and print the first call and the processor time.
 
 ## 7. Finishing
 
@@ -239,12 +262,7 @@ the warm-up.
 ## 10. State on 2026-12-28
 
 - Rust, Go, Ruby (with Spinel), Rattle, Swift and Kotlin (JVM and native) are complete (Rattle has no CI job).
-- What the Kotlin port added to this guide: the points below.
-  - **Contracts:** the lead twice wrote a wrong error kind into a day's prompt (days 6 and 7). Tell the agents that
-    `docs/algorithms.md` wins over the prompt, and let the reviews compare the error kinds with other ports' *code*.
-  - **Agents:** with `teammateMode: iterm2` a *named* agent starts in a terminal pane, where its long command line was
-    cut off and it never ran. Agents without a name run inside the session.
-  - **JIT:** each version in a process of its own; state the warm-up, the first call and the processor time.
-  - **VM:** before the run, delete the old port directories in `~/bench` (keep `data/`) and run `bundle install` in
-    `ruby/`. Total time on the VM: about an hour.
+- Python and Elixir are planned next, each in a worktree of its own. Suggestion: one common VM run for both, after the second
+  one is finished: one consistent table for half the price.
+- A VM run costs money (n2-standard-32: about 1.7 USD per hour, list price): tell the user the price when asking.
 - Known leftover: the VM image is out of date (section 6).
