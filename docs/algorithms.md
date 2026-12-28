@@ -23,7 +23,7 @@ Adopted on 2026-12-19.
 
 | Day | Part | Reference | Why |
 |---|---|---|---|
-| 1 | 1+2 | Default map, then one pass keeping the top 3 by `(count, id)` | O(n + k), no assumption about the ID range |
+| 1 | 1+2 | Default map, then one pass keeping the top 3 by `(count, id)`; of equally common IDs the smaller ranks first in both parts | O(n + k) with a hash map, O(n log k) with a tree; no assumption about the ID range |
 | 2 | 1 | Sum of per-letter distances | Every port already did it (Ruby in an equivalent form that counts laps) |
 | 2 | 2 | Closed form over the colour counts | Every port already did it |
 | 3 | 1 | A tree lookup by cell + sorted tree columns per row, pairs within a row | Portable; per-row bit masks are faster but need wide words |
@@ -54,7 +54,8 @@ Adopted on 2026-12-19.
   inputs beyond 64 bits it answers where the others refuse (Spinel's binaries stop with a
   `RangeError`). Python does the same with its `int` and `Fraction`, Elixir with its integers and
   fractions of its own.
-- **One error contract** (no answer / malformed / unsupported) and one empty-input rule: an empty
+- **One error contract** (no answer / malformed / unsupported), which Ruby expresses as `nil`, `ArgumentError` and its
+  subclass `Unsupported`, and where Rust has a single `None` for all three; and one empty-input rule: an empty
   sum is 0; too few IDs (day 1) or a wanted light or location that is missing (days 6 and 7) is "no
   answer"; a missing field or room (day 8's seed, day 12's room `T`) is malformed.
 - **Day 5's rules:** a multi-digit `[A->B]` replaces left to right without overlaps; `[/0]` and an
