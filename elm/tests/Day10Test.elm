@@ -2,6 +2,7 @@ module Day10Test exposing (suite)
 
 import Check
 import Day10
+import Expect exposing (Expectation)
 import Puzzle exposing (Error(..), Part)
 import Random exposing (Generator)
 import Test exposing (Test, describe, test)
@@ -135,7 +136,7 @@ suite example =
                 \_ -> Check.answer bothLarge ("@" ++ String.repeat 20000 "." ++ "S") "20001"
             , test "two robots without a table for the pair" <|
                 \_ -> Check.answer [ Check.naiveMayRefuse Day10.partTwo ] (corridor 100 ++ "#" ++ corridor 200) "201"
-            , test "too many states for the arrays of the best version" <|
+            , test "three robots with millions of placements" <|
                 \_ ->
                     Check.answer [ Check.naiveMayRefuse Day10.partTwo ]
                         (String.join "#" [ corridor 200, corridor 200, corridor 200 ])
@@ -147,7 +148,7 @@ suite example =
             , test "part two" <|
                 \_ -> Check.random 300 (input 3 3) Day10.partTwo
             , test "eight robots, too many for the naive version" <|
-                \_ -> Check.random 60 crowdedRegion (Check.naiveMayRefuse Day10.partTwo)
+                \_ -> crowdedRegionsAgree
             ]
         ]
 
@@ -220,12 +221,31 @@ input maxRegions maxRobots =
         |> Random.map (String.join "\n\n")
 
 
-{-| Eight robots in rooms of three kinds, so that an answer is likely.
+{-| Eight robots in rooms of three kinds. Robots in equal rooms always move alike, so the answer is that for one room of
+each kind, which the naive version finds.
 -}
-crowdedRegion : Generator String
-crowdedRegion =
-    Random.list 3 room
-        |> Random.map (\rooms -> sideBySide "#" (List.take 8 (List.concat (List.repeat 3 rooms))))
+crowdedRegionsAgree : Expectation
+crowdedRegionsAgree =
+    let
+        ( regionsOfThree, _ ) =
+            Random.step (Random.list 60 (Random.list 3 room)) (Random.initialSeed 2026)
+
+        naive =
+            Maybe.withDefault Day10.partTwo.reference Day10.partTwo.naive
+
+        agree rooms _ =
+            let
+                crowded =
+                    sideBySide "#" (List.take 8 (List.concat (List.repeat 3 rooms)))
+            in
+            case naive (sideBySide "#" rooms) of
+                Ok answer ->
+                    Check.answer [ Check.withoutNaive Day10.partTwo ] crowded answer
+
+                Err error ->
+                    Check.error [ Check.withoutNaive Day10.partTwo ] crowded error
+    in
+    Expect.all (List.map agree regionsOfThree) ()
 
 
 listUpTo : Int -> Generator a -> Generator (List a)

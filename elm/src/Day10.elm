@@ -10,7 +10,6 @@ the puzzle does not say how a broadcast resolves that.
 
 import Array exposing (Array)
 import Checked
-import Day10.Best as Best
 import Dict exposing (Dict)
 import Puzzle exposing (Error(..), Part, Solver)
 import Results
@@ -28,14 +27,14 @@ partTwo =
     partTwoWithin maxStates
 
 
-{-| Part two with another limit for the reference and best, so that a test can reach it.
+{-| Part two with another limit for the reference, so that a test can reach it.
 -}
 partTwoWithin : Int -> Part
 partTwoWithin limit =
     { example = "10.txt"
     , naive = Just (naive moveAll)
-    , reference = solveTwo fewestBroadcasts limit
-    , best = Just (solveTwo bestBroadcasts limit)
+    , reference = solveTwo limit
+    , best = Nothing
     }
 
 
@@ -163,8 +162,8 @@ solveOne =
 -- REFERENCE, PART TWO: A* over the states of a region, the tiles of all its robots together.
 
 
-solveTwo : (List Room -> List (List Table) -> Int -> Result Error ( Int, Int )) -> Int -> Solver
-solveTwo search limit =
+solveTwo : Int -> Solver
+solveTwo limit =
     productOverRegions limit
         (\allowance _ compartments ->
             -- A state is smaller than the number of placements, so this makes sure that every state is exact. It also
@@ -183,7 +182,7 @@ solveTwo search limit =
                             Err Unsupported
 
                         else
-                            search rooms (forPairs tableOf rooms) stillAllowed
+                            fewestBroadcasts rooms (forPairs tableOf rooms) stillAllowed
                     )
         )
 
@@ -246,13 +245,6 @@ fewestBroadcasts rooms tables allowance =
     { fewest = Dict.empty, allowance = allowance, queue = { total = 0, current = [], later = Dict.empty } }
         |> visit plan 0 (List.map .start rooms)
         |> expand plan
-
-
-{-| The same search with cheaper steps. It leaves out `nobody`, the first room, whose tile is always 0.
--}
-bestBroadcasts : List Room -> List (List Table) -> Int -> Result Error ( Int, Int )
-bestBroadcasts rooms tables allowance =
-    Best.fewestBroadcasts (\tiles -> estimate tables (0 :: tiles) 0) (List.drop 1 rooms) allowance
 
 
 {-| Takes state after state off the queue. An estimate is never too high, and a broadcast lowers it by at most one. So
