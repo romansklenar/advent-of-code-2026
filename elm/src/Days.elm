@@ -2,6 +2,7 @@ module Days exposing (all)
 
 import Day01
 import Day03
+import Day06
 import Day07
 import Day09
 import Day11
@@ -15,6 +16,7 @@ all : List ( Int, List Part )
 all =
     [ ( 1, [ Day01.partOne, Day01.partTwo ] )
     , ( 3, [ Day03.partOne, Day03.partTwo ] )
+    , ( 6, [ Day06.partOne, Day06.partTwo ] )
     , ( 7, [ Day07.partOne, Day07.partTwo ] )
     , ( 9, [ Day09.partOne, Day09.partTwo ] )
     , ( 11, [ Day11.partOne, Day11.partTwo ] )
