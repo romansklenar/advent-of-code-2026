@@ -69,14 +69,35 @@ All times here are **provisional**: an Apple M4 Pro with other work running (loa
   `Aoc.Text.all_bytes?/2`.
 - **Reading others paid off once:** a public solution showed how to halve the work of day 12.
 
-## 5. Rejected
+## 5. Several cores
+
+Days 10 (part two) and 12 have independent pieces that take milliseconds: the regions, and the rooms of a level.
+`lib/aoc/parallel.ex` runs them with `Task.async_stream/3`, about 40 lines. As in Ruby this is a category of its own, not a
+row next to the other languages, which all use one core. Number of cores set with `+S`, one run each, load average 7
+to 9 (so the machine had few idle cores):
+
+| Cores | Day 10 part two | Day 12 |
+|---|---|---|
+| best version, one process | 66–67 ms | 79–81 ms |
+| 1 | 100 ms | 153 ms |
+| 2 | 71 ms | 81 ms |
+| 4 | 59 ms | 53 ms |
+| 8 | 58 ms | 35 ms |
+| 12 | 57–58 ms | 32–35 ms |
+
+- **Day 10 gains little,** probably because its largest region alone takes most of the time, as in Ruby.
+- **A process gets a copy of all that its function holds on to.** At first the function of day 12 held the map of all
+  rooms: 181 ms, more than twice as slow as without processes. Giving each process only its own diagram made it 34 ms.
+- **One core is much worse than no processes** here; part of that is the busy machine (the runs got 0.8 of a processor).
+
+## 6. Rejected
 
 - **A best version for day 6:** 1.9× faster, but 148 lines for 1.3 ms.
 - **Benchee, Credo, Dialyzer:** packages from Hex, or a database of types; `mix format` and the compiler's warnings as
   errors were enough.
 - **`:graph`, new in OTP 29,** for the oracle of day 6: shorter, but eight times slower.
 
-## 6. Tools
+## 7. Tools
 
 - **Everything in one directory:** `elixir/.toolchain/`, 0.2 GB, from ready-made builds in 14 seconds. Nothing was
   written to the home directory.

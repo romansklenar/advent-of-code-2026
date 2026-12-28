@@ -15,7 +15,8 @@ defmodule Aoc.Day10.Best do
   @spec part_two(String.t(), non_neg_integer()) :: Aoc.result(integer())
   def part_two(input, limit \\ Day10.limit()), do: Day10.solve_broadcasts(input, limit, &search/2)
 
-  defp search(group, left) do
+  @doc false
+  def search(group, left) do
     positions = Enum.product(group.sizes)
 
     # As many tables as robots: none for a pair.

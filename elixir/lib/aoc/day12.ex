@@ -7,11 +7,21 @@ defmodule Aoc.Day12 do
   from those of the smaller blocks inside. There is only part one.
   """
 
-  alias Aoc.{Day, Part, Result, Text}
+  alias Aoc.{Day, Parallel, Part, Result, Text}
   alias Aoc.Day12.Best
 
   def day do
-    %Day{number: 12, parts: [%Part{naive: &part_one_naive/1, reference: &part_one/1, best: &Best.part_one/1}]}
+    %Day{
+      number: 12,
+      parts: [
+        %Part{
+          naive: &part_one_naive/1,
+          reference: &part_one/1,
+          best: &Best.part_one/1,
+          parallel: &Parallel.day12_part_one/1
+        }
+      ]
+    }
   end
 
   @workshop ?T
@@ -86,11 +96,11 @@ defmodule Aoc.Day12 do
   @spec part_one(String.t(), non_neg_integer()) :: Aoc.result(non_neg_integer())
   def part_one(input, expansions \\ @expansions), do: solve(input, expansions, &measure/3)
 
-  # The best version differs only in how it measures a block.
+  # The best version differs only in how it measures a block, the parallel one also in the way from room to room.
   @doc false
-  def solve(input, expansions, measure) do
+  def solve(input, expansions, measure, map \\ &Result.map/2) do
     with {:ok, rooms, size} <- parse(input),
-         measure_all = fn names, mode, blocks -> measure_all(names, rooms, mode, &measure.(&1, blocks, size)) end,
+         measure_all = fn names, mode, blocks -> measure_all(names, rooms, mode, map, &measure.(&1, blocks, size)) end,
          [mundane | recursive] = names_by_level(rooms, expansions),
          {:ok, blocks} <- measure_all.(mundane, :mundane, @cells),
          {:ok, %{@workshop => workshop}} <-
@@ -110,11 +120,13 @@ defmodule Aoc.Day12 do
     end)
   end
 
-  # The blocks of one level by name.
-  defp measure_all(names, rooms, mode, measure) do
+  # The blocks of one level by name. `map` gets each diagram by itself, as the parallel version copies what it gets.
+  defp measure_all(names, rooms, mode, map, measure) do
+    diagrams = for name <- names, do: {name, Map.fetch!(rooms[name], mode)}
+
     with {:ok, blocks} <-
-           Result.map(names, fn name ->
-             with {:ok, block} <- measure.(Map.fetch!(rooms[name], mode)), do: {:ok, {name, block}}
+           map.(diagrams, fn {name, diagram} ->
+             with {:ok, block} <- measure.(diagram), do: {:ok, {name, block}}
            end),
          do: {:ok, Map.new(blocks)}
   end

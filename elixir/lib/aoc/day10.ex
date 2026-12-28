@@ -7,7 +7,7 @@ defmodule Aoc.Day10 do
   both parts refuse them as `:unsupported`.
   """
 
-  alias Aoc.{Day, Part, Result, Text}
+  alias Aoc.{Day, Parallel, Part, Result, Text}
   alias Aoc.Day10.Best
 
   def day do
@@ -15,7 +15,12 @@ defmodule Aoc.Day10 do
       number: 10,
       parts: [
         %Part{naive: &part_one_naive/1, reference: &part_one/1},
-        %Part{naive: &part_two_naive/1, reference: &part_two/1, best: &Best.part_two/1}
+        %Part{
+          naive: &part_two_naive/1,
+          reference: &part_two/1,
+          best: &Best.part_two/1,
+          parallel: &Parallel.day10_part_two/1
+        }
       ]
     }
   end
@@ -94,11 +99,12 @@ defmodule Aoc.Day10 do
   def part_two(input, limit \\ @limit), do: solve_broadcasts(input, limit, &search/2)
 
   @doc false
-  # Part two with this `search` for the fewest broadcasts of one group, which the best version replaces.
-  def solve_broadcasts(input, limit, search) do
+  # Part two with this `search` for the fewest broadcasts of one group, which the best version replaces. The parallel one
+  # also replaces the way from group to group.
+  def solve_broadcasts(input, limit, search, reduce \\ &Result.reduce/3) do
     with {:ok, regions} <- parse(input),
          {:ok, groups} <- sheltered_groups(regions),
-         {:ok, {product, _left}} <- Result.reduce(groups, {1, limit}, &multiply_broadcasts(&1, &2, search)),
+         {:ok, {product, _left}} <- reduce.(groups, {1, limit}, &multiply_broadcasts(&1, &2, search)),
          do: {:ok, product}
   end
 

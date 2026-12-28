@@ -1,20 +1,21 @@
 defmodule Aoc.Part do
   @moduledoc """
-  A puzzle part with up to three versions, functions from the input text to `t:Aoc.result/1`.
+  A puzzle part with up to three versions, on two days four, functions from the input text to `t:Aoc.result/1`.
 
   `reference` is what `solve` runs and the "same algorithm" benchmark measures; `naive` is the oracle
-  for the others. `example` names the example (`NN.txt` is 0, `NN-P.txt` is P) that benchmarks use
+  for the others. `parallel` uses several cores and is never compared with other languages. `example` names the example (`NN.txt` is 0, `NN-P.txt` is P) that benchmarks use
   when the real input is missing.
   """
 
   @enforce_keys [:reference]
-  defstruct [:naive, :reference, :best, example: 0]
+  defstruct [:naive, :reference, :best, :parallel, example: 0]
 
   @type version :: (String.t() -> Aoc.result(term()))
   @type t :: %__MODULE__{
           naive: version() | nil,
           reference: version(),
           best: version() | nil,
+          parallel: version() | nil,
           example: non_neg_integer()
         }
 
@@ -24,7 +25,7 @@ defmodule Aoc.Part do
   @doc "The versions that exist, by name."
   @spec versions(t()) :: keyword(version())
   def versions(%__MODULE__{} = part) do
-    for name <- [:naive, :reference, :best], version = Map.fetch!(part, name), do: {name, version}
+    for name <- [:naive, :reference, :best, :parallel], version = Map.fetch!(part, name), do: {name, version}
   end
 
   @doc """

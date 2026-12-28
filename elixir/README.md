@@ -55,6 +55,8 @@ Benchmark one thing after another on a quiet machine and record the load average
   - **reference** (`part_one`): the algorithm every port shares, `../docs/algorithms.md`.
   - **best** (`part_one` in `Aoc.DayNN.Best`, `lib/aoc/dayNN/best.ex`): only where it is at least 1.5× faster than the
     reference on a part that takes over about a millisecond. Otherwise best = reference.
+- Days 10 and 12 also have a **parallel** version (`lib/aoc/parallel.ex`): the best one with its independent pieces on
+  several cores. It is not a fourth candidate for the tables of `../docs/benchmarks.md`, where every language uses one core.
 - Order of a file: `day/0`, constants, naive, reference, helpers, parser.
 - Readability comes before speed; parts well under a millisecond are not tuned.
 - **Errors are values:** `:no_answer`, `:malformed` or `:unsupported` (`t:Aoc.error_kind/0`). A solution never raises on
@@ -70,7 +72,7 @@ Benchmark one thing after another on a quiet machine and record the load average
 - `Map` and `MapSet` in the reference, also where other ports have an array. Their order is not defined: neither a
   result nor the amount of work may depend on it. Up to 32 keys a map happens to iterate in ascending order, which hides
   such a mistake: test with more.
-- Solutions run in one process: no `Task`, no `spawn`, no state left behind (`:ets`, process dictionary).
+- All other solutions run in one process: no `Task`, no `spawn`, no state left behind (`:ets`, process dictionary).
 - `test/aoc/dayNN_test.exs`: the examples, edge cases and random inputs on which the versions must agree. `use
   Aoc.DayCase` adds the accepted answers on the real input, except for naive versions that refuse it, and the same
   random numbers in every run. `assert_agreement` also passes when all versions refuse, so test limits with fixed

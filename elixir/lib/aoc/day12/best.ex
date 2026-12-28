@@ -9,7 +9,8 @@ defmodule Aoc.Day12.Best do
   @spec part_one(String.t(), non_neg_integer()) :: Aoc.result(non_neg_integer())
   def part_one(input, expansions \\ Day12.expansions()), do: Day12.solve(input, expansions, &measure/3)
 
-  defp measure(diagram, blocks, size) do
+  @doc false
+  def measure(diagram, blocks, size) do
     ways = ways(diagram, blocks, size)
     Day12.describe(size, &number(&1, size), &steps_from(&1, ways))
   end
