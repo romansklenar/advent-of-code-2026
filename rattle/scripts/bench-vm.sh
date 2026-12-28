@@ -62,7 +62,8 @@ cold="$repo/go/.cache/cold -runs 21"
     printf 'day %s rust    ' "$day"; $cold sh -c "cd $repo/rust && target/release/$day > /dev/null"
     printf 'day %s go      ' "$day"; $cold sh -c "cd $repo/go && .cache/solve $n > /dev/null"
     printf 'day %s swift   ' "$day"; $cold sh -c "cd $repo/swift && .build/release/solve $n > /dev/null"
-    printf 'day %s ruby    ' "$day"; $cold sh -c "cd $repo/ruby && ruby --yjit -rbundler/setup bin/solve $n > /dev/null"
+    # RUBYOPT, not a flag: Bundler may restart the program as the version that Gemfile.lock pins, without the flags.
+    printf 'day %s ruby    ' "$day"; $cold sh -c "cd $repo/ruby && RUBYOPT=--yjit ruby -rbundler/setup bin/solve $n > /dev/null"
     printf 'day %s rattle  ' "$day"; $cold sh -c "$HOME/aoc/rattle/bazel-bin/day$day/day$day < $HOME/aoc/data/inputs/$day.txt > /dev/null"
   done
   log cold done
