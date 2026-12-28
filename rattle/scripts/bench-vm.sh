@@ -19,7 +19,7 @@ log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 {
   log machine
   nproc; grep -m1 'model name' /proc/cpuinfo; free -g | head -2
-  go version; swift --version 2>&1; java -version 2>&1; /opt/python/bin/python3 -VV; elixir --version; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
+  go version; swift --version 2>&1; java -version 2>&1; /opt/python/bin/python3 -VV; elixir --version; /opt/node/bin/node --version; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
 } > "$out/machine.log" 2>&1
 
 # Warm, in process: each language's own harness.
@@ -50,6 +50,13 @@ python=/opt/python/bin/python3
     for part in "10 2" "12 1"; do taskset -c "0-$((cores - 1))" _build/aoc bench $part parallel; done
   done
   log elixir-parallel done) > "$out/elixir-parallel.log" 2>&1
+# Elm: every version in a Node of its own; the compiler's output, then the same after elm-optimize-level-2. /opt/node is not
+# on the PATH of the other languages.
+node="/opt/node/bin/node --stack-size=4000 --max-old-space-size=2048" # as in elm/Makefile
+(cd "$repo/elm" && export PATH="/opt/node/bin:$PWD/tools/node_modules/.bin:$PATH" &&
+  npm ci --prefix tools --no-audit --no-fund && make build build-o2) > "$out/elm-build.log" 2>&1
+(cd "$repo/elm" && log elm && $node scripts/aoc.js bench --no-naive && log elm done) > "$out/elm.log" 2>&1
+(cd "$repo/elm" && log elm-o2 && AOC_PROGRAM=build/aoc-o2.js $node scripts/aoc.js bench --no-naive && log elm-o2 done) > "$out/elm-o2.log" 2>&1
 (cd "$repo/ruby" && log ruby && bundle exec rake bench && log ruby done) > "$out/ruby.log" 2>&1
 (cd "$repo/ruby" && log spinel && SPINEL="$HOME/spinel/bin/spinel" bundle exec rake spinel:bench && log spinel done) > "$out/spinel.log" 2>&1
 (cd ~/aoc/rattle && log rattle
@@ -73,6 +80,7 @@ cold="$repo/go/.cache/cold -runs 21"
     printf 'day %s python ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=0 $python -m aoc solve $day > /dev/null"
     printf 'day %s pythonjit ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=1 $python -m aoc solve $day > /dev/null"
     printf 'day %s elixir ' "$label"; $cold sh -c "cd $repo/elixir && _build/aoc solve $day > /dev/null"
+    printf 'day %s elm ' "$label"; $cold sh -c "cd $repo/elm && $node scripts/aoc.js solve $day > /dev/null"
   done
   for day in 01 02 03 04 05 06 07 08 09 10 11 12; do
     n=$((10#$day))

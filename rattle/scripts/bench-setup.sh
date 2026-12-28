@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs ON the benchmark VM (Ubuntu 24.04, after vm-setup.sh): installs every language's toolchain
-# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Python 3.15.3, Erlang/OTP 29.2.1 with Elixir 1.20.5, Ruby 4.1.0 (YJIT) with mise, Rust stable
+# at the versions the repo pins: Go 1.27.5, Swift 6.4.2, JDK 25 with Gradle for Kotlin, Python 3.15.3, Erlang/OTP 29.2.1 with Elixir 1.20.5, Node 26.15.1 for Elm, Ruby 4.1.0 (YJIT) with mise, Rust stable
 # (rustup is there already), and Spinel at the commit the Ruby port's CI uses. Writes ~/BENCH-READY or
 # ~/BENCH-FAILED.
 set -euxo pipefail
@@ -20,6 +20,8 @@ OTP_VERSION=29.2.1
 OTP_SHA256=7f2e7c33a3435b7c23f2c79f0b7d4901ae9fe06a63d0b3d7732d7267727bbe17
 ELIXIR_VERSION=1.20.5-otp-29
 ELIXIR_SHA256=f424d6f0bb710a1d4898f2645d8ad6cab3f5eab8d71848c0dda2579d3a8e8a06
+NODE_VERSION=26.15.1
+NODE_SHA256=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
 rm -f ~/BENCH-READY ~/BENCH-FAILED
 trap 'echo "exit $?" > ~/BENCH-FAILED' ERR
 export DEBIAN_FRONTEND=noninteractive
@@ -82,6 +84,14 @@ if [ ! -x /opt/elixir/bin/elixir ]; then
   rm /tmp/elixir.zip
 fi
 PATH="/opt/erlang/bin:$PATH" /opt/elixir/bin/elixir -e ':jit = :erlang.system_info(:emu_flavor); IO.puts(System.version())'
+# Elm: Node here; the compiler comes from npm with bench-vm.sh, at the versions of elm/tools/package-lock.json
+if [ ! -x /opt/node/bin/node ]; then
+  curl -fsSL -o /tmp/node.tgz "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.gz"
+  echo "$NODE_SHA256  /tmp/node.tgz" | sha256sum -c -
+  sudo mkdir -p /opt/node && sudo tar -C /opt/node --strip-components=1 -xzf /tmp/node.tgz
+  rm /tmp/node.tgz
+fi
+/opt/node/bin/node --version
 # Rust (stable, for the Rust port and Ruby's YJIT)
 . ~/.cargo/env
 rustup toolchain install stable --profile minimal
