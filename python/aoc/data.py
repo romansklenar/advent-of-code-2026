@@ -16,8 +16,9 @@ def _directory() -> str:
 
 def _read(path: str) -> str | None:
     try:
-        # newline="" keeps a "\r" as it is: the parsers decide what it means.
-        with open(os.path.join(_directory(), path), encoding="utf-8", newline="") as file:
+        # newline="" keeps a "\r" as it is: the parsers decide what it means. A byte that is not UTF-8 becomes a
+        # character that no puzzle knows, so the parsers refuse it too.
+        with open(os.path.join(_directory(), path), encoding="utf-8", errors="surrogateescape", newline="") as file:
             return file.read()
     except FileNotFoundError:
         return None
@@ -42,5 +43,5 @@ def accepted_answer(day: int, part: int) -> str | None:
     """From `answers.txt` (`NN P answer`), or None when there is none."""
     for line in (_read("answers.txt") or "").split("\n"):
         if line.startswith(f"{day:02} {part} "):
-            return line.split(" ", 2)[2]
+            return line.split(" ", 2)[2].rstrip("\r") or None
     return None

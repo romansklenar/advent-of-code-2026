@@ -32,6 +32,10 @@ class DayTest(unittest.TestCase):
         """Every version gives the same answer or the same kind of error."""
         self._check(parts, text, None, naive_may_refuse=False)
 
+    def outcome(self, part: int, text: str) -> Outcome:
+        """What the reference gives, for tests that count the kinds of outcomes they reach."""
+        return self.day.parts[part - 1].reference.outcome(text)
+
     def _check(
         self, parts: int | tuple[int, ...], text: str, wanted: Outcome | None, *, naive_may_refuse: bool
     ) -> None:
@@ -53,9 +57,12 @@ class DayTest(unittest.TestCase):
         """Every version gives the accepted answer on the real input, or it is a naive one that refuses it.
         Failures show neither the input nor the answers."""
         text = data.real_input(self.day.number)
-        if text is None or data.accepted_answer(self.day.number, 1) is None:
+        answers = {part: data.accepted_answer(self.day.number, part) for part in BOTH}
+        if text is None or not any(answers.values()):
             self.skipTest("no real input or no accepted answers here")
         for number, part in enumerate(self.day.parts, 1):
-            accepted = data.accepted_answer(self.day.number, number)
+            accepted = answers[number]
+            if accepted is None:
+                continue
             for name, outcome in part.outcomes(text).items():
                 self.assertTrue(outcome == accepted, f"part {number} {name}: not the accepted answer")

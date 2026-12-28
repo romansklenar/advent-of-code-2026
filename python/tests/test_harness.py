@@ -4,12 +4,13 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from aoc import bench, data
 from aoc.__main__ import main
 from aoc.errors import AocError, Malformed, NoAnswer, Unsupported
-from aoc.puzzle import DAY_NUMBERS, Day, Part, load_day
+from aoc.puzzle import DAY_NUMBERS, Day, Part, Version, load_day
 from aoc.text import lines_of_words, require_only, to_number, words
 from tests import support
 
@@ -110,6 +111,69 @@ class CommandTest(unittest.TestCase):
         self.assertFalse(self.bench_check(failing(no_answer), failing(no_answer), real=True))
         self.assertTrue(self.bench_check(failing(no_answer), failing(no_answer), real=False))
         self.assertFalse(self.bench_check(failing(KeyError()), failing(KeyError()), real=False))
+
+
+class BenchTest(unittest.TestCase):
+    def measure(self, solve: object, name: str = "reference") -> str:
+        with patch.object(bench, "WARM_UP_ROUND", 0.001), patch.object(bench, "WARM_UP_LIMIT", 0.0):
+            return bench.measure(Version(name, solve), "")  # type: ignore[arg-type]
+
+    def test_a_call_longer_than_the_warm_up(self) -> None:
+        self.assertRegex(
+            self.measure(lambda _: 1), r"^[\d.]+ (ns|µs|ms)  \(first call .*, NOT STEADY, .*JIT o(n|ff)\)$"
+        )
+
+    def test_only_an_answer_is_measured(self) -> None:
+        self.assertEqual(self.measure(failing(Unsupported("x")), "naive"), "refuses this input")
+        for error in (Unsupported("x"), NoAnswer("x"), KeyError("x")):
+            with self.assertRaises(SystemExit):
+                self.measure(failing(error))
+
+    def test_one_process_for_each_version(self) -> None:
+        day = Day(1, Part(naive=lambda _: 1, reference=lambda _: 1))
+        for naive, status, names in ((True, 0, ["naive", "reference"]), (False, 1, ["reference"])):
+            with patch.object(subprocess, "run") as run, redirect_stdout(io.StringIO()):
+                run.return_value.returncode = status
+                self.assertEqual(bench.run([day], naive=naive), status == 0)
+            self.assertEqual([call.args[0][-1] for call in run.call_args_list], names)
+
+
+class DataTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "inputs").mkdir()
+        elsewhere = patch.object(data, "_directory", return_value=directory.name)
+        elsewhere.start()
+        self.addCleanup(elsewhere.stop)
+
+    def solve(self) -> tuple[bool, str]:
+        output = io.StringIO()
+        with redirect_stdout(output):
+            succeeded = main(["solve", "1"])
+        return succeeded, output.getvalue()
+
+    def test_text_is_kept_as_it_is(self) -> None:
+        (self.root / "inputs/01.txt").write_bytes(b"1\r2\r\n\xff")
+        self.assertEqual(data.real_input(1), "1\r2\r\n\udcff")
+        (self.root / "inputs/01.txt").write_bytes(b" \r\n")
+        self.assertIsNone(data.real_input(1))
+        self.assertIsNone(data.real_input(2))
+
+    def test_accepted_answers(self) -> None:
+        (self.root / "answers.txt").write_bytes(b"01 1 a b\r\n01 2 \n11 1 7\n")
+        answers = [data.accepted_answer(*part) for part in ((1, 1), (1, 2), (11, 1), (1, 3))]
+        self.assertEqual(answers, ["a b", None, "7", None])
+
+    def test_solve_compares_with_the_accepted_answers(self) -> None:
+        (self.root / "inputs/01.txt").write_text("1 2 3")
+        for answers, succeeded, marks in (("01 1 6\n01 2 6", True, 2), ("01 1 6\n01 2 7", False, 1), ("", True, 0)):
+            (self.root / "answers.txt").write_text(answers)
+            result, output = self.solve()
+            self.assertEqual((result, output.count("✓")), (succeeded, marks))
+        (self.root / "inputs/01.txt").write_text("1 2")
+        self.assertFalse(self.solve()[0])
 
 
 class RegistryTest(unittest.TestCase):

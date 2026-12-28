@@ -15,8 +15,8 @@ lint:
 	$(PYTHON) -m mypy
 
 format:
-	$(PYTHON) -m ruff check --quiet --output-format concise --fix .
 	$(PYTHON) -m ruff format --quiet .
+	$(PYTHON) -m ruff check --quiet --output-format concise --fix .
 
 ## test: FILTER=day01 runs one day's tests
 test:

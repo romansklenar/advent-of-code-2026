@@ -10,7 +10,7 @@ from time import perf_counter, process_time
 
 from aoc import data
 from aoc.errors import Unsupported
-from aoc.puzzle import Day, Version, same
+from aoc.puzzle import Day, Version, describe, same
 
 SAMPLE = 0.010
 WARM_UP_ROUND = 0.5
@@ -62,12 +62,14 @@ def measure(version: Version, text: str) -> str:
     start = perf_counter()
     outcome = version.outcome(text)
     first_call = perf_counter() - start
-    if isinstance(outcome, Unsupported):
+    if version.name == "naive" and isinstance(outcome, Unsupported):
         return "refuses this input"
+    if not isinstance(outcome, str):
+        raise SystemExit(f"{version.name} has no answer to measure: {describe(outcome)}")
 
     rounds: list[float] = []
     steady = False
-    while not steady and perf_counter() - start < WARM_UP_LIMIT:
+    while not rounds or (not steady and perf_counter() - start < WARM_UP_LIMIT):
         rounds.append(_mean_over(WARM_UP_ROUND, version, text))
         last = rounds[-STEADY_ROUNDS:]
         steady = len(last) == STEADY_ROUNDS and max(last) <= min(last) * (1 + STEADY)

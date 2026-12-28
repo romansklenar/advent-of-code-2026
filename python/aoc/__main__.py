@@ -54,7 +54,7 @@ def solve(days: list[Day]) -> bool:
                 status = f"{outcome}  (no accepted answer)"
             else:
                 status = f"{outcome}  {'✓ accepted' if outcome == accepted else '✗ not the accepted answer'}"
-            succeeded = succeeded and "✗" not in status
+            succeeded = succeeded and isinstance(outcome, str) and accepted in (outcome, None)
             print(f"day {day.number} part {number}: {status}  ({milliseconds:.2f} ms)")
     return succeeded
 
