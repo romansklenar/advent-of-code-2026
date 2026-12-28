@@ -11,6 +11,7 @@ day 12 has only part one.
 | `rust/` | Rust solution (Cargo crate from the fspoettel template). Rules: `rust/AGENTS.md` |
 | `ruby/` | Ruby port, re-solved from scratch, plus Spinel AOT comparison. Rules: `ruby/README.md` |
 | `go/` | Go port, re-solved from scratch (standard library only), plus a PGO and cold-start comparison. Rules: `go/README.md` |
+| `swift/` | Swift port, re-solved from scratch (standard library only, no Foundation). Rules: `swift/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM: same algorithm and best per language (warm), whole-process; scripts in `rattle/scripts/bench-*` |
 | `docs/algorithms.md` | One reference algorithm per day, used by every port since 2026-12-19, for a same-algorithm benchmark |
@@ -26,7 +27,7 @@ gets its own CI job (where its toolchain allows) and an answers check against `d
 - Accepted answers go to `data/answers.txt` (`NN P answer`; the answer is the rest of the line).
   Each language has a test that re-runs every solved part on the real input against this file
   (Rust: `rust/tests/answers.rs`, Ruby: `ruby/test/answers_test.rb`, Go: `TestAcceptedAnswers` in each
-  `go/dayNN/dayNN_test.go`) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
+  `go/dayNN/dayNN_test.go`, Swift: `swift/Tests/AdventOfCodeTests/AnswersTests.swift`) and skips when inputs are missing (CI). Rattle's tests run in Bazel without the
   gitignored inputs, so its check is a script (`rattle/scripts/local.sh`,
   `rattle/scripts/check.sh`) that runs each day on its input and compares on the local machine.
 - Session cookie: `~/.adventofcode.session` (chmod 600, never print it). aoc-cli 0.12.0 lives in
@@ -67,6 +68,18 @@ holds the conventions and commands; the notes are in `go/docs/` (`dayNN.md`, `co
   never a silently wrong value; each part has a naive reference twin checked by
   `internal/aoctest` (except day 11 part one, a plain simulation).
 - Measure one benchmark after another on a quiet machine and record the load average.
+
+## Swift port (`swift/`)
+
+Days 1–12 re-solved from scratch in Swift, standard library only (no Foundation). `swift/README.md`
+holds the conventions and commands; the notes are in `swift/docs/` (`dayNN.md`, `community.md`,
+`lessons.md`).
+
+- Run from `swift/` with Swift 6.4 (on macOS the Command Line Tools are enough); before declaring work
+  done: `make check` (lint, tests, every version agrees). SwiftPM does not build in the Bash sandbox.
+- A solution throws `AoCError` and never traps on an input: overflow and a bad index stop the whole
+  process in Swift, so use the checked `adding`, `subtracting` and `multiplied(by:)`.
+- Parse `utf8`, not `Character`s; measure on a quiet machine and record the load average.
 
 ## Rattle port (`rattle/`)
 

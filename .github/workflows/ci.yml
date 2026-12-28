@@ -101,6 +101,26 @@ jobs:
               run: bundle exec rake spinel:check
 
 
+    swift:
+        runs-on: ubuntu-latest
+        name: Swift
+        container: swift:6.4-noble
+        defaults:
+            run:
+                working-directory: swift
+        steps:
+            - uses: actions/checkout@v7
+            - name: Install make
+              run: apt-get update -q && apt-get install -y -q make
+            - name: swift format lint
+              run: make lint
+            # Unit tests; the accepted answers are skipped here, as the inputs are not committed.
+            - name: swift test
+              run: make test
+            # Every version once (no timing) on the examples: naive == reference == best.
+            - name: bench --check
+              run: make bench-check
+
     go:
         runs-on: ubuntu-latest
         name: Go
