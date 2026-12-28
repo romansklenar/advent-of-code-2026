@@ -69,7 +69,7 @@ for line in (logs / "swift.log").read_text().splitlines():
         put(int(m.group(1)), int(m.group(2)), "Swift", us(m.group(4), m.group(5)),
             best if m.group(3) == "best" else None)
 
-# Kotlin (on the JVM and as a native program) Python (without and with its JIT) and Elixir: their own bench
+# Kotlin (on the JVM and as a native program), Python (without and with its JIT) and Elixir: their own bench
 # commands, one process per version.
 for log, lang in (("kotlin.log", "Kotlin/JVM"), ("kotlin-native.log", "Kotlin/Native"),
                   ("python.log", "Python"), ("python-jit.log", "Python + JIT"), ("elixir.log", "Elixir")):

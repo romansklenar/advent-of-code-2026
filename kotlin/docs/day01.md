@@ -3,8 +3,8 @@
 Solution: [`Day01.kt`](../src/commonMain/kotlin/aoc/day01/Day01.kt) · tests:
 [`Day01Test.kt`](../src/commonTest/kotlin/aoc/day01/Day01Test.kt) · other languages:
 [Rust](../../rust/docs/day01.md), [Go](../../go/docs/day01.md), [Swift](../../swift/docs/day01.md),
-[Python](../../python/docs/day01.md), [Ruby](../../ruby/docs/day01.md),
-[Rattle](../../rattle/docs/day01.md)
+[Python](../../python/docs/day01.md), [Elixir](../../elixir/docs/day01.md),
+[Ruby](../../ruby/docs/day01.md), [Rattle](../../rattle/docs/day01.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

@@ -1,8 +1,9 @@
 # Day 7: Lava Flows (Elixir)
 
 Solution: [`day07.ex`](../lib/aoc/day07.ex) · tests: [`day07_test.exs`](../test/aoc/day07_test.exs) · other languages:
-[Rust](../../rust/docs/day07.md), [Go](../../go/docs/day07.md), [Ruby](../../ruby/docs/day07.md),
-[Rattle](../../rattle/docs/day07.md), [Swift](../../swift/docs/day07.md), [Kotlin](../../kotlin/docs/day07.md)
+[Rust](../../rust/docs/day07.md), [Go](../../go/docs/day07.md), [Swift](../../swift/docs/day07.md),
+[Kotlin](../../kotlin/docs/day07.md), [Python](../../python/docs/day07.md), [Ruby](../../ruby/docs/day07.md),
+[Rattle](../../rattle/docs/day07.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

@@ -1,9 +1,9 @@
 # Day 4: Perilous Pier (Python)
 
 Solution: [`aoc/day04.py`](../aoc/day04.py) · tests: [`tests/test_day04.py`](../tests/test_day04.py) ·
-other languages: [Rust](../../rust/docs/day04.md), [Go](../../go/docs/day04.md),
-[Swift](../../swift/docs/day04.md), [Kotlin](../../kotlin/docs/day04.md),
-[Ruby](../../ruby/docs/day04.md), [Rattle](../../rattle/docs/day04.md)
+other languages: [Rust](../../rust/docs/day04.md), [Go](../../go/docs/day04.md), [Swift](../../swift/docs/day04.md),
+[Kotlin](../../kotlin/docs/day04.md), [Elixir](../../elixir/docs/day04.md), [Ruby](../../ruby/docs/day04.md),
+[Rattle](../../rattle/docs/day04.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

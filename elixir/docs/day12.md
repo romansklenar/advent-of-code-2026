@@ -2,8 +2,8 @@
 
 Solution: [`day12.ex`](../lib/aoc/day12.ex), [`day12/best.ex`](../lib/aoc/day12/best.ex) · tests:
 [`day12_test.exs`](../test/aoc/day12_test.exs) · other languages: [Rust](../../rust/docs/day12.md),
-[Go](../../go/docs/day12.md), [Ruby](../../ruby/docs/day12.md), [Rattle](../../rattle/docs/day12.md),
-[Swift](../../swift/docs/day12.md), [Kotlin](../../kotlin/docs/day12.md)
+[Go](../../go/docs/day12.md), [Swift](../../swift/docs/day12.md), [Kotlin](../../kotlin/docs/day12.md),
+[Python](../../python/docs/day12.md), [Ruby](../../ruby/docs/day12.md), [Rattle](../../rattle/docs/day12.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

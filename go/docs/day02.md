@@ -1,9 +1,9 @@
 # Day 2: Fulminating Farmland (Go)
 
 Solution: [`day02/day02.go`](../day02/day02.go) · tests and benchmarks:
-[`day02/day02_test.go`](../day02/day02_test.go) · other languages:
-[Rust](../../rust/docs/day02.md), [Swift](../../swift/docs/day02.md),
-[Kotlin](../../kotlin/docs/day02.md), [Python](../../python/docs/day02.md),
+[`day02/day02_test.go`](../day02/day02_test.go) · other languages: [Rust](../../rust/docs/day02.md),
+[Swift](../../swift/docs/day02.md), [Kotlin](../../kotlin/docs/day02.md),
+[Python](../../python/docs/day02.md), [Elixir](../../elixir/docs/day02.md),
 [Ruby](../../ruby/docs/day02.md), [Rattle](../../rattle/docs/day02.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.

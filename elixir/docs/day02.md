@@ -1,8 +1,9 @@
 # Day 2: Fulminating Farmland (Elixir)
 
 Solution: [`day02.ex`](../lib/aoc/day02.ex) · tests: [`day02_test.exs`](../test/aoc/day02_test.exs) · other languages:
-[Rust](../../rust/docs/day02.md), [Go](../../go/docs/day02.md), [Ruby](../../ruby/docs/day02.md),
-[Rattle](../../rattle/docs/day02.md), [Swift](../../swift/docs/day02.md), [Kotlin](../../kotlin/docs/day02.md)
+[Rust](../../rust/docs/day02.md), [Go](../../go/docs/day02.md), [Swift](../../swift/docs/day02.md),
+[Kotlin](../../kotlin/docs/day02.md), [Python](../../python/docs/day02.md), [Ruby](../../ruby/docs/day02.md),
+[Rattle](../../rattle/docs/day02.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

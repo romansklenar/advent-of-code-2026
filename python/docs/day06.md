@@ -1,9 +1,9 @@
 # Day 6: Obscured Airfield (Python)
 
 Solution: [`aoc/day06.py`](../aoc/day06.py) · tests: [`tests/test_day06.py`](../tests/test_day06.py) ·
-other languages: [Rust](../../rust/docs/day06.md), [Go](../../go/docs/day06.md),
-[Swift](../../swift/docs/day06.md), [Kotlin](../../kotlin/docs/day06.md),
-[Ruby](../../ruby/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
+other languages: [Rust](../../rust/docs/day06.md), [Go](../../go/docs/day06.md), [Swift](../../swift/docs/day06.md),
+[Kotlin](../../kotlin/docs/day06.md), [Elixir](../../elixir/docs/day06.md), [Ruby](../../ruby/docs/day06.md),
+[Rattle](../../rattle/docs/day06.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
