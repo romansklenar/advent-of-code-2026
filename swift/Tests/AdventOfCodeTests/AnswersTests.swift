@@ -2,9 +2,11 @@ import Testing
 
 @testable import AdventOfCode
 
-/// Every version of every part gives the accepted answer on the real input. Skipped when the
-/// inputs are missing (CI).
-@Test(.enabled(if: Data.input(day: 1) != nil), arguments: allDays.map(\.number))
+private let hasInputsAndAnswers = Data.input(day: 1) != nil && Data.acceptedAnswer(day: 1, part: 1) != nil
+
+/// Every version of every part gives the accepted answer on the real input. Skipped where the inputs
+/// (CI) or the answers (the benchmark VM) are missing.
+@Test(.enabled(if: hasInputsAndAnswers), arguments: allDays.map(\.number))
 func acceptedAnswers(day number: Int) throws {
     let day = allDays[number - 1]
     let input = try #require(Data.input(day: number))

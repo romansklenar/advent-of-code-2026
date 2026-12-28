@@ -57,8 +57,8 @@ position, even if illegible, goes wrong on `?rg`.
   same for a slice and is compiled into our code. Nothing in the source hints at the difference.
 - **`joined()` beats appending to a slice.** `reduce(into: Barcode()) { $0 += $1 }` made part two
   about 1.7× slower than `Barcode(lines.joined())`, which is also simpler.
-- **No character literals for bytes:** `UInt8(ascii: "r")` six times makes `isColour` the ugliest
-  function of the day.
+- **No character literals for bytes:** a set of them is written `Array("roygbv".utf8)`, a single one
+  `UInt8(ascii: "?")`.
 
 ## Measurements
 

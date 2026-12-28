@@ -14,7 +14,6 @@ import AdventOfCode
     import Glibc
 #endif
 
-setvbuf(stdout, nil, _IOLBF, 0)
 let arguments = CommandLine.arguments.dropFirst()
 let checkOnly = arguments.contains("--check")
 let selected = arguments.compactMap { Int($0) }

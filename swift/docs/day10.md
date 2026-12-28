@@ -33,7 +33,7 @@ region needs no border and its rows may differ in length.
 
 - **Naive** (both parts): breadth-first search over the positions of all robots together, on the
   grid itself. The parts differ only in where one instruction can lead. It refuses a region before the
-  search when its compartment sizes multiply to more than 2¹⁷, so it refuses the real input; it is the
+  search when its compartment sizes (each counted as at least 2) multiply to more than 2¹⁷, so it refuses the real input; it is the
   oracle for the example and for small random regions. It shares the parser and the check of the
   compartments with the reference, but not the numbered tiles, tables or estimates.
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md). A flood fill from
