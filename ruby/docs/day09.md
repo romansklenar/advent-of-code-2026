@@ -2,7 +2,9 @@
 
 Solution: [`lib/advent_of_code/day09.rb`](../lib/advent_of_code/day09.rb) ·
 tests: [`test/day09_test.rb`](../test/day09_test.rb) · benchmark: [`bench/day09.rb`](../bench/day09.rb) ·
-Rust version: [`rust/docs/day09.md`](../../rust/docs/day09.md)
+other languages: [Rust](../../rust/docs/day09.md), [Go](../../go/docs/day09.md),
+[Swift](../../swift/docs/day09.md), [Kotlin](../../kotlin/docs/day09.md),
+[Python](../../python/docs/day09.md), [Rattle](../../rattle/docs/day09.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

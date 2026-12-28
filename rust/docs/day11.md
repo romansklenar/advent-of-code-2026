@@ -1,6 +1,9 @@
 # Day 11: Sprawling Warehouse
 
-Solution: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`](../benches/day11.rs)
+Solution: [`src/bin/11.rs`](../src/bin/11.rs) · benchmark: [`benches/day11.rs`](../benches/day11.rs) ·
+other languages: [Go](../../go/docs/day11.md), [Swift](../../swift/docs/day11.md),
+[Kotlin](../../kotlin/docs/day11.md), [Python](../../python/docs/day11.md),
+[Ruby](../../ruby/docs/day11.md), [Rattle](../../rattle/docs/day11.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

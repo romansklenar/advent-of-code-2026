@@ -4,7 +4,8 @@ Solution: [`Day10.kt`](../src/commonMain/kotlin/aoc/day10/Day10.kt), best:
 [`Day10Best.kt`](../src/commonMain/kotlin/aoc/day10/Day10Best.kt) · tests:
 [`Day10Test.kt`](../src/commonTest/kotlin/aoc/day10/Day10Test.kt) · other languages:
 [Rust](../../rust/docs/day10.md), [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md),
-[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
+[Python](../../python/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
+[Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

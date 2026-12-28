@@ -1,6 +1,9 @@
 # Day 10: Icy Expanse
 
-Solution: [`src/bin/10.rs`](../src/bin/10.rs) · benchmark: [`benches/day10.rs`](../benches/day10.rs)
+Solution: [`src/bin/10.rs`](../src/bin/10.rs) · benchmark: [`benches/day10.rs`](../benches/day10.rs) ·
+other languages: [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md),
+[Kotlin](../../kotlin/docs/day10.md), [Python](../../python/docs/day10.md),
+[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
