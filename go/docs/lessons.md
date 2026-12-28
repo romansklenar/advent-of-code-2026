@@ -17,6 +17,9 @@ This page keeps what is specific to Go.
 
 ## 1. Speed: Go between Rust and Ruby, closer to Rust
 
+Measured before the shared reference algorithms of 2026-12-19; current figures:
+[`docs/benchmarks.md`](../../docs/benchmarks.md).
+
 - **Warm, on comparable parts, Go is about 2× slower than Rust** (1.6–4.6×, a few parts at
   parity) and **about 14× faster than Ruby + YJIT** (8× faster than Spinel). Over all 23 parts
   Go's total (21.3 ms) even equals Rust's (22.8 ms), but only because Go uses cheaper algorithms

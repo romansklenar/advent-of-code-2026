@@ -75,8 +75,8 @@ input), and identical compartments were merged (`distinct`, which did nothing on
 are gone for the shared benchmark.
 
 Where the ideas came from: we read the Rust and Ruby notes only after our naive version and a first
-A\* with all pairs had passed the accepted answers. The other ports differ: Rust's heuristic is the
-farthest robot alone (no pair tables), and it keeps a dense array for small states; Ruby builds
+A\* with all pairs had passed the accepted answers. The other ports differ: Rust's best variant uses
+the farthest robot alone (no pair tables) and a dense array for small states; Ruby builds
 pair tables up to 1,024 entries (4,096 under the shared reference).
 
 ### How the optimised part two got there

@@ -54,12 +54,12 @@ are only the general conclusions and references to the days where they showed up
     robot positions: 63.5 s → 0.78 s (IDA*) → 44 ms (A*) → 12.5 ms (A* with an array instead of a
     hash map for small states).
 - **Sometimes the problem only becomes small when you run it backwards.** On day 11 the
-  program, run forwards symbolically, split into up to 2^93 pieces and never finished. Run
-  backwards from the single target value, the set of inputs stayed a sorted list of at most
-  74,860 intervals, and the answer took 1 ms. A short proof (every instruction is one-to-one
+  program, run forwards symbolically, split into exponentially many pieces and never finished. Run
+  backwards from the single target value, the set of inputs stayed a sorted list of a
+  manageable size, and the answer took 1 ms. A short proof (every instruction is one-to-one
   on each of its two half-lines, so at most 2^n preimages) also showed that the answer is
   always finite, which removed a special case.
-- **Summarise what the outside world can see.** On day 12 the map had a side of 19^10 cells.
+- **Summarise what the outside world can see.** On day 12 the map was far too large to build.
   Each block of the recursive map was replaced by its "ports" (border cells a path can pass
   through) and the distances between them, computed level by level from the children's
   summaries. It is exact, and fast only because every block keeps at most one live port per
@@ -86,8 +86,7 @@ are only the general conclusions and references to the days where they showed up
 - **Criterion compares with the last saved run, not with the "original".** On day 9 it reported
   −37 %, because the last run was the rejected FIFO attempt. For an honest comparison:
   `cargo bench --bench dayNN -- --save-baseline before` and then `-- --baseline before`.
-- **Count the work, not just the time.** On day 9 a counter showed 180,000 queue pops for 19,000
-  cells. Most of it was unnecessary work from loading the input. Two small changes (drain the
+- **Count the work, not just the time.** On day 9 a counter showed about ten queue pops per cell. Most of it was unnecessary work from loading the input. Two small changes (drain the
   queue, don't push a finished cell back into it) cut 25 % of the time and 80 % of the memory.
 - **DHAT reveals what a benchmark doesn't see:** repeated vector growth and unnecessary
   allocations. On day 9 peak memory dropped from 1 MB to 0.39 MB.
@@ -196,7 +195,7 @@ input hard-coded, rejected answers noted in comments.
 - **Model the problem, then hand it over.** A canonical form plus a set (day 3: the sorted corners
   of a square) is obviously correct; our counting needed a uniqueness argument. A solver (z3) is
   a fast way to get *an* answer, for example linear equations on day 7 or Manhattan distances on day 6.
-- **…but a solver does not prove uniqueness.** On day 7 the system has rank 790 for 891 unknowns;
+- **…but a solver does not prove uniqueness.** On day 7 the system has fewer independent equations than unknowns;
   z3 returns *some* model, so he looped "solve, ban the point, try again" with a constant that
   fits only his input. Our elimination proves that `X` is determined. On day 8 a closed-form
   `isqrt` beats a new z3 solver per step.

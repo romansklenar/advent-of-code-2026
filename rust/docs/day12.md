@@ -41,9 +41,8 @@ L · R · 3 · n² log n² for the Dijkstra runs.
 every one): no rooms or no path → no answer; text before the first room, an unknown or repeated
 room name, no room `T`, diagrams that are not n × n with one odd n for all → malformed; a block
 passable through a side door, or a distance beyond `u64` → unsupported. Blank lines, surrounding
-whitespace and `\r\n` are ignored. Go additionally requires every mundane diagram to have exactly
-one opening per side, in its middle; the Rattle model refuses a layout only when such an opening
-actually makes a block passable, which is what Rust does too.
+whitespace and `\r\n` are ignored. A layout is refused only when an opening off the middle
+actually makes a block passable, as in every port.
 
 ## Best variant (`best::part_one_best`)
 

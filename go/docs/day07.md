@@ -53,11 +53,11 @@ replaces the occurrence lists (no eager elimination at all), and the fallback is
 big numbers in the timed code, so an overflow is now `ErrUnsupported`, never a silent wrong value
 (the real input never overflows).
 
-**A deliberate difference from Rust.** Because the equations are solved over the rationals, a
+**Midpoints off the grid.** Because the equations are solved over the rationals, a
 "between" whose midpoint is not a grid point still holds as an equation. If another line pins
 that location to integer coordinates, the input contradicts itself and is rejected as malformed
-(`aoc.ErrInput`). Rust instead treats such a midpoint as unknown and goes on. Example: SHOVEL is
-between A (0,0) and B (1,0) and also at 7,7. Rust answers 7,7; Go rejects the input. The
+(`aoc.ErrInput`). Only Rust's best part one treats such a midpoint as unknown and goes on. Example: SHOVEL is
+between A (0,0) and B (1,0) and also at 7,7. Rust's best answers 7,7; Go rejects the input. The
 statement defines "between" as *exactly halfway*, so we read the input as contradictory. Real
 inputs never hit this (both answers agree), and `TestContradictionsAreMalformed` covers it.
 

@@ -56,8 +56,8 @@ Part two gives the same numbers. For comparison: Ruby + YJIT 205 µs, Rust 17 µ
 
 The rejected experiment shows where the rest goes: the map starts small and is re-allocated as it
 grows (17 allocations, 37 kB). A capacity hint removes almost all of it, but the right hint is the
-number of *distinct* IDs, which we do not know in advance. `lines / 4` happens to match our input
-(500 distinct of 2,018); on an input with few distinct IDs it would waste memory, on one with
+number of *distinct* IDs, which we do not know in advance. `lines / 4` happens to suit our input;
+on an input with few distinct IDs it would waste memory, on one with
 only distinct IDs it would still grow. Under 50 µs this is not worth a guess (repo rule: no
 micro-optimising below about a millisecond).
 
@@ -84,4 +84,4 @@ without it).
 Integer range: IDs and the product are `int` (64-bit). The product of three IDs above about
 2 × 10⁶ each could overflow; the real IDs are far smaller, but `product` multiplies with the
 overflow-checked `aoc.Mul` and returns `aoc.ErrOverflow` rather than a wrong answer (Ruby has
-bignums and tests 10¹⁸, Rust uses `u64`).
+bignums and tests 10¹⁸; Rust's best variant uses `u64`).

@@ -20,7 +20,7 @@ Edge cases:
   `Error::NoAnswer`.
 - A password longer than 2^20 letters, or one that reaches beyond position 2^60:
   `Error::Unsupported`.
-- A length of 0 gives an empty password (the Go port answers `NoAnswer` there).
+- A length of 0 gives an empty password (only Go's best variant answers `NoAnswer` there).
 
 ## The Rattle solution
 

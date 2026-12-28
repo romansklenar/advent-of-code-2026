@@ -137,5 +137,5 @@ so the run also hits the test timeout); an off-by-one in `solve` fails five test
 
 Integer range: positions are `int` (64-bit). We accept positions up to 2⁶⁰: then the step N stays
 below 2³¹ and `N(N+1)/2` in the binary search cannot overflow. The real part two
-reaches ≈ 10¹⁴, far below. Larger ones return `ErrUnsupported`; Rust goes up to `u64::MAX` with
-`u128` intermediates.
+reaches ≈ 10¹⁴, far below. Larger ones return `ErrUnsupported`; Rust's best variant goes up
+to `u64::MAX` with `u128` intermediates.

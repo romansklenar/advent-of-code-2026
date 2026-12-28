@@ -31,7 +31,7 @@ Parsing splits each line with `strings.Fields` and checks every fixed word (`acc
 preimage of 2026 lies in `|x| ≤ 2026 + Σ|X|`: the answer is finite.
 
 - **Naive** (`PartTwoNaive`): run the program on every `x` in that window. Exact, but the window is
-  2 × 1.9 · 10¹⁴ wide on our input, so the naive version refuses windows wider than 2 × 10⁷
+  far too wide on our input, so the naive version refuses windows wider than 2 × 10⁷
   (`bound` above 10⁷; `errTooLarge`, wrapping `aoc.ErrUnsupported`). It is the reference on the
   example and on small random programs.
 - **Optimised** (`PartTwo`, `countPreimages`): instead of following inputs, follow *how many inputs
@@ -64,7 +64,7 @@ preimage of 2026 lies in `|x| ≤ 2026 + Σ|X|`: the answer is finite.
 
   This differs from the Rust and Ruby solutions. They go *backwards* from {2026}: the preimage of a
   set of intervals is again a set of intervals, and they sum the lengths at the end. That set
-  ends up with tens of thousands of intervals (Rust docs). Going forwards with counts never has
+  ends up with very many intervals (Rust docs). Going forwards with counts never has
   to list the preimages, only how many land on each value, so the list stays far shorter.
 
 ### Rejected attempts
@@ -73,12 +73,12 @@ Both were measured on the real input with a throwaway test before the span versi
 
 - **Forward pieces of inputs.** Split the integer line into intervals of `x` on which the program
   so far is `acc = ±x + c`, and split again at every guard. Each final piece holds at most one
-  preimage, so there are at least as many pieces as preimages, far too many to list. Measured: 28 pieces
-  after 10 instructions, 4,236 after 50, 1.3 million after 77, even with neighbours merged.
-  Stopped there.
+  preimage, so there are at least as many pieces as preimages, far too many to list. Measured: the
+  number grew exponentially, past a million well before the end, even with neighbours merged. Stopped
+  there.
 - **Backward sets of points.** Start from {2026} and undo each instruction (≤ 2 preimages per
-  value). 1,024 points 35 lines from the end, 5.7 million after 85 lines, 10.5 million after 90
-  (7.8 s so far). There are far too many preimages for a set of points. Intervals (the Rust
+  value). Over ten million points
+  before the start was reached (7.8 s so far). There are far too many preimages for a set of points. Intervals (the Rust
   and Ruby way) or counts (ours) are needed.
 
 ## Best variant
@@ -171,7 +171,5 @@ the agreement check. On the example (CI) both run and must agree. The random tes
 that the brute force never refuses its programs, so that check always compares two versions.
 
 **Integer range.** Plain `int` (64-bit) everywhere, every addition and subtraction checked. On our
-input the largest `|acc|` in part one is 1.9 · 10¹³, the window `bound` and the delta positions stay
-below 1.9 · 10¹⁴, the largest delta count is 6.4 · 10¹³, and the counts
-stay more than four orders of magnitude below 9.2 · 10¹⁸. (The Rust version
+input every value and count stays far below the limit. (The Rust version
 uses `i128` as a safety margin; `i64` would have been enough there too.)

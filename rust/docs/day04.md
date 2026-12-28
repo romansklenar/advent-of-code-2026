@@ -20,9 +20,10 @@ try `p = 1, 2, …` and check each period **class by class** (`fits_by_class`), 
 conflict, which a wrong `p` usually hits within the first classes. The barcode's own length always
 fits. O(n · answer) in the worst case, no scratch memory.
 
-**Contract:** barcodes are words separated by any whitespace, as in Go. Any character other than
+**Contract:** barcodes are words separated by any whitespace (Go, Rattle and Swift read one per
+line). Any character other than
 the six colours and `?` is malformed (`None`). An empty input sums to 0 in part one (the shared
-"empty sum is 0" rule; Go reports no answer there) and has no barcode in part two (`None`).
+"empty sum is 0" rule) and has no barcode in part two (`None`).
 
 **Naive twins** (test oracles): for each `p`, one pass over the barcode with a scratch array of the
 first known colour per class `i % p`.

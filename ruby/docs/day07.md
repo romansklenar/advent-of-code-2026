@@ -128,6 +128,6 @@ offsets would exceed 2⁶³, where Spinel raises and CRuby goes on with Bignums.
 ## Inconsistencies
 
 - The puzzle claims that names are unique; the input does not satisfy that (see Task).
-- Part 1 in Rust treats a midpoint with half coordinates as "unknown"; part 2 in Rust and the
+- Rust's best part 1 treats a midpoint with half coordinates as "unknown"; Rust's reference and the
   whole Ruby solution compute exact fractions. On the real input this does not change the
   result.

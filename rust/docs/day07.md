@@ -33,7 +33,7 @@ missing or not determined, its coordinates are not whole numbers, or a number ov
 Since every line is an equation, a midpoint between grid points that clashes with a direct location,
 or a line referring to itself with a non-zero offset, makes the input contradictory. A coordinate of
 `i64::MIN` can overflow when it is negated during substitution, which also gives `None` (the Go port
-falls back to big integers there).
+reports an overflow there).
 
 ## Reference algorithm (`part_one`, `part_two`)
 
