@@ -1,11 +1,11 @@
 # Day 5: Rhythmic Factory (Ruby)
 
-Solution: [`lib/advent_of_code/day05.rb`](../lib/advent_of_code/day05.rb) ·
-tests: [`test/day05_test.rb`](../test/day05_test.rb) · benchmark: [`bench/day05.rb`](../bench/day05.rb) ·
-other languages: [Rust](../../rust/docs/day05.md), [Go](../../go/docs/day05.md),
+Solution: [`lib/advent_of_code/day05.rb`](../lib/advent_of_code/day05.rb) · tests:
+[`test/day05_test.rb`](../test/day05_test.rb) · benchmark: [`bench/day05.rb`](../bench/day05.rb) · other
+languages: [Rust](../../rust/docs/day05.md), [Go](../../go/docs/day05.md),
 [Swift](../../swift/docs/day05.md), [Kotlin](../../kotlin/docs/day05.md),
 [Python](../../python/docs/day05.md), [Elixir](../../elixir/docs/day05.md),
-[Rattle](../../rattle/docs/day05.md)
+[Elm](../../elm/docs/day05.md), [Rattle](../../rattle/docs/day05.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

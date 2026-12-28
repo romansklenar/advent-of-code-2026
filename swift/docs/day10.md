@@ -5,8 +5,8 @@ Solution: [`Day10.swift`](../Sources/AdventOfCode/Day10/Day10.swift), best:
 [`Day10Tests.swift`](../Tests/AdventOfCodeTests/Day10Tests.swift) · other languages:
 [Rust](../../rust/docs/day10.md), [Go](../../go/docs/day10.md),
 [Kotlin](../../kotlin/docs/day10.md), [Python](../../python/docs/day10.md),
-[Elixir](../../elixir/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
-[Rattle](../../rattle/docs/day10.md)
+[Elixir](../../elixir/docs/day10.md), [Elm](../../elm/docs/day10.md),
+[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

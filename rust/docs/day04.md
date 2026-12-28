@@ -3,8 +3,8 @@
 Solution: [`src/bin/04.rs`](../src/bin/04.rs) · benchmark: [`benches/day04.rs`](../benches/day04.rs) ·
 other languages: [Go](../../go/docs/day04.md), [Swift](../../swift/docs/day04.md),
 [Kotlin](../../kotlin/docs/day04.md), [Python](../../python/docs/day04.md),
-[Elixir](../../elixir/docs/day04.md), [Ruby](../../ruby/docs/day04.md),
-[Rattle](../../rattle/docs/day04.md)
+[Elixir](../../elixir/docs/day04.md), [Elm](../../elm/docs/day04.md),
+[Ruby](../../ruby/docs/day04.md), [Rattle](../../rattle/docs/day04.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -24,8 +24,8 @@ try `p = 1, 2, …` and check each period **class by class** (`fits_by_class`), 
 conflict, which a wrong `p` usually hits within the first classes. The barcode's own length always
 fits. O(n · answer) in the worst case, no scratch memory.
 
-**Contract:** barcodes are words separated by any whitespace (in Ruby too; Go, Rattle, Swift, Kotlin
-and Python read one per line). Any character other than
+**Contract:** barcodes are words separated by any whitespace (in Ruby too; the other
+ports read one per line). Any character other than
 the six colours and `?` is malformed (`None`). An empty input sums to 0 in part one (the shared
 "empty sum is 0" rule) and has no barcode in part two (`None`).
 

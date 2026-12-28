@@ -1,11 +1,11 @@
 # Day 6: Obscured Airfield (Ruby)
 
-Solution: [`lib/advent_of_code/day06.rb`](../lib/advent_of_code/day06.rb) ·
-tests: [`test/day06_test.rb`](../test/day06_test.rb) · benchmark: [`bench/day06.rb`](../bench/day06.rb) ·
-other languages: [Rust](../../rust/docs/day06.md), [Go](../../go/docs/day06.md),
+Solution: [`lib/advent_of_code/day06.rb`](../lib/advent_of_code/day06.rb) · tests:
+[`test/day06_test.rb`](../test/day06_test.rb) · benchmark: [`bench/day06.rb`](../bench/day06.rb) · other
+languages: [Rust](../../rust/docs/day06.md), [Go](../../go/docs/day06.md),
 [Swift](../../swift/docs/day06.md), [Kotlin](../../kotlin/docs/day06.md),
 [Python](../../python/docs/day06.md), [Elixir](../../elixir/docs/day06.md),
-[Rattle](../../rattle/docs/day06.md)
+[Elm](../../elm/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

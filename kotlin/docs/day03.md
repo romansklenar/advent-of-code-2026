@@ -4,7 +4,8 @@ Solution: [`Day03.kt`](../src/commonMain/kotlin/aoc/day03/Day03.kt) · tests:
 [`Day03Test.kt`](../src/commonTest/kotlin/aoc/day03/Day03Test.kt) · other languages:
 [Rust](../../rust/docs/day03.md), [Go](../../go/docs/day03.md), [Swift](../../swift/docs/day03.md),
 [Python](../../python/docs/day03.md), [Elixir](../../elixir/docs/day03.md),
-[Ruby](../../ruby/docs/day03.md), [Rattle](../../rattle/docs/day03.md)
+[Elm](../../elm/docs/day03.md), [Ruby](../../ruby/docs/day03.md),
+[Rattle](../../rattle/docs/day03.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

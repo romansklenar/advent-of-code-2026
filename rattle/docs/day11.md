@@ -3,7 +3,8 @@
 Solution: [`day11/src/main.rt`](../day11/src/main.rt) · other languages:
 [Rust](../../rust/docs/day11.md), [Go](../../go/docs/day11.md), [Swift](../../swift/docs/day11.md),
 [Kotlin](../../kotlin/docs/day11.md), [Python](../../python/docs/day11.md),
-[Elixir](../../elixir/docs/day11.md), [Ruby](../../ruby/docs/day11.md)
+[Elixir](../../elixir/docs/day11.md), [Elm](../../elm/docs/day11.md),
+[Ruby](../../ruby/docs/day11.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

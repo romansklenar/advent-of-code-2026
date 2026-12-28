@@ -1,11 +1,11 @@
 # Day 4: Perilous Pier (Ruby)
 
-Solution: [`lib/advent_of_code/day04.rb`](../lib/advent_of_code/day04.rb) ·
-tests: [`test/day04_test.rb`](../test/day04_test.rb) · benchmark: [`bench/day04.rb`](../bench/day04.rb) ·
-other languages: [Rust](../../rust/docs/day04.md), [Go](../../go/docs/day04.md),
+Solution: [`lib/advent_of_code/day04.rb`](../lib/advent_of_code/day04.rb) · tests:
+[`test/day04_test.rb`](../test/day04_test.rb) · benchmark: [`bench/day04.rb`](../bench/day04.rb) · other
+languages: [Rust](../../rust/docs/day04.md), [Go](../../go/docs/day04.md),
 [Swift](../../swift/docs/day04.md), [Kotlin](../../kotlin/docs/day04.md),
 [Python](../../python/docs/day04.md), [Elixir](../../elixir/docs/day04.md),
-[Rattle](../../rattle/docs/day04.md)
+[Elm](../../elm/docs/day04.md), [Rattle](../../rattle/docs/day04.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

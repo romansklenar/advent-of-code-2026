@@ -4,8 +4,8 @@ Solution: [`Day11.swift`](../Sources/AdventOfCode/Day11/Day11.swift) · tests:
 [`Day11Tests.swift`](../Tests/AdventOfCodeTests/Day11Tests.swift) · other languages:
 [Rust](../../rust/docs/day11.md), [Go](../../go/docs/day11.md),
 [Kotlin](../../kotlin/docs/day11.md), [Python](../../python/docs/day11.md),
-[Elixir](../../elixir/docs/day11.md), [Ruby](../../ruby/docs/day11.md),
-[Rattle](../../rattle/docs/day11.md)
+[Elixir](../../elixir/docs/day11.md), [Elm](../../elm/docs/day11.md),
+[Ruby](../../ruby/docs/day11.md), [Rattle](../../rattle/docs/day11.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

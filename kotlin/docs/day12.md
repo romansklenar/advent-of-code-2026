@@ -5,7 +5,8 @@ Solution: [`Day12.kt`](../src/commonMain/kotlin/aoc/day12/Day12.kt),
 [`Day12Test.kt`](../src/commonTest/kotlin/aoc/day12/Day12Test.kt) · other languages:
 [Rust](../../rust/docs/day12.md), [Go](../../go/docs/day12.md), [Swift](../../swift/docs/day12.md),
 [Python](../../python/docs/day12.md), [Elixir](../../elixir/docs/day12.md),
-[Ruby](../../ruby/docs/day12.md), [Rattle](../../rattle/docs/day12.md)
+[Elm](../../elm/docs/day12.md), [Ruby](../../ruby/docs/day12.md),
+[Rattle](../../rattle/docs/day12.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
