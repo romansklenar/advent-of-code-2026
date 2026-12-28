@@ -27,7 +27,8 @@ func PartOne(input string) (int, error) {
 
 // PartTwo sums the print times of the single closed loop through every trace: propagation with
 // the loop rule, then a depth-first search over copies of the board where it stalls, which stops
-// at the second loop (more than one loop, like none, has no answer).
+// at the second loop (more than one loop, like none, has no answer). A search that copies too many
+// cells is aoc.ErrUnsupported.
 func PartTwo(input string) (int, error) {
 	b, ok, err := parseEdges(input, true)
 	if err != nil {
@@ -36,6 +37,7 @@ func PartTwo(input string) (int, error) {
 	if !ok || b.traces == 0 {
 		return 0, aoc.ErrNoAnswer
 	}
+	budget := searchBudget(searchCells)
 	stack := []*edgeBoard{b}
 	var solution *edgeBoard
 	for len(stack) > 0 {
@@ -52,6 +54,9 @@ func PartTwo(input string) (int, error) {
 			solution = b
 			continue
 		}
+		if err := budget.spend(len(b.blocked)); err != nil {
+			return 0, err
+		}
 		offBoard := b.clone()
 		if offBoard.set(e, off) {
 			stack = append(stack, offBoard)
@@ -64,6 +69,22 @@ func PartTwo(input string) (int, error) {
 		return 0, aoc.ErrNoAnswer
 	}
 	return solution.printTime(), nil
+}
+
+// searchCells is how many cells part two copies for its guesses before it gives up. The search is
+// exponential at worst, and every guess copies the board, so a limit on the guesses alone would
+// not bound the time on a large board.
+const searchCells = 1 << 25
+
+// searchBudget is what is left of it.
+type searchBudget int
+
+func (b *searchBudget) spend(cells int) error {
+	*b -= searchBudget(cells)
+	if *b < 0 {
+		return aoc.Unsupportedf("the search copies more than %d cells", searchCells)
+	}
+	return nil
 }
 
 // The reference: one state per edge between neighbouring cells (unknown, on, off), as in the
@@ -540,7 +561,11 @@ func loop(input string) (int, error) {
 	if b.traces == 0 {
 		return 0, aoc.ErrNoAnswer
 	}
-	found, total := b.search(b.masks, 0, 0)
+	budget := searchBudget(searchCells)
+	found, total, err := b.search(b.masks, 0, 0, &budget)
+	if err != nil {
+		return 0, err
+	}
 	if found != 1 {
 		return 0, aoc.ErrNoAnswer // no loop, or more than one
 	}
@@ -549,14 +574,14 @@ func loop(input string) (int, error) {
 
 // search counts the single-loop completions of masks (stopping at two) and returns the cost of
 // the first one. Each guess works on a copy of the masks.
-func (b *board) search(masks []uint8, found, total int) (int, int) {
+func (b *board) search(masks []uint8, found, total int, budget *searchBudget) (int, int, error) {
 	for {
 		if !b.propagateSweep(masks) {
-			return found, total
+			return found, total, nil
 		}
 		ok, changed := b.forbidShortLoops(masks)
 		if !ok {
-			return found, total
+			return found, total, nil
 		}
 		if !changed {
 			break
@@ -572,14 +597,20 @@ func (b *board) search(masks []uint8, found, total int) (int, int) {
 		if found == 0 {
 			total = b.cost(masks)
 		}
-		return found + 1, total
+		return found + 1, total, nil
 	}
 	for m := masks[best]; m != 0 && found < 2; m &= m - 1 {
+		if err := budget.spend(len(masks)); err != nil {
+			return 0, 0, err
+		}
 		guess := slices.Clone(masks)
 		guess[best] = m & -m
-		found, total = b.search(guess, found, total)
+		var err error
+		if found, total, err = b.search(guess, found, total, budget); err != nil {
+			return 0, 0, err
+		}
 	}
-	return found, total
+	return found, total, nil
 }
 
 // forbidShortLoops follows the chains of forced connections (a direction every remaining shape of

@@ -43,7 +43,10 @@ Ruby and Rattle ports, the reference of the same-algorithm benchmark (`../../doc
   close a loop is allowed only if the loop holds every trace; when a new edge joins two paths whose
   far ends are neighbours, the edge between them is turned off unless closing it would complete
   the loop. Where propagation stalls, a **depth-first search** over copies of the board branches
-  on one unknown edge and stops at the second loop, since only a unique one is an answer. On the
+  on one unknown edge and stops at the second loop, since only a unique one is an answer. Every
+  guess copies the board, so the search gives up (`aoc.ErrUnsupported`, in every version) once it has
+  copied 2²⁵ cells: two 7 × 7 rooms without a loop took 24 s before (2026-12-28), and longer the
+  farther apart they were; now 0.2 s or less. On the
   real input propagation alone fixes every edge and the search never starts.
 - **Naive** (`PartOneNaive`, `PartTwoNaive`): the first Go version reasons about **cells**: each
   cell holds the shapes it may still be as a 6-bit mask, the edge rule against each neighbour is
@@ -61,7 +64,7 @@ inside the board are malformed; contradictions and a non-unique loop have no ans
 
 Complexity: part one O(cells · revisits), where a cell is revisited only when one of its edges
 changed; part two the same plus O(1) per edge turned on, unless the search starts (exponential in
-the worst case: Hamiltonian cycles are NP-complete in general).
+the worst case, hence its limit: Hamiltonian cycles are NP-complete in general).
 
 ## Best variant
 
@@ -129,7 +132,8 @@ in part one and silently accepted blank lines inside the board, so parsing stays
   removing them together is still correct (removing shapes only lengthens chains; a closing edge
   of a shorter chain stays forbidden) and brought it to 8–11 ms.
 
-For comparison (their docs): Rust 268 µs / 313 µs (edge states, a stack, a framed grid; quiet
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust 268 µs / 313 µs (edge states, a stack, a framed grid; quiet
 machine), Ruby + YJIT 6.9 ms / 8.3 ms. Go is ≈ 2–4× behind Rust, measured under a load of 11–17;
 both parts take about a millisecond or less, so we stopped there (repo rule: no micro-optimising
 below about a millisecond).

@@ -257,7 +257,11 @@ func bestSolve(input string, loop bool) (int, error) {
 		}
 		return s.cost(), nil
 	}
-	found, total := s.search(0, 0)
+	budget := searchBudget(searchCells)
+	found, total, err := s.search(0, 0, &budget)
+	if err != nil {
+		return 0, err
+	}
 	if found != 1 {
 		return 0, aoc.ErrNoAnswer
 	}
@@ -266,9 +270,9 @@ func bestSolve(input string, loop bool) (int, error) {
 
 // search is the fallback when propagation stalls (it does not on the real input): guess a shape
 // for an open cell on a copy, counting completions up to two.
-func (s *bestSolver) search(found, total int) (int, int) {
+func (s *bestSolver) search(found, total int, budget *searchBudget) (int, int, error) {
 	if !s.run() {
-		return found, total
+		return found, total, nil
 	}
 	best, bestCount := int32(-1), 7
 	for i, m := range s.masks {
@@ -280,12 +284,18 @@ func (s *bestSolver) search(found, total int) (int, int) {
 		if found == 0 {
 			total = s.cost()
 		}
-		return found + 1, total
+		return found + 1, total, nil
 	}
 	for m := s.masks[best]; m != 0 && found < 2; m &= m - 1 {
+		if err := budget.spend(len(s.masks)); err != nil {
+			return 0, 0, err
+		}
 		t := s.clone()
 		t.set(best, m&-m)
-		found, total = t.search(found, total)
+		var err error
+		if found, total, err = t.search(found, total, budget); err != nil {
+			return 0, 0, err
+		}
 	}
-	return found, total
+	return found, total, nil
 }

@@ -51,6 +51,15 @@ func TestEmptyBoards(t *testing.T) {
 	}
 }
 
+// Two rooms, each with one cell too many of one chessboard colour, have no loop, and it takes the
+// search forever to see that. It must give up soon, however far apart the rooms are.
+func TestHopelessSearchIsUnsupported(t *testing.T) {
+	for _, distance := range []int{2, 10_000} {
+		row := "......." + strings.Repeat("#", distance) + ".......\n"
+		partTwoAll.ExpectErr(t, strings.Repeat(row, 7), aoc.ErrUnsupported)
+	}
+}
+
 func TestTwoSeparateLoopsAreNotOne(t *testing.T) {
 	input := "F7#F7\nLJ#LJ\n"
 	partOneAll.Expect(t, input, 5+7*1001+11*2+13*1002+5*3001+7*4001+11*3002+13*4002)
