@@ -67,7 +67,8 @@ All times here are **provisional**: an Apple M4 Pro with other work running (loa
 - **Twelve authors write the same thing twelve times:** the setup of the tests, the refusal of a large input, the check
   of the characters. The review across all days moved them to `Aoc.DayCase`, `Aoc.Result.check/2` and
   `Aoc.Text.all_bytes?/2`.
-- **Reading others paid off once:** a public solution showed how to halve the work of day 12.
+- **Reading others paid off once:** a public solution showed how to halve the work of day 12. The other ports' references
+  do not have that shortcut, so the row of day 12 does not compare languages alone.
 
 ## 5. Several cores
 

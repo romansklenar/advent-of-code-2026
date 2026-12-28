@@ -60,6 +60,11 @@ Adopted on 2026-12-19.
 - **Day 5's rules:** a multi-digit `[A->B]` replaces left to right without overlaps; `[/0]` and an
   unknown token are malformed.
 
+**One reference takes a shortcut:** on day 12 Elixir counts crossing a block and the step into the next one as one move, so
+its queue holds only the doors to enter by. The other ports queue the facing door as a move of its own (checked in
+their code, 2026-12-28). It halved Elixir's time (231 → 120 ms, provisional), so in that row a part of the difference
+is the algorithm, not the language. Kept on purpose (user decision, 2026-12-28).
+
 ## Contract differences that remain
 
 The algorithms agree; these edges of the contract still differ between the ports:

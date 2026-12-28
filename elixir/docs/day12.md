@@ -68,13 +68,14 @@ rounds, load average 7 to 9 (other work running), so **provisional**:
 | reference | 119–121 ms | 129–137 ms |
 | **best** | **78–82 ms** | 92–95 ms |
 
-How the reference got there, all with the same algorithm:
+How the reference got there:
 
 - about 500 ms at first. A profile (`:tprof`) showed that inserting into `:gb_sets`, with its test for membership, took
   over a third of the time;
 - 228–231 ms without the doors already reached (`Enum.reject/2` in `search/4`), which halved the insertions;
 - 119–121 ms with only the doors through which a block is entered: crossing a block and stepping into the next one is
-  one move. The idea comes from a public solution ([`community.md`](community.md)).
+  one move. The idea comes from a public solution ([`community.md`](community.md)). **No other port's reference does this,**
+  so against them this step is a gain of the algorithm, not of the language.
 
 The steps on the way to the best version were measured against the second of these references (load average 9 to 10):
 
