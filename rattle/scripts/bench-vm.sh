@@ -18,7 +18,7 @@ log() { echo "== $* ($(date -u +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"; }
 {
   log machine
   nproc; grep -m1 'model name' /proc/cpuinfo; free -g | head -2
-  go version; swift --version 2>&1; java -version 2>&1; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
+  go version; swift --version 2>&1; java -version 2>&1; /opt/python/bin/python3 -VV; ruby --yjit -v; rustc --version; "$HOME/spinel/bin/spinel" --version 2>/dev/null || git -C ~/spinel log -1 --format='spinel %h'
 } > "$out/machine.log" 2>&1
 
 # Warm, in process: each language's own harness.
@@ -36,6 +36,10 @@ jvm=(java -cp "build/dist/*" aoc.MainKt)
 native=build/bin/linuxX64/releaseExecutable/aoc.kexe
 (cd "$repo/kotlin" && log kotlin && scripts/bench.sh --no-naive "${jvm[@]}" -- && log kotlin done) > "$out/kotlin.log" 2>&1
 (cd "$repo/kotlin" && log kotlin-native && scripts/bench.sh --no-naive "$native" -- && log kotlin-native done) > "$out/kotlin-native.log" 2>&1
+# Python: every version in a process of its own too, the same interpreter without and with its JIT.
+python=/opt/python/bin/python3
+(cd "$repo/python" && log python && PYTHON_JIT=0 $python -m aoc bench --no-naive && log python done) > "$out/python.log" 2>&1
+(cd "$repo/python" && log python-jit && PYTHON_JIT=1 $python -m aoc bench --no-naive && log python-jit done) > "$out/python-jit.log" 2>&1
 (cd "$repo/ruby" && log ruby && bundle exec rake bench && log ruby done) > "$out/ruby.log" 2>&1
 (cd "$repo/ruby" && log spinel && SPINEL="$HOME/spinel/bin/spinel" bundle exec rake spinel:bench && log spinel done) > "$out/spinel.log" 2>&1
 (cd ~/aoc/rattle && log rattle
@@ -56,6 +60,8 @@ cold="$repo/go/.cache/cold -runs 21"
     printf 'day %s kotlin  ' "$label"; $cold sh -c "cd $repo/kotlin && java -cp 'build/dist/*' aoc.MainKt solve $day > /dev/null"
     printf 'day %s kotlinaot ' "$label"; $cold sh -c "cd $repo/kotlin && java -XX:AOTCache=build/aoc.aot -cp 'build/dist/*' aoc.MainKt solve $day > /dev/null"
     printf 'day %s kotlinnative ' "$label"; $cold sh -c "cd $repo/kotlin && $native solve $day > /dev/null"
+    printf 'day %s python ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=0 $python -m aoc solve $day > /dev/null"
+    printf 'day %s pythonjit ' "$label"; $cold sh -c "cd $repo/python && PYTHON_JIT=1 $python -m aoc solve $day > /dev/null"
   done
   for day in 01 02 03 04 05 06 07 08 09 10 11 12; do
     n=$((10#$day))
