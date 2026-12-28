@@ -144,7 +144,8 @@ larger, 1.30–1.41 ms against 0.17–0.18 ms: measuring a floor as a block of c
 over 4k² doorway nodes instead of a BFS over k² cells, and that is most of the work at that size.
 Both stay well within the other ports' range.
 
-For comparison (their docs): Rust 7.7 ms, Ruby + YJIT 158 ms optimised and 152 ms fast (sequential
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust 7.7 ms, Ruby + YJIT 158 ms optimised and 152 ms fast (sequential
 re-measurement), Ruby naive 670 ms.
 
 The first naive version counted the components in `sideDoor` with two maps per block; it took

@@ -148,7 +148,8 @@ Before the cap, the naive part two on the many-robot region alone was killed by 
 after 15 minutes (the string-keyed map had grown so large that the kernel was busy managing
 memory). Rust's naive BFS with `Vec<u16>` keys needed about a minute.
 
-For comparison (their docs): Rust part one 17.9 µs, part two 12.5 ms (A\*), naive BFS 63.5 s;
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust part one 17.9 µs, part two 12.5 ms (A\*), naive BFS 63.5 s;
 Ruby + YJIT part one 1.03 ms, part two 79.7 ms (71.7 ms `_fast`). Our part one is ten times slower
 than Rust's. Probably the main reason (not measured separately) is that `compartments` also builds
 the transition tables that only part two needs. Under the 1 ms rule we did not split it. (Rust's

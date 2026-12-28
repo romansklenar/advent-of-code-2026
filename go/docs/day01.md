@@ -52,7 +52,9 @@ load average ≈ 7 (other sessions running, so provisional):
 | **optimised:** map + keep the best three | **46 µs** | 37.5 kB | 17 |
 | rejected: map pre-sized with `make(map[int]int, lines/4)` | 35 µs | 18.5 kB | 4 |
 
-Part two gives the same numbers. For comparison: Ruby + YJIT 205 µs, Rust 17 µs (their docs).
+Part two gives the same numbers. 
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Ruby + YJIT 205 µs, Rust 17 µs.
 
 The rejected experiment shows where the rest goes: the map starts small and is re-allocated as it
 grows (17 allocations, 37 kB). A capacity hint removes almost all of it, but the right hint is the

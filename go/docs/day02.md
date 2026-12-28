@@ -84,8 +84,8 @@ shorter and says why the answer is what it is.
 The first optimised version reused the naive parser (`[]byte` copy of the program, 1 allocation):
 3.4 µs / 3.0 µs (part one / two) in the same run where the naive versions took 4.4 / 12.5 µs (load
 ≈ 6). Reading the string through the byte table instead removed the allocation and most of the
-time. For comparison: Rust 0.85 µs / 0.84 µs, Ruby + YJIT 9.9 µs / 1.45 µs (final versions, their
-docs).
+time. For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust 0.85 µs / 0.84 µs, Ruby + YJIT 9.9 µs / 1.45 µs.
 
 After the shared contract, old and new test binaries run alternately on 2026-12-19 (`-bench
 /optimised -count 3`, two rounds), load average 14 falling to 4 while other agents worked, so

@@ -84,8 +84,8 @@ while other agents worked, so **provisional**: part one 71–79 µs (93–96 µs
 unchanged. Splitting on `\n` and trimming each line is cheaper than `FieldsSeq`'s whitespace
 scan for the many short barcodes of part one; part two pays the trim on every line before joining.
 
-For comparison: Rust ≈ 44–56 µs / 24.7 µs, Ruby + YJIT 1.20 ms / 0.30 ms (final), 542 µs / 170 µs
-(its `_fast` variants), from their docs.
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust ≈ 44–56 µs / 24.7 µs, Ruby + YJIT 1.20 ms / 0.30 ms, 542 µs / 170 µs (its `_fast` variants).
 
 ## Profiling
 

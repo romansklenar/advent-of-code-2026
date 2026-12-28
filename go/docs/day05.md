@@ -98,7 +98,8 @@ first version of the digit reader used `aoc.Mul`/`aoc.Add` per digit (a division
 grow from one element: 0.83 ms and 262 kB; a bound check against `math.MaxInt` and the queue
 pre-sized to 10,000 again gave the numbers above.
 
-For comparison (their docs, also measured under load): Rust part one 0.93 µs, part two 311 µs;
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust part one 0.93 µs, part two 311 µs;
 Ruby + YJIT 14.2 µs and 1.76 ms. Part two in Go and Rust run the same bitmap search at the same
 speed; the remaining part-one gap is Go's `map[int]struct{}` against Rust's bitmap + Fx hash. We
 stopped there: part one is far below a millisecond (repo rule: no micro-optimising there).

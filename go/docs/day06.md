@@ -83,7 +83,9 @@ the embedding is all the work.
 
 The rejected row is about 20 % faster, but an ID of 10¹² would allocate a terabyte; the map keeps
 any ID valid (the Rust solution falls back to a hash map for sparse IDs, we stay with one
-version). For comparison: Rust 42 µs / 55 µs, Ruby + YJIT 622 µs / 754 µs (their docs). Rust
+version). 
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust 42 µs / 55 µs, Ruby + YJIT 622 µs / 754 µs. That Rust version, now its best variant,
 parses bytes by hand into an array indexed by ID; most of our remaining time is the ID map and
 `strings.FieldsSeq`/`strconv.Atoi`, and the part is already well under a millisecond.
 

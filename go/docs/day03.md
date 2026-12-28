@@ -29,8 +29,7 @@ found in O(1). It counts the `#` first, so the tree list is allocated once.
   `PartTwo` with the map height.
 - **Part two, naive** (`PartTwoNaive`): every ordered pair of trees `p → q` as a side, the other
   two corners are `p` and `q` moved by the side turned by 90° (`(dc, −dr)`), looked up in a
-  `map[point]bool`. Each square is found once per side, so divide by 4. O(T²) map lookups, here
-  1.77 million pairs.
+  `map[point]bool`. Each square is found once per side, so divide by 4. O(T²) map lookups.
 - **Part two, optimised** (`PartTwo`): every square has exactly one side `p → q` with `dc > 0` and
   `dr ≥ 0` whose square lies on the turned side, so each square is counted once without the
   division. For a tree `p` only the trees `q` whose other corners stay on the map are visited:
@@ -66,7 +65,8 @@ Steps and rejected attempts:
 - Part two over all pairs `q` after `p` with a bounds-checked `tree(r, c)` lookup: 1.77 ms (load
   ≈ 8). Restricting `q` to the rows and columns whose corners stay on the map: 1.11 ms (load ≈ 12).
   These are two separate runs (the naive version went from 18 to 37 ms between them), so the
-  size of the gain is uncertain; the final table above puts the optimised version at ≈ 1 ms.
+  size of the gain is uncertain; the table above puts this version (binary search) at ≈ 1 ms, and
+  the prefix count below brought it to 0.40 ms.
 - The first parser appended to each row's column list and to the tree list: 644 allocations,
   134 kB. Counting the trees first: 6 allocations, 59 kB; part one 115–170 µs → 55–160 µs in an
   interleaved A/B run (load 12–20, very noisy), part two within noise.
@@ -86,8 +86,8 @@ Steps and rejected attempts:
 - Not tried: bit masks per row, column and diagonal with popcount (the final Rust version,
   0.3 ms there). Worth it only if part two had to go well below a millisecond.
 
-For comparison: Rust 18.8 µs / 313 µs, Ruby + YJIT 435 µs / 8.41 ms (final), 185 µs / 4.56 ms
-(its `_fast` variants), from their docs.
+For comparison, from their docs of 2026-12-13, before the shared references (current numbers: `docs/benchmarks.md`): 
+Rust 18.8 µs / 313 µs, Ruby + YJIT 435 µs / 8.41 ms, 185 µs / 4.56 ms (its `_fast` variants).
 
 ## Profiling
 
