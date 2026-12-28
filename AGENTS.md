@@ -18,7 +18,8 @@ day 12 has only part one.
 | `.github/workflows/ci.yml` | One job per language (each with its own `working-directory`), plus Ruby's Spinel job; Rattle has none (a hosted runner cannot bootstrap its compiler) |
 
 A new language goes into its own top-level directory, reads `../data/`, never copies inputs, and
-gets its own CI job (where its toolchain allows) and an answers check against `data/answers.txt`.
+gets its own CI job (where its toolchain allows) and an answers check against `data/answers.txt`. The whole
+process, with a brief for agents, validation and benchmarking: `docs/adding-a-language.md`.
 
 ## Rules for every language
 

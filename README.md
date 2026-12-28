@@ -102,6 +102,7 @@ keeps up on the days that compute and falls behind on the days that mostly read 
 | Benchmark tables | [`docs/benchmarks.md`](docs/benchmarks.md) (same algorithm and best per language, on one machine) |
 | Comparison with community solutions | [`ruby/docs/community.md`](ruby/docs/community.md), [`go/docs/community.md`](go/docs/community.md), [`swift/docs/community.md`](swift/docs/community.md), [`rust/docs/lessons.md`](rust/docs/lessons.md) §6 (a human Rust expert) |
 | Rules for contributors and agents | [`AGENTS.md`](AGENTS.md) |
+| How to add another language, step by step | [`docs/adding-a-language.md`](docs/adding-a-language.md) |
 
 ## Caveats
 
