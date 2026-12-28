@@ -4,6 +4,7 @@ import Day01Test
 import Day02Test
 import Day03Test
 import Day04Test
+import Day05Test
 import Day06Test
 import Day07Test
 import Day09Test
@@ -29,6 +30,7 @@ all =
     , ( "day02", Day02Test.suite )
     , ( "day03", Day03Test.suite )
     , ( "day04", Day04Test.suite )
+    , ( "day05", Day05Test.suite )
     , ( "day06", Day06Test.suite )
     , ( "day07", Day07Test.suite )
     , ( "day09", Day09Test.suite )
