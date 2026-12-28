@@ -1,6 +1,7 @@
 module AllTests exposing (Examples, all)
 
 import Day01Test
+import Day03Test
 import Day07Test
 import Day09Test
 import Day11Test
@@ -21,6 +22,7 @@ all : List ( String, Examples -> Test )
 all =
     [ ( "harness", \_ -> HarnessTest.suite )
     , ( "day01", Day01Test.suite )
+    , ( "day03", Day03Test.suite )
     , ( "day07", Day07Test.suite )
     , ( "day09", Day09Test.suite )
     , ( "day11", Day11Test.suite )
