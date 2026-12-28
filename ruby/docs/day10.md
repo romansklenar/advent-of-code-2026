@@ -117,6 +117,12 @@ many rooms, 150 random regions against an independent oracle (a plain breadth-fi
 grid coordinates that knows nothing about rooms or estimates), and 50 random multi-region inputs
 where all versions agree.
 
+## Parallel variant
+
+`part_two_parallel` (`lib/advent_of_code/parallel.rb`) solves each region in a Ractor of its own:
+on 4 or more cores 1.5–1.6× faster than the best variant (139 → 87 ms on the VM, 2026-12-28), capped
+by the largest region; CRuby only. Details: [`lessons.md`](lessons.md), section 9.
+
 ## Spinel
 
 Compiles unchanged and gives CRuby's answers on the real input and the example (2026-12-12, before

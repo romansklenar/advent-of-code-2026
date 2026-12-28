@@ -2,6 +2,7 @@
 
 require "active_support/core_ext/object/blank"
 require_relative "advent_of_code/unsupported"
+require_relative "advent_of_code/parallel"
 
 # Shared plumbing for the Ruby solutions: where the puzzle data lives and how to find a day.
 #
@@ -40,9 +41,10 @@ module AdventOfCode
   # The versions of one part a day has: `part_one` (the shared reference algorithm, timed by the
   # same-algorithm benchmark) and, where the day has them, `part_one_naive` (an independent,
   # simpler cross-check, the test oracle) and `part_one_best` (the port's fastest solution, timed
-  # by the best-per-language benchmark; without one, the reference is the best).
+  # by the best-per-language benchmark; without one, the reference is the best), and on days 10
+  # and 12 `part_one_parallel` (Ractors, CRuby only: advent_of_code/parallel.rb).
   def versions(solution, method)
-    [method, :"#{method}_naive", :"#{method}_best"].select { |name| solution.respond_to?(name) }
+    [method, :"#{method}_naive", :"#{method}_best", :"#{method}_parallel"].select { |name| solution.respond_to?(name) }
   end
 
   def padded(day) = format("%02d", day)

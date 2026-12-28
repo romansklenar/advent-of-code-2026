@@ -53,7 +53,8 @@ task default: :test
 def write_spinel_entry(number, solution)
   day = AdventOfCode.padded(number)
   reports = AdventOfCode.parts(solution).flat_map do |part, method|
-    AdventOfCode.versions(solution, method).map do |name|
+    # Not the Ractor variants: Spinel has no Ractors.
+    (AdventOfCode.versions(solution, method) - [:"#{method}_parallel"]).map do |name|
       variant = name == method ? "optimised" : name.to_s.delete_prefix("#{method}_")
       %(AdventOfCode::Runner.report("part #{part} #{variant}") { AdventOfCode::Day#{day}.#{name}(input) })
     end

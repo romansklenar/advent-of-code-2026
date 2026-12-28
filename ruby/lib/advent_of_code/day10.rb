@@ -40,10 +40,12 @@ module AdventOfCode
     # The fewest moves of every region (the block computes them from its rooms) multiplied
     # together; nil when a region has no answer or there is no region at all.
     def product(input)
-      regions = input.delete("\r").split(/\n[ \t]*\n/).map(&:split).reject(&:empty?)
-      answers = regions.map { |rows| yield rooms(rows) }
+      answers = regions(input).map { |rows| yield rooms(rows) }
       answers.reduce { |product, moves| product * moves } unless answers.include?(nil)
     end
+
+    # The regions of the input, each as its rows.
+    def regions(input) = input.delete("\r").split(/\n[ \t]*\n/).map(&:split).reject(&:empty?)
 
     def sheltered?(rooms) = rooms.all? { |room| room.distances[0] }
 

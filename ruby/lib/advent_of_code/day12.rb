@@ -40,18 +40,22 @@ module AdventOfCode
     def part_one(input, expansions = EXPANSIONS)
       rooms = parse(input)
       top = expansions + 2
-      doors = {}
+      matrices = {}
       needed(rooms, top).each_with_index do |names, level|
         next if level.zero? # cells, not rooms
 
-        below = doors
-        doors = names.to_h do |name|
-          room = rooms[name]
-          plan = level == 1 ? room.shape.map { |row| row.chars.map { CELLS[it] } } : blocks(room.template, below)
-          [name, Block.new(plan).doors]
-        end
+        matrices = doors(rooms, names, level, matrices)
       end
-      doors.fetch(START)[LEFT][RIGHT]
+      matrices.fetch(START)[LEFT][RIGHT]
+    end
+
+    # The door matrices of the rooms `names` at `level`, from those of the level below.
+    def doors(rooms, names, level, below)
+      names.to_h do |name|
+        room = rooms[name]
+        plan = level == 1 ? room.shape.map { |row| row.chars.map { CELLS[it] } } : blocks(room.template, below)
+        [name, Block.new(plan).doors]
+      end
     end
 
     # The door matrices of the rooms a template names, as a grid.

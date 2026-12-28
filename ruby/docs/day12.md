@@ -84,6 +84,12 @@ eight (also with CRLF and extra blank lines), the real input with 0 expansions, 
 malformed input, and 150 random schematics (`Random.new(2026)`) that must match the brute force
 unless the model refuses them, with both outcomes occurring often.
 
+## Parallel variant
+
+`part_one_parallel` (`lib/advent_of_code/parallel.rb`) splits every level's rooms among Ractors: on
+8 or more cores 3.9× faster than the reference (356 → 91 ms on the VM, 2026-12-28); CRuby only.
+Details: [`lessons.md`](lessons.md), section 9.
+
 ## Spinel
 
 `rake 'spinel:check[12]'` passed on 2026-12-12, on the removed port-summary version; again on the
