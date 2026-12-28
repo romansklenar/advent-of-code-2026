@@ -7,7 +7,7 @@ defmodule Aoc.Day12.Best do
   alias Aoc.Day12
 
   @spec part_one(String.t(), non_neg_integer()) :: Aoc.result(non_neg_integer())
-  def part_one(input, expansions \\ 8), do: Day12.solve(input, expansions, &measure/3)
+  def part_one(input, expansions \\ Day12.expansions()), do: Day12.solve(input, expansions, &measure/3)
 
   defp measure(diagram, blocks, size) do
     ways = ways(diagram, blocks, size)

@@ -1,7 +1,5 @@
 defmodule Aoc.Day12Test do
-  use ExUnit.Case, async: true
-
-  import Aoc.Assertions
+  use Aoc.DayCase, async: true, day: Aoc.Day12
 
   alias Aoc.{Data, Day12, Part}
 
@@ -9,10 +7,6 @@ defmodule Aoc.Day12Test do
   @closed ["###", "###", "###"]
   # Crossed from west to east only.
   @corridor ["###", "...", "###"]
-
-  setup_all do
-    %{day: Day12.day()}
-  end
 
   # The part with another number of expansions.
   defp expanded(expansions) do
@@ -127,6 +121,7 @@ defmodule Aoc.Day12Test do
           schematic([{"T", names, ["#.#", ". .", "#.#"]}]),
           schematic([{"T", names, ["#.#", "...", "#."]}]),
           schematic([{"T", names, ["#.#", "..."]}]),
+          schematic([{"T", ["T"], [".", "."]}]),
           schematic([{"T", ["TT", "TT"], ["..", ".."]}]),
           schematic([{"T", names, @open}, {"a", ["a"], ["."]}]),
           String.replace(good, "Room", "room"),
@@ -140,8 +135,6 @@ defmodule Aoc.Day12Test do
   end
 
   test "random schematics: an answer is never wrong" do
-    :rand.seed(:exsss, 1)
-
     outcomes =
       for {size, expansions, count} <- [{3, 0, 300}, {3, 1, 200}, {3, 2, 60}, {5, 0, 200}, {5, 1, 30}],
           _ <- 1..count do
@@ -160,7 +153,6 @@ defmodule Aoc.Day12Test do
 
   # Up to 32 keys a map happens to iterate in ascending order.
   test "random schematics of more than 32 rooms" do
-    :rand.seed(:exsss, 1)
     names = Enum.map([?T | Enum.to_list(?a..?z) ++ Enum.to_list(?0..?9)], &<<&1>>)
 
     outcomes =
@@ -182,10 +174,6 @@ defmodule Aoc.Day12Test do
       # Not `==` in an assertion, as a failure would print the answer.
       if Day12.part_one(input, 0) != naive or Day12.Best.part_one(input, 0) != naive, do: flunk("the versions disagree")
     end
-  end
-
-  test "accepted answer", %{day: day} do
-    assert_accepted_answers(day)
   end
 
   # Mostly inside the model: walls and the closed room `#` on the border, except in the middle of a side.

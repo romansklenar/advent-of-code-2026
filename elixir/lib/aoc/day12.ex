@@ -8,14 +8,21 @@ defmodule Aoc.Day12 do
   """
 
   alias Aoc.{Day, Part, Result, Text}
+  alias Aoc.Day12.Best
 
   def day do
-    %Day{number: 12, parts: [%Part{naive: &part_one_naive/1, reference: &part_one/1, best: &Aoc.Day12.Best.part_one/1}]}
+    %Day{number: 12, parts: [%Part{naive: &part_one_naive/1, reference: &part_one/1, best: &Best.part_one/1}]}
   end
 
   @workshop ?T
+
   @expansions 8
-  @most_cells_to_draw 500_000
+
+  @doc false
+  def expansions, do: @expansions
+
+  # The most cells the naive version draws.
+  @naive_limit 500_000
 
   # From each side of a block, the other sides it leads to, with the steps between the two doors.
   # A cell is the smallest block: its four doors are the cell itself.
@@ -32,13 +39,10 @@ defmodule Aoc.Day12 do
   @doc "Draws the whole map and searches it from the left column, unless it is too large."
   @spec part_one_naive(String.t(), non_neg_integer()) :: Aoc.result(non_neg_integer())
   def part_one_naive(input, expansions \\ @expansions) do
-    with {:ok, rooms, size} <- parse(input) do
-      width = Integer.pow(size, expansions + 2)
-
-      if width * width > @most_cells_to_draw,
-        do: {:error, :unsupported},
-        else: rooms |> draw(size, expansions) |> cross(width)
-    end
+    with {:ok, rooms, size} <- parse(input),
+         width = Integer.pow(size, expansions + 2),
+         :ok <- Result.check(width * width <= @naive_limit, :unsupported),
+         do: rooms |> draw(size, expansions) |> cross(width)
   end
 
   defp draw(rooms, size, expansions) do
@@ -182,13 +186,13 @@ defmodule Aoc.Day12 do
     end
   end
 
-  # Through the block to its other doors, or one step to the block next door.
-  defp exits({row, column, side} = door, diagram, blocks) do
-    block = blocks[diagram[{row, column}]]
-    inside = for {other, steps} <- Map.get(block, side, []), do: {{row, column, other}, steps}
-
-    {next_row, next_column, _} = facing = facing(door)
-    if is_map_key(diagram, {next_row, next_column}), do: [{facing, 1} | inside], else: inside
+  # Through the block and on into the one next door, so that the queue holds only doors to enter by. A door on the
+  # border leads no further.
+  defp exits({row, column, side}, diagram, blocks) do
+    for {other, steps} <- Map.get(blocks[diagram[{row, column}]], side, []) do
+      {next_row, next_column, _} = next = facing({row, column, other})
+      if is_map_key(diagram, {next_row, next_column}), do: {next, steps + 1}, else: {{row, column, other}, steps}
+    end
   end
 
   defp facing({row, column, :north}), do: {row - 1, column, :south}

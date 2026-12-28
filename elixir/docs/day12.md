@@ -40,7 +40,7 @@ Rust, Go, Swift, Kotlin and Rattle refuse it.
   contains on a level are measured.
 - **The check:** four doors describe a block only if no other opening on its border leads to one more opening there. A
   search from each such opening finds out, as in Kotlin; most other ports use a union-find. Dead ends are fine.
-- **Best:** the same blocks and the same check (`describe/3`), about 2.8 times faster, with three changes to the
+- **Best:** the same blocks and the same check (`describe/3`), about 1.5 times faster, with three changes to the
   searches. The ways between the doors of a block are listed once for all of them; two doors that face each other are
   one, named by a number; and a plain list of doors to visit replaces the priority queue. A door goes on the list again
   when a shorter way to it turns up.
@@ -61,29 +61,29 @@ worse bound (doors × ways between them), which a hostile schematic might approa
 ## Measurements
 
 One warm call on the real input, parsing included. Elixir 1.20, Erlang/OTP 29, Apple M4 Pro, versions in turns, two
-rounds, load average about 6 (other agents working), so **provisional**. Three earlier rounds at a load of about 10,
-half of them not steady, gave 253–288 ms and 92–96 ms.
+rounds, load average 7 to 9 (other work running), so **provisional**:
 
 | Version | Time | First call |
 |---|---|---|
-| reference | 228–229 ms | 242–252 ms |
-| **best** | **82–83 ms** | 93–98 ms |
+| reference | 119–121 ms | 129–137 ms |
+| **best** | **78–82 ms** | 92–95 ms |
 
-A profile (`:tprof`, time per function) of the first reference, which took about 500 ms in one run that was not steady,
-showed that inserting into `:gb_sets`, with its test for membership, took over a third of the time. Leaving out the
-doors already reached (`Enum.reject/2` in `search/4`) halved the insertions: about 238 ms at a load of 13 to 16.
+How the reference got there, all with the same algorithm:
 
-The steps on the way to the best version, two rounds in turns with a prototype of it, load average 9 to 10, before a
-small change to the shared parser:
+- about 500 ms at first. A profile (`:tprof`) showed that inserting into `:gb_sets`, with its test for membership, took
+  over a third of the time;
+- 228–231 ms without the doors already reached (`Enum.reject/2` in `search/4`), which halved the insertions;
+- 119–121 ms with only the doors through which a block is entered: crossing a block and stepping into the next one is
+  one move. The idea comes from a public solution ([`community.md`](community.md)).
+
+The steps on the way to the best version were measured against the second of these references (load average 9 to 10):
 
 | Variant | Time |
 |---|---|
-| the reference with a list in place of the priority queue, nothing else | 158–160 ms |
-| and facing doors as one, still named by tuples | 108–125 ms |
-| and the ways listed once, still named by tuples | 135–161 ms |
+| a list in place of the priority queue, nothing else | 158–160 ms |
+| and facing doors as one, still named by tuples | 108–125 ms (one of two runs not steady) |
+| and the ways listed once, still named by tuples | 135–161 ms (one of two runs not steady) |
 | **and the ways listed once, doors named by numbers** | **87 ms** |
-
-In the second and third row the higher number comes from a run that did not become steady.
 
 ## Rejected attempts
 
