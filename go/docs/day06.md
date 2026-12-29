@@ -4,7 +4,8 @@ Solution: [`day06/day06.go`](../day06/day06.go) · tests and benchmarks:
 [`day06/day06_test.go`](../day06/day06_test.go) · other languages: [Rust](../../rust/docs/day06.md),
 [Swift](../../swift/docs/day06.md), [Kotlin](../../kotlin/docs/day06.md),
 [Python](../../python/docs/day06.md), [Elixir](../../elixir/docs/day06.md),
-[Ruby](../../ruby/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
+[Elm](../../elm/docs/day06.md), [Ruby](../../ruby/docs/day06.md),
+[Rattle](../../rattle/docs/day06.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

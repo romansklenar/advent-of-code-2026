@@ -1,11 +1,11 @@
 # Day 2: Fulminating Farmland (Ruby)
 
-Solution: [`lib/advent_of_code/day02.rb`](../lib/advent_of_code/day02.rb) ·
-tests: [`test/day02_test.rb`](../test/day02_test.rb) · benchmark: [`bench/day02.rb`](../bench/day02.rb) ·
-other languages: [Rust](../../rust/docs/day02.md), [Go](../../go/docs/day02.md),
+Solution: [`lib/advent_of_code/day02.rb`](../lib/advent_of_code/day02.rb) · tests:
+[`test/day02_test.rb`](../test/day02_test.rb) · benchmark: [`bench/day02.rb`](../bench/day02.rb) · other
+languages: [Rust](../../rust/docs/day02.md), [Go](../../go/docs/day02.md),
 [Swift](../../swift/docs/day02.md), [Kotlin](../../kotlin/docs/day02.md),
 [Python](../../python/docs/day02.md), [Elixir](../../elixir/docs/day02.md),
-[Rattle](../../rattle/docs/day02.md)
+[Elm](../../elm/docs/day02.md), [Rattle](../../rattle/docs/day02.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

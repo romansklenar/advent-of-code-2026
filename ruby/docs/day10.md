@@ -1,11 +1,11 @@
 # Day 10: Icy Expanse (Ruby)
 
-Solution: [`lib/advent_of_code/day10.rb`](../lib/advent_of_code/day10.rb) ·
-tests: [`test/day10_test.rb`](../test/day10_test.rb) · benchmark: [`bench/day10.rb`](../bench/day10.rb) ·
-other languages: [Rust](../../rust/docs/day10.md), [Go](../../go/docs/day10.md),
+Solution: [`lib/advent_of_code/day10.rb`](../lib/advent_of_code/day10.rb) · tests:
+[`test/day10_test.rb`](../test/day10_test.rb) · benchmark: [`bench/day10.rb`](../bench/day10.rb) · other
+languages: [Rust](../../rust/docs/day10.md), [Go](../../go/docs/day10.md),
 [Swift](../../swift/docs/day10.md), [Kotlin](../../kotlin/docs/day10.md),
 [Python](../../python/docs/day10.md), [Elixir](../../elixir/docs/day10.md),
-[Rattle](../../rattle/docs/day10.md)
+[Elm](../../elm/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -43,8 +43,8 @@ search from all shelters).
   digit *i* is robot *i*'s tile), with the fewest known moves in a Hash. The estimate is the larger
   of the farthest robot's distance and the hardest pair: the exact fewest broadcasts that shelter
   two robots together, from a table built by a backwards breadth-first search (`Pair`) for every
-  pair of rooms whose sizes multiply to at most 4,096 (`PAIRED`). Both never overshoot and change
-  by at most one per broadcast, so the first sheltered position taken from the queue is optimal.
+  pair of rooms whose sizes multiply to at most 4,096 (`PAIRED`). Both never overshoot, and a
+  broadcast lowers them by at most one, so the first sheltered position taken from the queue is optimal.
   The queue is an Array of buckets by moves made + estimate, each bucket a stack. A pair that can
   never be sheltered together prunes the position (nil at the start).
 

@@ -1,11 +1,11 @@
 # Day 9: Peaceful Parlor (Ruby)
 
-Solution: [`lib/advent_of_code/day09.rb`](../lib/advent_of_code/day09.rb) ·
-tests: [`test/day09_test.rb`](../test/day09_test.rb) · benchmark: [`bench/day09.rb`](../bench/day09.rb) ·
-other languages: [Rust](../../rust/docs/day09.md), [Go](../../go/docs/day09.md),
+Solution: [`lib/advent_of_code/day09.rb`](../lib/advent_of_code/day09.rb) · tests:
+[`test/day09_test.rb`](../test/day09_test.rb) · benchmark: [`bench/day09.rb`](../bench/day09.rb) · other
+languages: [Rust](../../rust/docs/day09.md), [Go](../../go/docs/day09.md),
 [Swift](../../swift/docs/day09.md), [Kotlin](../../kotlin/docs/day09.md),
 [Python](../../python/docs/day09.md), [Elixir](../../elixir/docs/day09.md),
-[Rattle](../../rattle/docs/day09.md)
+[Elm](../../elm/docs/day09.md), [Rattle](../../rattle/docs/day09.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

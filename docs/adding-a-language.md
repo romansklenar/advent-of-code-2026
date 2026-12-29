@@ -189,6 +189,10 @@ What the reviews added in the Elixir port: a best version that refused what the 
 memory but not time; and gaps that the agreement check hides, as all versions share the parser. So test limits and allowed
 characters with fixed answers. Measure a shared helper on the days with many lines, not only on day 1.
 
+What the reviews added in the Elm port: a limit that did not count the most expensive steps, so an input of 43 kB took
+11 s; and tests that a broken limit passed, as only lowered limits were tried. Removing a best version can take away the
+only oracle of a test, which then compares the reference with itself and always passes: look for it.
+
 ## 6. Benchmarking
 
 **While developing (Mac):** compare versions only with each other, alternately, with the load average noted. Look at a
@@ -211,7 +215,9 @@ profile before optimising. Repository numbers from the Mac are marked provisiona
    puzzle texts never go there.
    Delete the old port directories in `~/bench` first (keep `data/`), and run `bundle install` in `ruby/`.
 6. Wait until the one-minute load is below 1, then start `bench-vm.sh` detached with `nohup`. It took 33 minutes for six
-   columns. Poll for `~/bench-results/DONE`.
+   columns and 57 for thirteen. Start it with `setsid … < /dev/null &`, or the `ssh` call hangs. Poll for
+   `~/bench-results/DONE`, and copy the logs while it runs: `gcloud` may log the owner out at any time, and then nobody
+   can reach the VM before it deletes itself.
 7. Download the logs, run `bench-table.py`, look for errors in the logs, and compare the other languages with the
    previous run: totals should agree within a few per cent.
 8. Delete the VM with `--delete-disks=all` and list instances and disks to confirm.
@@ -270,8 +276,6 @@ and state the warm-up, run each version in a process of its own, and print the f
 ## 10. State on 2026-12-28
 
 - Rust, Go, Ruby (with Spinel), Rattle, Swift and Kotlin (JVM and native) are complete (Rattle has no CI job).
-- Python and Elixir are complete too, but not measured on the VM yet.
-- Elm follows, in a worktree of its own. Suggestion: one common VM run for all three when it is finished: one consistent
-  table for a third of the price.
+- Python, Elixir and Elm are complete too, all nine measured in one run on 2026-12-29 (about two hours of the VM).
 - A VM run costs money (n2-standard-32: about 1.7 USD per hour, list price): tell the user the price when asking.
 - Known leftover: the VM image is out of date (section 6).

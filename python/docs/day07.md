@@ -1,9 +1,9 @@
 # Day 7: Lava Flows (Python)
 
-Solution: [`aoc/day07.py`](../aoc/day07.py) · tests: [`tests/test_day07.py`](../tests/test_day07.py) ·
-other languages: [Rust](../../rust/docs/day07.md), [Go](../../go/docs/day07.md), [Swift](../../swift/docs/day07.md),
-[Kotlin](../../kotlin/docs/day07.md), [Elixir](../../elixir/docs/day07.md), [Ruby](../../ruby/docs/day07.md),
-[Rattle](../../rattle/docs/day07.md)
+Solution: [`aoc/day07.py`](../aoc/day07.py) · tests: [`tests/test_day07.py`](../tests/test_day07.py) · other
+languages: [Rust](../../rust/docs/day07.md), [Go](../../go/docs/day07.md), [Swift](../../swift/docs/day07.md),
+[Kotlin](../../kotlin/docs/day07.md), [Elixir](../../elixir/docs/day07.md), [Elm](../../elm/docs/day07.md),
+[Ruby](../../ruby/docs/day07.md), [Rattle](../../rattle/docs/day07.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

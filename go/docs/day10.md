@@ -4,7 +4,8 @@ Solution: [`day10/day10.go`](../day10/day10.go) · tests and benchmarks:
 [`day10/day10_test.go`](../day10/day10_test.go) · other languages: [Rust](../../rust/docs/day10.md),
 [Swift](../../swift/docs/day10.md), [Kotlin](../../kotlin/docs/day10.md),
 [Python](../../python/docs/day10.md), [Elixir](../../elixir/docs/day10.md),
-[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
+[Elm](../../elm/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
+[Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -60,7 +61,7 @@ their shelter sets at once.
   - **Heuristic:** the maximum of exact distances of sub-problems: every robot alone, and every
     pair of robots whose joint table has at most 4,096 entries (`pairLimit`), each from a backward
     BFS; a sub-problem that can never finish prunes the state. A sub-problem can never need more
-    broadcasts than the whole, and one broadcast changes its distance by at most 1, so the
+    broadcasts than the whole, and one broadcast lowers its distance by at most 1, so the
     heuristic is admissible and consistent: the first goal state taken from the queue is optimal,
     and A\* also terminates (with `ErrNoAnswer`) when no solution exists.
   - **Goal test:** h = 0 exactly when every robot is home, so the goal test is f = g on the popped

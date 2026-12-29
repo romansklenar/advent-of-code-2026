@@ -3,8 +3,8 @@
 Solution: [`src/bin/06.rs`](../src/bin/06.rs) · benchmark: [`benches/day06.rs`](../benches/day06.rs) ·
 other languages: [Go](../../go/docs/day06.md), [Swift](../../swift/docs/day06.md),
 [Kotlin](../../kotlin/docs/day06.md), [Python](../../python/docs/day06.md),
-[Elixir](../../elixir/docs/day06.md), [Ruby](../../ruby/docs/day06.md),
-[Rattle](../../rattle/docs/day06.md)
+[Elixir](../../elixir/docs/day06.md), [Elm](../../elm/docs/day06.md),
+[Ruby](../../ruby/docs/day06.md), [Rattle](../../rattle/docs/day06.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 

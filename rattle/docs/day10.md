@@ -3,7 +3,8 @@
 Solution: [`day10/src/main.rt`](../day10/src/main.rt) · other languages:
 [Rust](../../rust/docs/day10.md), [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md),
 [Kotlin](../../kotlin/docs/day10.md), [Python](../../python/docs/day10.md),
-[Elixir](../../elixir/docs/day10.md), [Ruby](../../ruby/docs/day10.md)
+[Elixir](../../elixir/docs/day10.md), [Elm](../../elm/docs/day10.md),
+[Ruby](../../ruby/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -46,7 +47,7 @@ the solution runs A*:
   robots whose compartment sizes multiply to at most 4096 (`PAIR_LIMIT`; a larger table costs more
   than the search it saves). Each table comes from a backwards BFS from the sheltered positions; a
   robot alone is paired with an always-sheltered one-cell compartment, so one function builds both.
-  One move changes each term by at most one, so the maximum is consistent, and it is 0 only when
+  One move lowers each term by at most one, so the maximum is consistent, and it is 0 only when
   every robot is sheltered.
 - Joint states are packed into a `u64`, one bit field per robot. The open list is a bucket queue
   indexed by f = g + h whose entries carry g, so a pop needs no heuristic; the best g of each state

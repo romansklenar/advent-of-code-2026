@@ -1,0 +1,4 @@
+/.toolchain/
+/build/
+elm-stuff/
+node_modules/

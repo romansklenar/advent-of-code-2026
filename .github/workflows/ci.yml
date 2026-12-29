@@ -225,3 +225,30 @@ jobs:
             # Every version once (no timing) on the examples: naive == reference == best.
             - name: bench --check
               run: make bench-check
+
+    elm:
+        runs-on: ubuntu-latest
+        name: Elm
+        defaults:
+            run:
+                working-directory: elm
+        steps:
+            - uses: actions/checkout@v7
+            - name: Set up Node (the version of elm/mise.toml)
+              uses: actions/setup-node@v7
+              with:
+                node-version: 26.15.1
+            - name: Elm, elm-format and elm-optimize-level-2 (elm/tools/package-lock.json)
+              run: |
+                npm ci --prefix tools --no-audit --no-fund
+                echo "$PWD/tools/node_modules/.bin" >> "$GITHUB_PATH"
+            - name: elm-format
+              run: make lint
+            # Unit tests; the accepted answers are skipped here, as the inputs are not committed.
+            - name: tests
+              run: make test
+            # Every version once (no timing) on the examples: naive == reference == best.
+            - name: bench --check, also of the second build
+              run: |
+                make bench-check
+                make build-o2 bench-check AOC_PROGRAM=build/aoc-o2.js

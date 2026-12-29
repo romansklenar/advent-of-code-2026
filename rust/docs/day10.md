@@ -3,8 +3,8 @@
 Solution: [`src/bin/10.rs`](../src/bin/10.rs) · benchmark: [`benches/day10.rs`](../benches/day10.rs) ·
 other languages: [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md),
 [Kotlin](../../kotlin/docs/day10.md), [Python](../../python/docs/day10.md),
-[Elixir](../../elixir/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
-[Rattle](../../rattle/docs/day10.md)
+[Elixir](../../elixir/docs/day10.md), [Elm](../../elm/docs/day10.md),
+[Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
@@ -49,7 +49,7 @@ sum of each robot's distance to its nearest shelter.
 more than 64 bits is unsupported; plain shifts and masks, allowed for this day by the reference
 decision). The heuristic (`Heuristic`) is the maximum of exact sub-problem distances, every robot
 alone and every pair whose compartment sizes multiply to at most 4096, each from a backward BFS
-(`pair_distances`). Each term changes by at most one per broadcast, so the maximum is consistent
+(`pair_distances`). A broadcast lowers each term by at most one, so the maximum is consistent
 and the first goal popped is optimal; a position from which a term can never finish is pruned.
 The queue is one stack per `f`; the cheapest cost per state is in a std `HashMap`.
 

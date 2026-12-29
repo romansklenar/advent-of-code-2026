@@ -3,7 +3,8 @@
 Solution: [`aoc/day10.py`](../aoc/day10.py), best: [`aoc/day10_best.py`](../aoc/day10_best.py) · tests:
 [`tests/test_day10.py`](../tests/test_day10.py) · other languages: [Rust](../../rust/docs/day10.md),
 [Go](../../go/docs/day10.md), [Swift](../../swift/docs/day10.md), [Kotlin](../../kotlin/docs/day10.md),
-[Elixir](../../elixir/docs/day10.md), [Ruby](../../ruby/docs/day10.md), [Rattle](../../rattle/docs/day10.md)
+[Elixir](../../elixir/docs/day10.md), [Elm](../../elm/docs/day10.md), [Ruby](../../ruby/docs/day10.md),
+[Rattle](../../rattle/docs/day10.md)
 
 > We do not copy the puzzle text or input here (AoC does not allow it); this is in our own words.
 
