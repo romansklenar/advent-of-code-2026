@@ -100,8 +100,8 @@ The algorithms agree; these edges of the contract still differ between the ports
   per level). The real inputs stay below all of them.
 - **Day 4:** whitespace inside a line separates barcodes in Rust and Ruby, and is malformed in Go,
   Rattle, Swift, Kotlin, Python, Elixir and Elm.
-- **Day 8:** a password that ends beyond position 2⁶⁰ (in Go also an empty one) is unsupported except in Ruby, Python and Elixir; in Elm already
-  one beyond 2⁵³ − 1.
+- **Day 8:** a password that ends beyond position 2⁶⁰ (in Go also an empty one) is unsupported except in Ruby, Python
+  and Elixir; in Elm already one beyond 2⁵³ − 1.
 - **Day 8 seeds:** Go, Swift, Kotlin, Python, Elixir and Elm accept upper case, Ruby any word characters, Rust and Rattle only
   lower case. Go also reads a line without a blank after the colon (`Seed:abc`), which Elixir refuses.
 - **Day 9:** in part two Swift and Kotlin refuse a board without a search when a chessboard check rules a loop out
@@ -121,6 +121,8 @@ The algorithms agree; these edges of the contract still differ between the ports
 - **Day 5 part one:** these refuse to collect more than a million values: Kotlin and Elixir (all of them
   together), Python (after one press).
 - **Day 6 IDs:** Swift, Kotlin, Python, Elixir and Elm accept a sign (`+7`), Go and Rust do not.
+- **Day 6 anchors:** Swift refuses anchors whose coordinates overflow, Kotlin and Elm do not check. The anchors are constants
+  of the puzzle, so no input can show the difference, only a test with other anchors.
 - **Day 12 overflow:** Rust and Rattle count in `u64`, Go, Swift and Kotlin in signed 64 bits, Ruby, Python and
   Elixir exactly, Elm up to 2⁵³ − 1. Kotlin and Elm
   refuse only an answer beyond the range, the others also a detour on the way.
@@ -129,4 +131,5 @@ The algorithms agree; these edges of the contract still differ between the ports
   carriage return and form feed are skipped.
 - **Parsers:** Rust's day 9 still panics on an empty or ragged board and on an unknown tile.
 - **Best variants** keep their own, older contracts (documented per day); they are not part of the
-  same-algorithm comparison.
+  same-algorithm comparison. So Rust's best gives 0 for an empty input on day 3 and in part two of day 4, where its
+  reference has no answer.
