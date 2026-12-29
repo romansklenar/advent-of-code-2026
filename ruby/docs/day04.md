@@ -54,6 +54,21 @@ an array holding the colour of each class).
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | 15.25 ms | 3.12 ms | 1.07 ms |
+| 2 | 243.14 ms | 695.0 µs | 430.6 µs |
+
+Against the naive version the reference is 4.9× and 350× faster, the best variant 14× and 565×.
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, YJIT, benchmark-ips, real input, 2026-12-09, load average 5–6, so preliminary; part 1
 then still had the `tally` dedup. Without it (the shared reference) part 1 went 1.2 → 1.7 ms, part
 2 0.31 → 0.32 ms (our own warm loop, load average 3.4–4.2).

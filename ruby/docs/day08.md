@@ -53,6 +53,23 @@ its independent check.
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | 8.2 µs | 19.4 µs | 5.8 µs |
+| 2 | 7.4 µs | 51.9 µs | 7.4 µs |
+
+The naive version beats the reference here: the reference walks the shared algorithm's binary
+search, the price of one algorithm across languages (see below); the best variant is 1.4× faster
+than the naive one in part 1 and level with it in part 2.
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Before the shared reference, per-letter tracing with `Integer.sqrt` took about 3 µs for part 1 and
 4 µs for part 2; with the binary search 11 and 27 µs (our own warm loop, load average 3.4–4.2,
 provisional): the price of one algorithm across languages.

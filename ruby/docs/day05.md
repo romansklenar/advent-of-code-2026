@@ -57,6 +57,21 @@ to reject the same input), so the random test really checks one against the othe
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | 2.09 ms | 30.8 µs | 27.4 µs |
+| 2 | 63.37 ms | 7.15 ms | 3.66 ms |
+
+Against the naive version the reference is 68× and 8.9× faster, the best variant 76× and 17×.
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, YJIT, benchmark-ips, real input, 2026-12-09, load average ~5–6, so preliminary. These
 predate the shared reference; with `gsub` for every replacement part 2 takes about 4.3 ms (part 1
 0.020 ms, our own warm loop, load average 3.4–4.2).

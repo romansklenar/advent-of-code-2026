@@ -39,6 +39,21 @@ readability on 2026-12-12, see below.
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | 1.37 ms | 483.4 µs | – |
+| 2 | 1.37 ms | 489.1 µs | – |
+
+The reference is 2.8× faster than the naive version in both parts, as on the Mac (2.85×).
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, YJIT on, benchmark-ips, real input, 2026-12-09, other agents running (preliminary).
 
 | Version | Time | |

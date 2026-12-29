@@ -70,6 +70,22 @@ double per step), so A\* is the simplest version that does.
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best | parallel (Ractors) |
+|---|---|---|---|---|
+| 1 | 2.33 ms | 2.00 ms | – | – |
+| 2 | 3.47 s | 164.16 ms | 142.31 ms | 90.75 ms |
+
+The reference is 1.2× faster than the naive version in part 1 and 21× in part 2; the best variant
+gains another 1.15×, and the Ractors 1.6× over the best ([`lessons.md`](lessons.md), section 9).
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, YJIT, real input, 2026-12-12, load average 7.5–9, so provisional. These predate the
 shared reference; the reference took part 1 1.0 → 1.0 ms and part 2 79 → 86 ms (our own warm
 loop, load average 3.4–4.2, 2026-12-19).

@@ -71,6 +71,22 @@ accepted answers as cross-checks, not as first versions.
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | 684.63 ms | 14.37 ms | – |
+| 2 | 24.58 ms | 17.01 ms | – |
+
+The reference is 48× faster than the naive version in part 1 and 1.45× in part 2 (on the Mac 42× and
+1.5×).
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, `rake 'bench[9]'`, real input, 2026-12-09 on a busy machine, so preliminary:
 
 | Function | YJIT | without YJIT (`YJIT=0`) |

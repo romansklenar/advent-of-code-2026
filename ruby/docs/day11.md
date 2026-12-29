@@ -52,6 +52,21 @@ at most two pieces (`preimage_pieces`); the pieces are sorted and touching ones 
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best |
+|---|---|---|---|
+| 1 | – | 208.8 µs | – |
+| 2 | 190.62 ms | 956.8 µs | – |
+
+Part 2's reference is 199× faster than the naive version; part 1 has no naive twin.
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 Ruby 4.0.10, YJIT, benchmark-ips (`rake 'bench[11]'`), real input, 2026-12-12, load average 7–19,
 so provisional.
 

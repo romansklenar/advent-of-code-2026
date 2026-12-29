@@ -52,6 +52,21 @@ every floor cell of the left column) is the oracle, for a few expansions.
 
 ## Measurements
 
+Current code: Ruby 4.1.0 + YJIT, `rake bench` (benchmark-ips), real input, on the shared benchmark
+VM of [`../../docs/benchmarks.md`](../../docs/benchmarks.md) (x86-64, 32 vCPU), 2026-12-29, load
+average 1.0. Absolute times there are about twice those on the Mac below; compare ratios across
+machines.
+
+| Part | naive | reference | best | parallel (Ractors) |
+|---|---|---|---|---|
+| 1 | – | 357.03 ms | – | 89.73 ms |
+
+There is no naive twin; the Ractors are 4.0× faster than the reference ([`lessons.md`](lessons.md),
+section 9).
+
+**History.** Everything below was measured on the Mac (Apple M4 Pro) with Ruby 4.0.10, partly under
+load, and mostly compares development steps and variants that are no longer in the code.
+
 The reference, our own warm loop under CRuby + YJIT, 2026-12-19, load average 3.4–4.2, so
 provisional: 200–235 ms (the port summaries: 164 ms). The heap and the edge loop take about half
 the time, the union-find check about a quarter.
