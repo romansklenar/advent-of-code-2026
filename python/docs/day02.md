@@ -63,6 +63,16 @@ The versions share only the parser, which the tests with fixed answers and error
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 126.52 µs | 116.75 µs |
+| two | **reference** | 9.51 µs | 11.92 µs |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=2`, one run. Python 3.15, JIT off, Apple M4 Pro,
 load average 8.0 to 8.1 (other work running), so **provisional**:
 

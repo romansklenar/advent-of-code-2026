@@ -62,6 +62,16 @@ Cost of both: levels × rooms × three searches over 4n² doors, each with a hea
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 432.52 ms | 400.95 ms |
+| one | best | 97.75 ms | 95.27 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included. Python 3.15, JIT off, Apple M4 Pro, versions in turns, three rounds,
 load average 6.2 to 7.0 (other agents working), so **provisional**:
 

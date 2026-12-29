@@ -57,6 +57,17 @@ instructions. Everything outside the rows counts as crystal, so a region needs n
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 2.79 ms | 2.77 ms |
+| two | **reference** | 870.32 ms | 872.64 ms |
+| two | best | 302.69 ms | 318.63 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call, parsing included, `bench --one`. Python 3.15, JIT off, Apple M4 Pro, load average 8 to 11 (other work
 running), so **provisional**. Part two ran in turns, and most of its runs did not become steady within 20 s:
 

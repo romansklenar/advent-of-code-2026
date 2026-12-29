@@ -40,6 +40,16 @@ The parts differ only in the key that ranks an ID: `(-count, id)` or `(count, id
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 410.74 µs | 345.03 µs |
+| two | **reference** | 407.72 µs | 341.59 µs |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=1`, one run. Python 3.15, JIT off, Apple M4 Pro,
 load average 5.9 to 6.1 (other work running), so **provisional**:
 

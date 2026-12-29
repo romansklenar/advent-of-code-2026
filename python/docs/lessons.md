@@ -5,15 +5,25 @@ a clean context: first its own solution, only then the other ports' docs, never 
 and one readability review. Details are in `dayNN.md`; public solutions compared with ours in
 [`community.md`](community.md); lessons of the other ports: [Rust](../../rust/docs/lessons.md),
 [Go](../../go/docs/lessons.md), [Ruby](../../ruby/docs/lessons.md), [Rattle](../../rattle/docs/lessons.md),
-[Swift](../../swift/docs/lessons.md), [Kotlin](../../kotlin/docs/lessons.md).
-
-**All numbers here are provisional:** an Apple M4 Pro that did other work at the same time (load average 5 to 14). The
-comparison with the other languages waits for the common run on the benchmark VM.
+[Swift](../../swift/docs/lessons.md), [Kotlin](../../kotlin/docs/lessons.md),
+[Elixir](../../elixir/docs/lessons.md), [Elm](../../elm/docs/lessons.md).
 
 ## 1. Speed
 
-- **Days 10 and 12 are most of the time,** as in every port: about 450 and 220 ms of roughly 740 ms for all 23
-  references. Sixteen parts take less than 5 ms.
+From the run of all languages on one quiet x86-64 VM on 2026-12-29 ([`benchmarks.md`](../../docs/benchmarks.md)), all 23
+parts, warm:
+
+| | Python | Python + JIT | Ruby + YJIT | Elixir | Go |
+|---|---|---|---|---|---|
+| same algorithm | **1,459 ms** | **1,413 ms** | 606 ms | 763 ms | 85 ms |
+| best per language | **498 ms** | **502 ms** | 561 ms | 390 ms | 47 ms |
+
+- **With the same algorithm Python is 2.4 times slower than Ruby with YJIT** and 17 times slower than Go. Most of the
+  distance to Ruby is one part: day 10 part two takes 870 ms, 5.3 times longer. On days 1, 6 and 12 the two are close.
+- **With its best versions Python passes Ruby in total,** although only days 9, 10 and 12 have one: they save 961 ms. On
+  day 9 whole-board integers beat Ruby's 14.4 and 17.0 ms with 2.0 and 8.7 ms, on day 12 flat lists its 357 with 98 ms.
+- **Days 10 and 12 are 89 % of the time** of the references. Eleven of the 23 parts take less than 5 ms, eight of them less than
+  half a millisecond.
 - **Work done in C is cheap, a step of the interpreter is not.** `Counter`, `str.translate`, sets and slices beat
   written-out loops. An object per step costs most: on day 11 a `NamedTuple` for each change made part two 2.5 times
   slower than a plain pair, on day 12 a generator with a tuple per door is a large part of the reference's time.
@@ -24,10 +34,10 @@ comparison with the other languages waits for the common run on the benchmark VM
   fills itself (`__missing__`), is three times faster than over single robots.
 - **Strict reading costs about as much as the loose one again:** `words` and `to_number` against `split` and `int`. Day 1
   is 1.8 times slower for it, most other days a few per cent.
-- **The JIT of CPython helps a little.** It is built in and off by default. In turns, by the fastest call: day 3 part two
-  1.4× faster, day 9 1.2–1.3×, day 8 part two 1.25×, days 1 and 11 1.2×, days 4, 7 and 12 1.0–1.1×; the best version of
-  day 10 got 1.1× **slower**.
-- **It starts in about 10 ms,** harness included (a rough reading, 10 ms being the resolution of `time -p`).
+- **The JIT of CPython helps a little: 3 % in total.** It is built in and off by default. On the VM day 3 got 1.25–1.35×
+  faster, day 1 1.2×, days 8, 9, 11 and day 5 part two 1.1–1.15×, day 12 1.08×; days 4, 6, 7 and 10 stayed within 5 %. The best version of
+  day 10 got 5 % **slower**, day 2 part two 25 % (10 to 12 µs). The Mac showed the same order with somewhat larger gains.
+- **The start: about 15 ms on the Mac,** harness included. The VM's first cold numbers were wrong (section 4).
 
 ## 2. What Python is like for these puzzles
 
@@ -72,4 +82,7 @@ comparison with the other languages waits for the common run on the benchmark VM
 - **Everything in one directory:** mise, pip and the caches go to `python/.toolchain/` (0.2 GB).
 - **mise 2026.10.2 could not verify the origin of ruff 0.17.8** and refused to install it, although `gh attestation verify`
   confirms it. We kept the check on and install ruff with pip, as mypy; the binary is the same.
+- **A suspicious number again had a reason.** On the VM the start took 66 ms. The archive of Python for Linux has 1135 `.py`
+  files of the library and 3 `.pyc`, and it was unpacked as root, so each start compiled the library again and could not
+  save the result. On the Mac the same state takes 37 ms instead of 15. `compileall` in `bench-setup.sh` repairs it.
 - **Everything but the installation runs in the Bash sandbox,** unlike SwiftPM and Gradle.

@@ -63,6 +63,18 @@ The reference deduces in linear time; the search is exponential in the worst cas
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 29.81 ms | 26.42 ms |
+| one | best | 1.99 ms | 2.01 ms |
+| two | **reference** | 39.48 ms | 35.13 ms |
+| two | best | 8.72 ms | 7.99 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=9`, one run. Python 3.15, JIT off, Apple M4 Pro,
 load average 10 to 14 (other work running), so **provisional**:
 
