@@ -55,6 +55,16 @@ fixed answers check those.
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 10.11 ms | 10.09 ms |
+| two | **reference** | 5.06 ms | 4.97 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=4`, one run. Python 3.15, JIT off, Apple M4 Pro,
 load average 5.4 to 5.6 (other work running), so **provisional**:
 

@@ -58,6 +58,16 @@ The places of the wanted light go into a set, and one element is the answer.
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 5.09 ms | 5.08 ms |
+| two | **reference** | 5.11 ms | 5.15 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=6`, one run. Python 3.15, JIT off, Apple M4 Pro,
 load average 5.7 to 6.5 (other work running), so **provisional**:
 

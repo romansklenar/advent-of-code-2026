@@ -47,6 +47,16 @@ In each version both parts are one function; `tilted` only widens its search.
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 1.49 ms | 1.19 ms |
+| two | **reference** | 27.19 ms | 20.17 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `bench --one`. Python 3.15, JIT off, Apple M4 Pro, load average 10 to
 14 (other work running), so **provisional**:
 

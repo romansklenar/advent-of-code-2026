@@ -56,6 +56,16 @@ The number of starts is therefore finite, but it can double with every line.
 
 ## Measurements
 
+One warm call on the real input, parsing included, on the quiet benchmark VM (Intel Xeon 2.80 GHz, 2026-12-29, load average
+1.0), in the same run as every other language ([`benchmarks.md`](../../docs/benchmarks.md)):
+
+| Part | Version | Python 3.15.3 | with its JIT |
+|---|---|---|---|
+| one | **reference** | 319.48 µs | 289.67 µs |
+| two | **reference** | 2.37 ms | 2.14 ms |
+
+**While developing,** on a faster machine that did other work too, to compare the versions with each other:
+
 One warm call on the real input, parsing included, `make bench DAYS=11` and `bench --one`. Python 3.15, JIT off, Apple
 M4 Pro, load average 8 to 11 (other work running), so **provisional**:
 
