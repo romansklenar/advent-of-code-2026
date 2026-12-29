@@ -138,6 +138,9 @@ than its warm time.
 has no bytecode, and its directory on the VM belonged to root, so every start compiled the standard library again.
 `bench-setup.sh` is fixed. The warm times are not affected.
 
+A part of Elixir's start comes from the 32 visible cores, one scheduler each: on a Mac, 32 schedulers instead of its own
+number made the start alone 16 ms longer (105 → 122 ms) and day 1 34 ms (122 → 156 ms).
+
 ## Reading the tables
 
 **The compiled languages**
