@@ -113,26 +113,30 @@ Every part of the day in one process, start-up included, median of 21 runs, each
 (`rake spinel:cold`) times one part per process, with a start-up of about 1 ms against CRuby's
 33 ms.
 
-| Day | Rust | Go | Swift | Kotlin/JVM | JVM + AOT cache | Kotlin/Native | Rattle | Ruby + YJIT | Python | Python + JIT | Elixir | Elm |
+| Day | Rust | Go | Swift | Kotlin/JVM | JVM + AOT cache | Kotlin/Native | Rattle | Ruby + YJIT | Python¹ | Python + JIT¹ | Elixir | Elm |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| start-up only | – | – | – | 69.28 ms | 42.64 ms | 1.93 ms | – | – | 66.19 ms | 65.93 ms | 188.20 ms | 43.12 ms |
-| 1 | 1.46 ms | 2.43 ms | 2.90 ms | 142.26 ms | 50.88 ms | 4.16 ms | 1.08 ms | 234.68 ms | 69.87 ms | 70.48 ms | 226.96 ms | 62.18 ms |
-| 2 | 1.39 ms | 2.09 ms | 2.59 ms | 136.59 ms | 48.51 ms | 3.12 ms | 0.94 ms | 234.04 ms | 66.36 ms | 66.17 ms | 226.45 ms | 54.24 ms |
-| 3 | 3.19 ms | 3.47 ms | 4.32 ms | 153.12 ms | 62.03 ms | 6.21 ms | 2.98 ms | 256.06 ms | 95.67 ms | 90.30 ms | 245.98 ms | 78.62 ms |
-| 4 | 1.93 ms | 2.75 ms | 4.04 ms | 148.83 ms | 62.51 ms | 6.48 ms | 1.73 ms | 240.46 ms | 81.93 ms | 82.68 ms | 234.86 ms | 66.99 ms |
-| 5 | 2.71 ms | 3.53 ms | 4.41 ms | 161.05 ms | 63.56 ms | 17.36 ms | 2.04 ms | 252.05 ms | 79.47 ms | 79.77 ms | 247.44 ms | 88.10 ms |
-| 6 | 2.42 ms | 3.11 ms | 6.39 ms | 165.37 ms | 72.34 ms | 9.43 ms | 1.98 ms | 257.00 ms | 78.57 ms | 79.38 ms | 243.99 ms | 91.43 ms |
-| 7 | 2.90 ms | 4.11 ms | 6.17 ms | 157.87 ms | 68.41 ms | 9.06 ms | 2.33 ms | 267.25 ms | 119.84 ms | 120.46 ms | 233.86 ms | 96.10 ms |
-| 8 | 1.33 ms | 2.06 ms | 2.51 ms | 138.75 ms | 45.48 ms | 2.77 ms | 0.90 ms | 237.00 ms | 67.64 ms | 67.58 ms | 229.46 ms | 52.41 ms |
-| 9 | 3.51 ms | 9.99 ms | 11.49 ms | 190.11 ms | 80.19 ms | 9.13 ms | 4.92 ms | 293.81 ms | 164.23 ms | 165.50 ms | 438.53 ms | 670.00 ms |
-| 10 | 33.69 ms | 49.66 ms | 53.67 ms | 312.04 ms | 179.57 ms | 158.43 ms | 21.72 ms | 433.21 ms | 966.81 ms | 953.24 ms | 518.52 ms | 1,151.88 ms |
-| 11 | 1.50 ms | 2.27 ms | 2.98 ms | 140.57 ms | 56.64 ms | 7.82 ms | 1.17 ms | 244.37 ms | 93.54 ms | 94.80 ms | 224.76 ms | 59.13 ms |
-| 12 | 28.22 ms | 31.49 ms | 39.96 ms | 263.45 ms | 135.75 ms | 96.38 ms | 24.56 ms | 635.12 ms | 525.10 ms | 504.90 ms | 467.86 ms | 1,273.72 ms |
+| start-up only | – | – | – | 69.28 ms | 42.64 ms | 1.93 ms | – | – | – | – | 188.20 ms | 43.12 ms |
+| 1 | 1.46 ms | 2.43 ms | 2.90 ms | 142.26 ms | 50.88 ms | 4.16 ms | 1.08 ms | 234.68 ms | – | – | 226.96 ms | 62.18 ms |
+| 2 | 1.39 ms | 2.09 ms | 2.59 ms | 136.59 ms | 48.51 ms | 3.12 ms | 0.94 ms | 234.04 ms | – | – | 226.45 ms | 54.24 ms |
+| 3 | 3.19 ms | 3.47 ms | 4.32 ms | 153.12 ms | 62.03 ms | 6.21 ms | 2.98 ms | 256.06 ms | – | – | 245.98 ms | 78.62 ms |
+| 4 | 1.93 ms | 2.75 ms | 4.04 ms | 148.83 ms | 62.51 ms | 6.48 ms | 1.73 ms | 240.46 ms | – | – | 234.86 ms | 66.99 ms |
+| 5 | 2.71 ms | 3.53 ms | 4.41 ms | 161.05 ms | 63.56 ms | 17.36 ms | 2.04 ms | 252.05 ms | – | – | 247.44 ms | 88.10 ms |
+| 6 | 2.42 ms | 3.11 ms | 6.39 ms | 165.37 ms | 72.34 ms | 9.43 ms | 1.98 ms | 257.00 ms | – | – | 243.99 ms | 91.43 ms |
+| 7 | 2.90 ms | 4.11 ms | 6.17 ms | 157.87 ms | 68.41 ms | 9.06 ms | 2.33 ms | 267.25 ms | – | – | 233.86 ms | 96.10 ms |
+| 8 | 1.33 ms | 2.06 ms | 2.51 ms | 138.75 ms | 45.48 ms | 2.77 ms | 0.90 ms | 237.00 ms | – | – | 229.46 ms | 52.41 ms |
+| 9 | 3.51 ms | 9.99 ms | 11.49 ms | 190.11 ms | 80.19 ms | 9.13 ms | 4.92 ms | 293.81 ms | – | – | 438.53 ms | 670.00 ms |
+| 10 | 33.69 ms | 49.66 ms | 53.67 ms | 312.04 ms | 179.57 ms | 158.43 ms | 21.72 ms | 433.21 ms | – | – | 518.52 ms | 1,151.88 ms |
+| 11 | 1.50 ms | 2.27 ms | 2.98 ms | 140.57 ms | 56.64 ms | 7.82 ms | 1.17 ms | 244.37 ms | – | – | 224.76 ms | 59.13 ms |
+| 12 | 28.22 ms | 31.49 ms | 39.96 ms | 263.45 ms | 135.75 ms | 96.38 ms | 24.56 ms | 635.12 ms | – | – | 467.86 ms | 1,273.72 ms |
 
 "JVM + AOT cache" is the same JVM with the ahead-of-time cache of JDK 25 (`-XX:AOTCache`), made by one training run
 over all days. The first row is `solve --startup`, which does nothing; Ruby has no such command (219 ms the evening before,
 most of it Bundler loading with YJIT on). A JVM process first loads and interprets the code, so a cold day costs far more
 than its warm time.
+
+¹ **Python's cold times of this run were wrong and are left out;** they will be measured again. The Python archive for Linux
+has no bytecode, and its directory on the VM belonged to root, so every start compiled the standard library again.
+`bench-setup.sh` is fixed. The warm times are not affected.
 
 ## Reading the tables
 
@@ -188,9 +192,9 @@ than its warm time.
 **Start and method**
 
 - **Cold: Rattle starts fastest** (a whole day often in about 1 ms), then Rust, then Go, Swift and Kotlin/Native (about
-  2 to 4 ms on the shortest days). Doing nothing takes Elm on Node 43 ms, Python 66 ms, the JVM 69 ms (43 ms with the AOT
-  cache) and Elixir 188 ms. On most days that is the larger part of a cold run; so Elm, last when warm,
-  beats Elixir, Ruby and the plain JVM on every day but 9, 10 and 12, and Python on seven of the twelve.
+  2 to 4 ms on the shortest days). Doing nothing takes Elm on Node 43 ms, the JVM 69 ms (43 ms with the AOT cache) and
+  Elixir 188 ms. On most days that is the larger part of a cold run; so Elm, last when warm,
+  beats Elixir, Ruby and the plain JVM on every day but 9, 10 and 12.
 - **Where the reference is slower than a port's best, the difference is the algorithm or a language trick that the
   reference rules out:** that is the point of having both tables.
 

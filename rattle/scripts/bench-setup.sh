@@ -67,6 +67,8 @@ if [ ! -x /opt/python/bin/python3 ]; then
   echo "$PYTHON_SHA256  /tmp/python.tgz" | sha256sum -c -
   sudo mkdir -p /opt/python && sudo tar -C /opt/python --strip-components=1 -xzf /tmp/python.tgz
   rm /tmp/python.tgz
+  # The archive has no bytecode, and only root may write it here: without this every start compiles the library again.
+  sudo /opt/python/bin/python3 -m compileall -q /opt/python/lib || true
 fi
 PYTHON_JIT=1 /opt/python/bin/python3 -c 'import sys; print(sys.version); assert sys._jit.is_enabled()'
 # Elixir on Erlang/OTP: the builds that mise installs too

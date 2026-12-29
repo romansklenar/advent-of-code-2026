@@ -112,12 +112,13 @@ solution).
 | Ruby (Spinel AOT) | 444 ms | 415 ms | – |
 | Ruby (CRuby + YJIT) | 606 ms | 561 ms | 234–267 ms (with Bundler) |
 | Elixir | 763 ms | 390 ms | 225–247 ms |
-| Python (CPython) | 1,459 ms | 498 ms | 66–120 ms |
-| Python + JIT | 1,413 ms | 502 ms | 66–120 ms |
+| Python (CPython) | 1,459 ms | 498 ms | –² |
+| Python + JIT | 1,413 ms | 502 ms | –² |
 | Elm (Node) | 2,724 ms | 1,169 ms | 52–96 ms |
 | Elm + elm-optimize-level-2 | 2,353 ms | 969 ms | – |
 
-¹ Days 1 to 8 and 11; the searches of days 9, 10 and 12 take longer.
+¹ Days 1 to 8 and 11; the searches of days 9, 10 and 12 take longer.  
+² To be measured again: the first measurement was wrong, see [`docs/benchmarks.md`](docs/benchmarks.md).
 
 With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's default hashes with
 SipHash); with each language's best, Rust, Go, Rattle and Kotlin on the JVM end up close. Swift keeps up on the days that
