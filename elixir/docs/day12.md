@@ -75,8 +75,11 @@ How the reference got there:
   over a third of the time;
 - 228–231 ms without the doors already reached (`Enum.reject/2` in `search/4`), which halved the insertions;
 - 119–121 ms with only the doors through which a block is entered: crossing a block and stepping into the next one is
-  one move. The idea comes from a public solution ([`community.md`](community.md)). **No other port's reference does this,**
-  so against them this step is a gain of the algorithm, not of the language.
+  one move. The idea comes from a public solution ([`community.md`](community.md)). **No other port's reference does
+  this,** so against them this step is a gain of the algorithm, not of the language.
+
+On the benchmark VM ([`benchmarks.md`](../../docs/benchmarks.md)) the reference takes 224 ms and best 151 ms, 1.48×:
+just below the 1.5× we ask for, but it saves 73 ms, so it stays.
 
 The steps on the way to the best version were measured against the second of these references (load average 9 to 10):
 

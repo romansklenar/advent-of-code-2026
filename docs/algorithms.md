@@ -26,7 +26,7 @@ Adopted on 2026-12-19.
 | 1 | 1+2 | Default map, then one pass keeping the top 3 by `(count, id)`; of equally common IDs the smaller ranks first in both parts | O(n + k) with a hash map, O(n log k) with a tree; no assumption about the ID range |
 | 2 | 1 | Sum of per-letter distances | Every port already did it (Ruby in an equivalent form that counts laps) |
 | 2 | 2 | Closed form over the colour counts | Every port already did it |
-| 3 | 1 | A tree lookup by cell + sorted tree columns per row, pairs within a row | Portable; per-row bit masks are faster but need wide words |
+| 3 | 1 | A tree lookup by cell + sorted tree columns per row, pairs within a row | Portable; per-row bit masks are faster but need wide words. Go keeps all trees in one sorted list and finds where to start in a row through a prefix count |
 | 3 | 2 | The same lookup, a pruned search over the square's other corners | Masks with popcount are about 3× faster in Rust but need bignums in Ruby |
 | 4 | 1+2 | Try p = 1, 2, …, check each residue class against its first legible colour | Simplest; parsing is the larger share in Swift and Kotlin, but under a fifth in Ruby and Python |
 | 5 | 1 | Three levels with the default set, one shared `press` | Simple and exact |
@@ -100,10 +100,10 @@ The algorithms agree; these edges of the contract still differ between the ports
   per level). The real inputs stay below all of them.
 - **Day 4:** whitespace inside a line separates barcodes in Rust and Ruby, and is malformed in Go,
   Rattle, Swift, Kotlin, Python, Elixir and Elm.
-- **Day 8:** a password that ends beyond position 2⁶⁰ is unsupported except in Ruby, Python and Elixir; in Elm already
+- **Day 8:** a password that ends beyond position 2⁶⁰ (in Go also an empty one) is unsupported except in Ruby, Python and Elixir; in Elm already
   one beyond 2⁵³ − 1.
 - **Day 8 seeds:** Go, Swift, Kotlin, Python, Elixir and Elm accept upper case, Ruby any word characters, Rust and Rattle only
-  lower case.
+  lower case. Go also reads a line without a blank after the colon (`Seed:abc`), which Elixir refuses.
 - **Day 9:** in part two Swift and Kotlin refuse a board without a search when a chessboard check rules a loop out
   ("no answer"), and stop at 2²⁰ guesses (unsupported). Go has no such
   check and stops once its guesses have copied 2²⁵ cells (unsupported). Rust, Ruby and
