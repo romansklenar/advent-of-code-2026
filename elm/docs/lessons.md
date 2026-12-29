@@ -7,7 +7,13 @@ reviews, one readability review and a comparison with public solutions ([`commun
 [Swift](../../swift/docs/lessons.md), [Kotlin](../../kotlin/docs/lessons.md), [Python](../../python/docs/lessons.md),
 [Elixir](../../elixir/docs/lessons.md), [Ruby](../../ruby/docs/lessons.md), [Rattle](../../rattle/docs/lessons.md).
 
-All times here are **provisional**: an Apple M4 Pro with other work running (load average 3 to 10).
+The times below are **provisional**: an Apple M4 Pro with other work running (load average 3 to 10). They served to compare
+versions with each other. The final ones, with all languages on one quiet machine, are in
+[`docs/benchmarks.md`](../../docs/benchmarks.md): 2.72 s for all references, 1.17 s with the best versions (2.35 and 0.97 s
+after elm-optimize-level-2).
+
+**Against the others:** Elm is last in total, 3.6 times slower than Elixir and 1.9 times slower than Python, through days
+9, 10 and 12. Without them it takes 76 ms, between Elixir (56) and Python (84).
 
 ## 1. Speed: where the time goes
 

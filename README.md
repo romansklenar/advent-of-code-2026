@@ -95,28 +95,38 @@ The same rules applied to every port:
 
 ## Results
 
-Every language measured one after another on one quiet x86-64 VM (2026-12-28, load about 1); the
+Every language measured one after another on one quiet x86-64 VM (2026-12-29, load about 1); the
 tables, the method and the notes are in [`docs/benchmarks.md`](docs/benchmarks.md). Two
 comparisons: **same algorithm** (every port runs the shared reference algorithm of each day,
 [`docs/algorithms.md`](docs/algorithms.md)) and **best per language** (each port's fastest
 solution).
 
-| warm, all 23 parts | Rust | Go | Swift | Kotlin (JVM) | Kotlin/Native | Rattle | Ruby (Spinel AOT) | Ruby (CRuby + YJIT) |
-|---|---|---|---|---|---|---|---|---|
-| same algorithm | 65.3 ms | 88.0 ms | 100.8 ms | 115.0 ms | 301 ms | 48.2 ms | 433 ms | 602 ms |
-| best per language | 45.3 ms | 48.0 ms | 69.5 ms | 52.4 ms | 122 ms | 48.2 ms | 414 ms | 559 ms |
-| cold, a typical day (one process) | 1.3–3.5 ms | 2.2–4 ms | 2.4–6.5 ms | 140–190 ms (48–86 ms with an AOT cache) | 2.6–17 ms | 1–3 ms | – | 224–280 ms (with Bundler)¹ |
+| warm, all 23 parts | Same algorithm | Best per language | Cold, a typical day (one process)¹ |
+|---|---|---|---|
+| Rattle | 48.2 ms | 48.2 ms | 1–3 ms |
+| Rust | 65.6 ms | 45.7 ms | 1.3–3.5 ms |
+| Go | 85.1 ms | 46.5 ms | 2–4 ms |
+| Swift | 101 ms | 69.7 ms | 2.5–6.5 ms |
+| Kotlin (JVM) | 120 ms | 52.6 ms | 137–165 ms (45–72 ms with an AOT cache) |
+| Kotlin/Native | 275 ms | 120 ms | 3–17 ms |
+| Ruby (Spinel AOT) | 444 ms | 415 ms | – |
+| Ruby (CRuby + YJIT) | 606 ms | 561 ms | 234–267 ms (with Bundler) |
+| Elixir | 763 ms | 390 ms | 225–247 ms |
+| Python (CPython) | 1,459 ms | 498 ms | 66–120 ms |
+| Python + JIT | 1,413 ms | 502 ms | 66–120 ms |
+| Elm (Node) | 2,724 ms | 1,169 ms | 52–96 ms |
+| Elm + elm-optimize-level-2 | 2,353 ms | 969 ms | – |
 
-¹ From a run of its own the same evening: see the note in [`docs/benchmarks.md`](docs/benchmarks.md).
+¹ Days 1 to 8 and 11; the searches of days 9, 10 and 12 take longer.
 
-With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's
-default hashes with SipHash); with each language's best, Rust, Go, Rattle and Kotlin on the JVM end up close. Swift
-keeps up on the days that compute and falls behind on the days that mostly read text. Kotlin needs seconds to warm up and
-is then close to Swift; as a native program it starts in 2 ms instead of 71, but computes 2.6× slower.
+With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's default hashes with
+SipHash); with each language's best, Rust, Go, Rattle and Kotlin on the JVM end up close. Swift keeps up on the days that
+compute and falls behind on the days that mostly read text. Kotlin needs seconds to warm up and is then close to Swift; as a
+native program it starts in 2 ms instead of 69, but computes 2.3× slower.
 
-Python, Elixir and Elm are not in the tables yet: they will be measured on the VM together. Provisional numbers are in
-[`python/docs/lessons.md`](python/docs/lessons.md), [`elixir/docs/lessons.md`](elixir/docs/lessons.md) and
-[`elm/docs/lessons.md`](elm/docs/lessons.md).
+Among the others three days decide: 9, 10 and 12, which search and change a large state. Without them Ruby, Elixir, Elm and
+Python take 51 to 84 ms, on them immutable maps (Elixir) and trees instead of hash maps (Elm) cost the most. CPython's JIT
+gains 3 %.
 
 ## Outputs
 
