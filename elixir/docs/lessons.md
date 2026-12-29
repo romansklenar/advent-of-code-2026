@@ -5,17 +5,29 @@ per day, each with a clean context: first its own solution, only then the other 
 correctness reviews, one readability review and a comparison with public solutions ([`community.md`](community.md)).
 Details are in `dayNN.md`; lessons of the other ports: [Rust](../../rust/docs/lessons.md),
 [Go](../../go/docs/lessons.md), [Ruby](../../ruby/docs/lessons.md), [Rattle](../../rattle/docs/lessons.md),
-[Swift](../../swift/docs/lessons.md), [Kotlin](../../kotlin/docs/lessons.md).
+[Swift](../../swift/docs/lessons.md), [Kotlin](../../kotlin/docs/lessons.md),
+[Python](../../python/docs/lessons.md), [Elm](../../elm/docs/lessons.md).
 
-All times here are **provisional**: an Apple M4 Pro with other work running (load average 4 to 10).
+Times marked "VM" are from the run of all languages on one quiet x86-64 machine on 2026-12-29
+([`benchmarks.md`](../../docs/benchmarks.md)). The others are from an Apple M4 Pro with other work running (load average
+4 to 10): compare them only with each other. The VM takes about twice as long.
 
 ## 1. Speed: where the time goes
 
-- **Three days make up nearly all of it:** 9, 10 and 12, the ones that keep a large state and change it all the time.
-  The references take 37 and 50 ms (day 9), 126 ms (day 10 part two) and 120 ms (day 12). Everything else together takes
-  about 30 ms.
+All 23 parts, one warm call each, on the VM:
+
+| | Rust | Go | Spinel | Ruby + YJIT | Elixir | Python | Elm |
+|---|---|---|---|---|---|---|---|
+| same algorithm | 65.6 ms | 85.1 ms | 444 ms | 606 ms | **763 ms** | 1,459 ms | 2,724 ms |
+| best per language | 45.7 ms | 46.5 ms | 415 ms | 561 ms | **390 ms** | 498 ms | 1,169 ms |
+
+- **Three days make up 92 % of it** (VM): 9 (81 and 112 ms), 10 (286 ms in part two) and 12 (224 ms), the ones that keep
+  a large state and change it all the time. The other 19 parts together take 60 ms.
+- **The sum flatters Elixir on day 12,** whose reference has a shortcut that the other ports lack. It halved the time on
+  the Mac; without it the sum would probably be near 970 ms (estimated, not measured).
 - **Changing an immutable map is the price.** On day 9 every decided side rewrites two entries. The same rules on
-  `:atomics`, the only mutable array without a table or a process of its own, are 6.5× faster on both parts.
+  `:atomics`, the only mutable array without a table or a process of its own, are 5× faster on both parts (VM; 6.5× on
+  the Mac). With the same algorithm Elixir takes 6 to 7 times as long as Ruby there.
 - **Reading text is no weak spot,** if the functions of the virtual machine do it. `:binary.split/3` with a list of
   blanks takes 28 µs on day 1, matching byte by byte in Elixir 41 µs, appending byte by byte 290 µs.
 - **`Integer.parse/1` is 3.6× slower than `String.to_integer/1` with a `rescue`,** so the one helper that reads numbers
@@ -23,7 +35,8 @@ All times here are **provisional**: an Apple M4 Pro with other work running (loa
 - **A pattern prepared again for every line cost more than all the solving.** `:binary.split/3` got its 33 blanks anew
   for each line; one `:binary.compile_pattern/1` per input made day 7 4.4× faster. Measuring the helper on day 1 had
   not shown it, as that day splits its text in a single call.
-- **A tuple is a fast read-only array.** Day 3's map as a tuple of tuples is twice as fast as a `MapSet` of cells.
+- **A tuple is a fast read-only array.** Day 3's map as a tuple of tuples is 1.6× as fast as a `MapSet` of cells on the
+  VM, twice as fast on the Mac.
 - **Integers beyond 60 bits live on the heap.** Bit masks of a whole row, the fastest version of day 3 in Rust, lose to
   that tuple here.
 - **There is no heap** (priority queue) in OTP 29. `:gb_sets` does the job, but took over a third of day 12.
@@ -32,8 +45,12 @@ All times here are **provisional**: an Apple M4 Pro with other work running (loa
 
 ## 2. Start
 
-- **The virtual machine alone takes 110 ms** to start and stop, an escript that prints a line 126 ms, a release 176 ms,
-  `mix run` 272 ms.
+- **A day costs 225 to 247 ms from a cold start** (VM), except the three long ones, and 188 ms of that is the start
+  alone. Only Ruby with Bundler is as slow.
+- **The start is mostly the virtual machine's.** On the Mac it takes 110 ms to start and stop, an escript that prints a
+  line 126 ms, a release 176 ms, `mix run` 272 ms.
+- **Many cores make it slower,** as Erlang starts a scheduler for each. On the Mac 32 schedulers instead of its own 12
+  cost 16 ms at the start and 34 ms on day 1; the VM has 32 cores.
 - **There is hardly a warm-up.** Erlang compiles a module to machine code when it loads it. The first call is 1 to 20 ms
   slower than a warm one, mostly from loading code, where the JVM needs seconds.
 
@@ -67,29 +84,30 @@ All times here are **provisional**: an Apple M4 Pro with other work running (loa
 - **Twelve authors write the same thing twelve times:** the setup of the tests, the refusal of a large input, the check
   of the characters. The review across all days moved them to `Aoc.DayCase`, `Aoc.Result.check/2` and
   `Aoc.Text.all_bytes?/2`.
-- **Reading others paid off once:** a public solution showed how to halve the work of day 12. The other ports' references
-  do not have that shortcut, so the row of day 12 does not compare languages alone.
+- **Reading others paid off once:** a public solution showed how to halve the work of day 12. The other ports'
+  references do not have that shortcut, so the row of day 12 does not compare languages alone.
 
 ## 5. Several cores
 
 Days 10 (part two) and 12 have independent pieces that take milliseconds: the regions, and the rooms of a level.
-`lib/aoc/parallel.ex` runs them with `Task.async_stream/3`, about 40 lines. As in Ruby this is a category of its own, not a
-row next to the other languages, which all use one core. Number of cores set with `+S`, one run each, load average 7
-to 9 (so the machine had few idle cores):
+`lib/aoc/parallel.ex` runs them with `Task.async_stream/3`, about 40 lines. As in Ruby this is a category of its own,
+not a row next to the other languages, which all use one core. On the VM, the number of cores set with `taskset`:
 
 | Cores | Day 10 part two | Day 12 |
 |---|---|---|
-| best version, one process | 66–67 ms | 79–81 ms |
-| 1 | 100 ms | 153 ms |
-| 2 | 71 ms | 81 ms |
-| 4 | 59 ms | 53 ms |
-| 8 | 58 ms | 35 ms |
-| 12 | 57–58 ms | 32–35 ms |
+| best version, one process | 159 ms | 151 ms |
+| 1 | 189 ms | 236 ms |
+| 4 | 143 ms | 92 ms |
+| 8 | 136 ms | 56 ms |
+| 32 | 139 ms | 57 ms |
 
 - **Day 10 gains little,** probably because its largest region alone takes most of the time, as in Ruby.
 - **A process gets a copy of all that its function holds on to.** At first the function of day 12 held the map of all
-  rooms: 181 ms, more than twice as slow as without processes. Giving each process only its own diagram made it 34 ms.
-- **One core is much worse than no processes** here; part of that is the busy machine (the runs got 0.8 of a processor).
+  rooms: 181 ms on the Mac, more than twice as slow as without processes. Giving each process only its own diagram made
+  it 34 ms.
+- **On one core the processes cost** 19 % on day 10 and 56 % on day 12, where many small ones each get a copy of their
+  data. Ruby's Ractors cost 5 to 7 % there.
+- **Eight cores are enough,** as in Ruby.
 
 ## 6. Rejected
 
