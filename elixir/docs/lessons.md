@@ -18,8 +18,8 @@ All 23 parts, one warm call each, on the VM:
 
 | | Rust | Go | Spinel | Ruby + YJIT | Elixir | Python | Elm |
 |---|---|---|---|---|---|---|---|
-| same algorithm | 65.6 ms | 85.1 ms | 444 ms | 606 ms | **763 ms** | 1,459 ms | 2,724 ms |
-| best per language | 45.7 ms | 46.5 ms | 415 ms | 561 ms | **390 ms** | 498 ms | 1,169 ms |
+| same algorithm | 65.6 ms | 85.1 ms | 444 ms | 606 ms | **763 ms** | 1,459 ms | 2,880 ms |
+| best per language | 45.7 ms | 46.5 ms | 415 ms | 561 ms | **390 ms** | 498 ms | 1,279 ms |
 
 - **Three days make up 92 % of it** (VM): 9 (81 and 112 ms), 10 (286 ms in part two) and 12 (224 ms), the ones that keep
   a large state and change it all the time. The other 19 parts together take 60 ms.

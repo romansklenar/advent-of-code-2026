@@ -15,7 +15,7 @@ day 12 has only part one.
 | `kotlin/` | Kotlin port, re-solved from scratch (common standard library only), on the JVM and as a Kotlin/Native program from the same sources. Rules: `kotlin/README.md` |
 | `python/` | Python port, re-solved from scratch (standard library only), on CPython with and without its JIT. Rules: `python/README.md` |
 | `elixir/` | Elixir port, re-solved from scratch (standard library of Elixir and Erlang/OTP only). Rules: `elixir/README.md` |
-| `elm/` | Elm port, re-solved from scratch (`elm/core` only), run on Node, also through elm-optimize-level-2. Rules: `elm/README.md` |
+| `elm/` | Elm port, re-solved from scratch (`elm/core` and `elmcraft/core-extra` only), run on Node, also through elm-optimize-level-2. Rules: `elm/README.md` |
 | `rattle/` | Rattle port (Rust dialect, standard library only), each day proved safe by the compiler; built on an x86-64 Linux VM or under Rosetta in Docker. Rules: `rattle/README.md` |
 | `docs/benchmarks.md` | Every language measured one after another on one quiet x86-64 VM: same algorithm and best per language (warm), whole-process; scripts in `rattle/scripts/bench-*` |
 | `docs/algorithms.md` | One reference algorithm per day, used by every port since 2026-12-19, for a same-algorithm benchmark |
@@ -130,8 +130,8 @@ conventions and commands; the notes are in `elixir/docs/` (`dayNN.md`, `communit
 
 ## Elm port (`elm/`)
 
-Days 1–12 re-solved from scratch in Elm 0.19.3 with `elm/core` only, run on Node 26. `elm/README.md` holds the conventions
-and commands; the notes are in `elm/docs/` (`dayNN.md`, `community.md`, `lessons.md`).
+Days 1–12 re-solved from scratch in Elm 0.19.3 with `elm/core` and `elmcraft/core-extra` only, run on Node 26.
+`elm/README.md` holds the conventions and commands; the notes are in `elm/docs/` (`dayNN.md`, `community.md`, `lessons.md`).
 
 - Run from `elm/` after `scripts/toolchain.sh`, which installs Node and the Elm tools into the gitignored `elm/.toolchain/`
   only (with mise and npm). Before declaring work done: `make check` (lint, tests, every version agrees). Everything but

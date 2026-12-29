@@ -15,7 +15,7 @@ agents handle such a project.
 | Kotlin | [`kotlin/`](./kotlin/) | Re-solved from scratch, common standard library only; the same sources on the JVM and as a Kotlin/Native program; naive twins, its own benchmark with a stated warm-up. Notes in [`kotlin/docs/`](./kotlin/docs/) |
 | Python | [`python/`](./python/) | Re-solved from scratch, standard library only, exact integers; naive twins, strict types, its own benchmark, with and without CPython's JIT. Notes in [`python/docs/`](./python/docs/) |
 | Elixir | [`elixir/`](./elixir/) | Re-solved from scratch, standard library of Elixir and Erlang/OTP only, exact integers; naive twins, its own benchmark. Notes in [`elixir/docs/`](./elixir/docs/) |
-| Elm | [`elm/`](./elm/) | Re-solved from scratch, `elm/core` only, no crash on any input; run on Node, also through elm-optimize-level-2; naive twins, its own test runner and benchmark. Notes in [`elm/docs/`](./elm/docs/) |
+| Elm | [`elm/`](./elm/) | Re-solved from scratch, `elm/core` and `elmcraft/core-extra` only, no crash on any input; run on Node, also through elm-optimize-level-2; naive twins, its own test runner and benchmark. Notes in [`elm/docs/`](./elm/docs/) |
 
 All languages share [`data/`](./data/): the examples are committed, the personal inputs, puzzle
 texts and accepted answers are not (AoC asks people not to publish them).
@@ -114,11 +114,12 @@ solution).
 | Elixir | 763 ms | 390 ms | 225–247 ms |
 | Python (CPython) | 1,459 ms | 498 ms | –² |
 | Python + JIT | 1,413 ms | 502 ms | –² |
-| Elm (Node) | 2,724 ms | 1,169 ms | 52–96 ms |
-| Elm + elm-optimize-level-2 | 2,353 ms | 969 ms | – |
+| Elm (Node)³ | 2,880 ms | 1,279 ms | 55–101 ms |
+| Elm + elm-optimize-level-2³ | 2,374 ms | 974 ms | – |
 
 ¹ Days 1 to 8 and 11; the searches of days 9, 10 and 12 take longer.  
-² To be measured again: the first measurement was wrong, see [`docs/benchmarks.md`](docs/benchmarks.md).
+² To be measured again: the first measurement was wrong, see [`docs/benchmarks.md`](docs/benchmarks.md).  
+³ Measured alone, later on the same day, on a new VM of the same type.
 
 With the same algorithm, Rattle leads, most likely through its fixed-seed default hasher (Rust's default hashes with
 SipHash); with each language's best, Rust, Go, Rattle and Kotlin on the JVM end up close. Swift keeps up on the days that

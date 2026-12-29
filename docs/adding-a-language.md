@@ -118,7 +118,8 @@ Order of work
    Rejected attempts go into the docs, not the code.
 6. Reread as a reviewer: remove, rename after the puzzle, then write the docs.
 
-Code: standard library only; default map and set; bad input never crashes; nothing depends on hash order;
+Code: standard library only (or the packages the user has allowed for this language, as `elmcraft/core-extra` for
+Elm); default map and set; bad input never crashes; nothing depends on hash order;
 a naive version that cannot finish refuses BEFORE it uses time or memory.
 Tests: examples, edge cases, malformed, empty, overflow, seeded random inputs against the naive version, under
 5 s in total. Break the reference once on purpose and see the tests fail.
