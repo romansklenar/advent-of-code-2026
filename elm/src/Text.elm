@@ -5,7 +5,9 @@ lone carriage return as the end of a line. `String.toInt` rounds large numbers.
 -}
 
 import Checked
+import List.Extra
 import Puzzle exposing (Error(..))
+import Result.Extra
 
 
 {-| The words of the text. Every character up to the space separates them (so also the `\r` of a `\r\n`), and no other
@@ -64,10 +66,8 @@ rowsOfMap : String -> List String
 rowsOfMap text =
     lines text
         |> List.map dropCarriageReturn
-        |> dropEmpty
-        |> List.reverse
-        |> dropEmpty
-        |> List.reverse
+        |> List.Extra.dropWhile String.isEmpty
+        |> List.Extra.dropWhileRight String.isEmpty
 
 
 dropCarriageReturn : String -> String
@@ -77,16 +77,6 @@ dropCarriageReturn line =
 
     else
         line
-
-
-dropEmpty : List String -> List String
-dropEmpty rows =
-    case rows of
-        "" :: rest ->
-            dropEmpty rest
-
-        _ ->
-            rows
 
 
 {-| An integer with an optional sign (`+7` too), made of ASCII digits only. One beyond `Checked.limit` is malformed.
@@ -103,16 +93,9 @@ toNumber word =
                 Ok number
 
             else
-                case Maybe.map round (String.toFloat word) of
-                    Just exact ->
-                        if abs exact <= Checked.limit then
-                            Ok exact
-
-                        else
-                            Err Malformed
-
-                    Nothing ->
-                        Err Malformed
+                Result.fromMaybe Malformed (String.toFloat word)
+                    |> Result.map round
+                    |> Result.Extra.filter Malformed (\exact -> abs exact <= Checked.limit)
 
         Nothing ->
             Err Malformed

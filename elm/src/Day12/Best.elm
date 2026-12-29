@@ -10,6 +10,7 @@ from which the same doors are connected. Every other schematic is left to the re
 import Array exposing (Array)
 import Checked
 import Dict exposing (Dict)
+import Maybe.Extra
 
 
 {-| Rows of room names, or of walls `#` and empty space `.`.
@@ -129,17 +130,12 @@ findRoutes side diagrams steps =
 
         routesThrough ( name, diagram ) =
             if List.all (\start -> walkFrom diagram start == Just []) sideDoors then
-                combine (List.map (routesFrom name diagram) middleDoors)
+                Maybe.map List.concat (Maybe.Extra.combineMap (routesFrom name diagram) middleDoors)
 
             else
                 Nothing
     in
-    combine (List.map routesThrough diagrams)
-
-
-combine : List (Maybe (List a)) -> Maybe (List a)
-combine =
-    List.foldl (Maybe.map2 (++)) (Just [])
+    Maybe.map List.concat (Maybe.Extra.combineMap routesThrough diagrams)
 
 
 {-| Every way out of the diagram from these entrances. There is no list of visited doors: a walk without

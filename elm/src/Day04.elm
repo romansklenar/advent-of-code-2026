@@ -5,7 +5,7 @@ module Day04 exposing (partOne, partTwo)
 
 import Dict exposing (Dict)
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Text
 
 
@@ -138,16 +138,9 @@ sumOfAll check text =
 
 joined : Check -> Solver
 joined check text =
-    let
-        printJoined barcodes =
-            if List.isEmpty barcodes then
-                Err NoAnswer
-
-            else
-                Ok (fewestInstructions check (String.concat barcodes))
-    in
     parse text
-        |> Result.andThen printJoined
+        |> Result.Extra.filter NoAnswer (not << List.isEmpty)
+        |> Result.map (String.concat >> fewestInstructions check)
         |> Puzzle.int
 
 
@@ -176,18 +169,14 @@ fewestInstructions check barcode =
 -}
 parse : String -> Result Error (List Barcode)
 parse text =
-    Results.traverse toBarcode (Text.linesOfWords text)
+    Result.Extra.combineMap toBarcode (Text.linesOfWords text)
 
 
 toBarcode : List String -> Result Error Barcode
 toBarcode words =
     case words of
         [ word ] ->
-            if String.all isColourOrIllegible word then
-                Ok word
-
-            else
-                Err Malformed
+            Ok word |> Result.Extra.filter Malformed (String.all isColourOrIllegible)
 
         _ ->
             Err Malformed
@@ -195,4 +184,4 @@ toBarcode words =
 
 isColourOrIllegible : Char -> Bool
 isColourOrIllegible char =
-    char == 'r' || char == 'o' || char == 'y' || char == 'g' || char == 'b' || char == 'v' || char == '?'
+    String.contains (String.fromChar char) "roygbv?"

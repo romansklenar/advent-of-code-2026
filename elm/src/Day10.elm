@@ -11,9 +11,11 @@ the puzzle does not say how a broadcast resolves that.
 import Array exposing (Array)
 import Checked
 import Dict exposing (Dict)
+import Grid exposing (Direction, Grid, Position, directions, neighbour)
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
-import Set exposing (Set)
+import Result.Extra
+import Search
 import Text
 
 
@@ -39,7 +41,7 @@ partTwoWithin limit =
 
 
 {-| How many states part two may store for the whole input, those in the tables of its estimates included. The worst
-inputs we could make reach it after 4 to 7 seconds, in less than 200 MB of heap.
+inputs we could make reach it after some seconds, in less than 200 MB of heap.
 -}
 maxStates : Int
 maxStates =
@@ -47,7 +49,7 @@ maxStates =
 
 
 {-| In how many ways the robots of an input can be placed at most, each way counted once for every robot, before the
-naive version refuses it. Up to here it takes about 4 seconds.
+naive version refuses it. Up to here it takes some seconds.
 -}
 maxPlacements : Int
 maxPlacements =
@@ -72,43 +74,14 @@ naive instructions =
         (\allowance map compartments ->
             placements compartments
                 |> Result.andThen (Checked.mul (List.length compartments))
+                |> Result.Extra.filter Unsupported (\size -> size <= allowance)
                 |> Result.andThen
                     (\size ->
-                        if size > allowance then
-                            Err Unsupported
-
-                        else
-                            fewestSteps (instructions map) (isSheltered map) (List.map .robot compartments)
-                                |> Result.map (\fewest -> ( fewest, allowance - size ))
+                        Search.fewestSteps (instructions map) (isSheltered map) [ List.map .robot compartments ]
+                            |> Maybe.map (\fewest -> ( fewest, allowance - size ))
+                            |> Result.fromMaybe NoAnswer
                     )
         )
-
-
-fewestSteps : (List Position -> List (List Position)) -> (List Position -> Bool) -> List Position -> Result Error Int
-fewestSteps next isGoal start =
-    let
-        addPlacement robots ( layer, seen ) =
-            if Set.member robots seen then
-                ( layer, seen )
-
-            else
-                ( robots :: layer, Set.insert robots seen )
-
-        search steps layer seen =
-            if List.isEmpty layer then
-                Err NoAnswer
-
-            else if List.any isGoal layer then
-                Ok steps
-
-            else
-                let
-                    ( nextLayer, nowSeen ) =
-                        List.foldl addPlacement ( [], seen ) (List.concatMap next layer)
-                in
-                search (steps + 1) nextLayer nowSeen
-    in
-    search 0 [ start ] (Set.singleton start)
 
 
 {-| Where the robots can be after an instruction to one of them.
@@ -146,7 +119,7 @@ move map direction position =
 
 isSheltered : Map -> List Position -> Bool
 isSheltered map robots =
-    List.all (\position -> at map position == "S") robots
+    List.all (\position -> Grid.at position map == "S") robots
 
 
 
@@ -571,8 +544,8 @@ productOverRegions : Int -> (Int -> Map -> List Compartment -> Result Error ( In
 productOverRegions limit fewest text =
     let
         multiply map ( product, allowance ) =
-            Results.traverse (explore map) (robotsOn map)
-                |> Result.andThen (Results.traverse (toCompartment map))
+            Result.Extra.combineMap (explore map) (Grid.find "@" map)
+                |> Result.andThen (Result.Extra.combineMap (toCompartment map))
                 |> Result.andThen (fewest allowance map)
                 |> Result.andThen
                     (\( instructions, stillAllowed ) ->
@@ -580,7 +553,7 @@ productOverRegions limit fewest text =
                     )
     in
     parse text
-        |> Result.andThen (Results.foldl multiply ( 1, limit ))
+        |> Result.andThen (Result.Extra.foldlWhileOk multiply ( 1, limit ))
         |> Result.map Tuple.first
         |> Puzzle.int
 
@@ -591,9 +564,9 @@ explore : Map -> Position -> Result Error ( Position, Dict Position Int )
 explore map robot =
     let
         distances =
-            flood map 0 [ robot ] Dict.empty
+            Search.distances (Grid.neighbours >> List.filter (isOpen map)) [ robot ]
     in
-    if List.length (List.filter (\position -> at map position == "@") (Dict.keys distances)) > 1 then
+    if List.Extra.count (\position -> Grid.at position map == "@") (Dict.keys distances) > 1 then
         Err Unsupported
 
     else
@@ -604,7 +577,7 @@ toCompartment : Map -> ( Position, Dict Position Int ) -> Result Error Compartme
 toCompartment map ( robot, distances ) =
     let
         shelters =
-            Dict.filter (\position _ -> at map position == "S") distances
+            Dict.filter (\position _ -> Grid.at position map == "S") distances
     in
     case List.minimum (Dict.values shelters) of
         Just toShelter ->
@@ -614,97 +587,26 @@ toCompartment map ( robot, distances ) =
             Err NoAnswer
 
 
-{-| The distance of every tile that can be reached, going outwards one layer at a time.
--}
-flood : Map -> Int -> List Position -> Dict Position Int -> Dict Position Int
-flood map distance reached distances =
-    let
-        visitTile position ( layer, seen ) =
-            if Dict.member position seen || not (isOpen map position) then
-                ( layer, seen )
-
-            else
-                ( position :: layer, Dict.insert position distance seen )
-    in
-    case List.foldl visitTile ( [], distances ) reached of
-        ( [], all ) ->
-            all
-
-        ( layer, more ) ->
-            flood map (distance + 1) (List.concatMap neighbours layer) more
-
-
 {-| In how many ways the robots can be placed in their compartments.
 -}
 placements : List Compartment -> Result Error Int
 placements compartments =
-    Results.foldl (\{ tiles } -> Checked.mul (List.length tiles)) 1 compartments
+    Result.Extra.foldlWhileOk (\{ tiles } -> Checked.mul (List.length tiles)) 1 compartments
 
 
 
 -- MAP
 
 
-{-| The rows of a region. They may differ in length: everything outside them is crystal.
+{-| A region. Its rows may differ in length: everything outside them is crystal.
 -}
 type alias Map =
-    Array String
-
-
-{-| Row and column.
--}
-type alias Position =
-    ( Int, Int )
-
-
-type Direction
-    = Up
-    | Down
-    | Left
-    | Right
-
-
-directions : List Direction
-directions =
-    [ Up, Down, Left, Right ]
-
-
-neighbour : Direction -> Position -> Position
-neighbour direction ( row, column ) =
-    case direction of
-        Up ->
-            ( row - 1, column )
-
-        Down ->
-            ( row + 1, column )
-
-        Left ->
-            ( row, column - 1 )
-
-        Right ->
-            ( row, column + 1 )
-
-
-neighbours : Position -> List Position
-neighbours position =
-    List.map (\direction -> neighbour direction position) directions
-
-
-{-| The tile at a position, or an empty string outside the rows.
--}
-at : Map -> Position -> String
-at map ( row, column ) =
-    case Array.get row map of
-        Just tiles ->
-            String.slice column (column + 1) tiles
-
-        Nothing ->
-            ""
+    Grid
 
 
 isOpen : Map -> Position -> Bool
 isOpen map position =
-    case at map position of
+    case Grid.at position map of
         "" ->
             False
 
@@ -715,22 +617,13 @@ isOpen map position =
             True
 
 
-robotsOn : Map -> List Position
-robotsOn map =
-    Array.toIndexedList map
-        |> List.concatMap (\( row, tiles ) -> List.map (Tuple.pair row) (String.indexes "@" tiles))
-
-
 {-| The regions, separated by blank lines.
 -}
 parse : String -> Result Error (List Map)
 parse text =
-    case Result.map regions (Results.traverse parseRow (Text.lines text)) of
-        Ok [] ->
-            Err NoAnswer
-
-        outcome ->
-            outcome
+    Result.Extra.combineMap parseRow (Text.lines text)
+        |> Result.map regions
+        |> Result.Extra.filter NoAnswer (not << List.isEmpty)
 
 
 {-| A blank line becomes an empty row. Blanks at the end of a row are ignored, but not those before it.
@@ -759,22 +652,8 @@ isTile char =
 
 regions : List String -> List Map
 regions rows =
-    let
-        close region done =
-            if List.isEmpty region then
-                done
-
-            else
-                Array.fromList region :: done
-
-        add row ( region, done ) =
-            if row == "" then
-                ( [], close region done )
-
-            else
-                ( row :: region, done )
-
-        ( first, others ) =
-            List.foldr add ( [], [] ) rows
-    in
-    close first others
+    -- Every empty row starts a new group.
+    List.Extra.groupWhile (\_ next -> next /= "") rows
+        |> List.map (List.Extra.cons >> List.Extra.remove "")
+        |> List.Extra.removeWhen List.isEmpty
+        |> List.map Grid.fromRows

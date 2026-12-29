@@ -5,10 +5,14 @@ module HarnessTest exposing (suite)
 
 import Check
 import Checked
+import Dict
 import Expect exposing (Expectation)
+import Grid
+import Heap exposing (Heap)
 import Puzzle exposing (Error(..), Part)
 import Random
-import Results
+import Result.Extra
+import Search
 import Test exposing (Test, describe, test)
 import Test.Runner
 import Text
@@ -16,7 +20,7 @@ import Text
 
 suite : Test
 suite =
-    Test.concat [ elmItself, checked, text, results, check ]
+    Test.concat [ elmItself, checked, text, results, grid, search, heap, check ]
 
 
 elmItself : Test
@@ -139,7 +143,7 @@ text =
         , test "numbers" <|
             \_ ->
                 isTrue
-                    (Results.traverse Text.toNumber [ "0", "+7", "-7", "007", "9007199254740991", "-9007199254740991" ]
+                    (Result.Extra.combineMap Text.toNumber [ "0", "+7", "-7", "007", "9007199254740991", "-9007199254740991" ]
                         == Ok [ 0, 7, -7, 7, Checked.limit, -Checked.limit ]
                     )
         , test "numbers just below the limit, where String.toInt rounds" <|
@@ -152,7 +156,7 @@ text =
                         List.map String.fromInt numbers
                 in
                 isTrue
-                    (Results.traverse Text.toNumber texts
+                    (Result.Extra.combineMap Text.toNumber texts
                         == Ok numbers
                         && List.filterMap String.toInt texts
                         /= numbers
@@ -169,11 +173,11 @@ text =
 
 results : Test
 results =
-    describe "Results"
+    describe "the loops of Result.Extra, which must not be recursive"
         [ test "the first error stops the loop" <|
-            \_ -> isTrue (Results.traverse failFrom3 [ 1, 3, 4 ] == Err 3)
+            \_ -> isTrue (Result.Extra.combineMap failFrom3 [ 1, 3, 4 ] == Err 3)
         , test "a long list" <|
-            \_ -> isTrue (Results.foldl (\n sum -> Ok (n + sum)) 0 (List.repeat 1000000 1) == Ok 1000000)
+            \_ -> isTrue (Result.Extra.foldlWhileOk (\n sum -> Ok (n + sum)) 0 (List.repeat 1000000 1) == Ok 1000000)
         ]
 
 
@@ -184,6 +188,81 @@ failFrom3 n =
 
     else
         Err n
+
+
+grid : Test
+grid =
+    describe "Grid"
+        [ test "the tile at a position, nothing outside" <|
+            \_ ->
+                isTrue
+                    (List.map (\position -> Grid.at position (Grid.fromRows [ "ab", "c" ])) [ ( 0, 1 ), ( 1, 0 ), ( 1, 1 ), ( 2, 0 ), ( -1, 0 ), ( 0, -1 ), ( 0, -2 ) ]
+                        == [ "b", "c", "", "", "", "", "" ]
+                    )
+        , test "find" <|
+            \_ -> isTrue (Grid.find "a" (Grid.fromRows [ "aba", "", "ba" ]) == [ ( 0, 0 ), ( 0, 2 ), ( 2, 1 ) ])
+        , test "cells" <|
+            \_ -> isTrue (Grid.cells [ [ 1, 2 ], [], [ 3 ] ] == [ ( ( 0, 0 ), 1 ), ( ( 0, 1 ), 2 ), ( ( 2, 0 ), 3 ) ])
+        , test "isRectangle" <|
+            \_ -> isTrue (List.map Grid.isRectangle [ [], [ "ab", "cd" ], [ "ab", "c" ], [ "a", "bc" ] ] == [ True, True, False, False ])
+        , test "the opposite direction leads back" <|
+            \_ ->
+                isTrue
+                    (List.all (\way -> Grid.neighbour (Grid.opposite way) (Grid.neighbour way ( 5, 7 )) == ( 5, 7 )) Grid.directions
+                        && List.sort (Grid.neighbours ( 5, 7 ))
+                        == [ ( 4, 7 ), ( 5, 6 ), ( 5, 8 ), ( 6, 7 ) ]
+                    )
+        ]
+
+
+search : Test
+search =
+    let
+        -- Two ways round a ring of ten, and 20 that leads nowhere.
+        next n =
+            if n == 20 then
+                []
+
+            else
+                [ modBy 10 (n + 1), modBy 10 (n - 1) ]
+    in
+    describe "Search"
+        [ test "distances" <|
+            \_ -> isTrue (Dict.toList (Search.distances next [ 0, 0 ]) == List.indexedMap Tuple.pair [ 0, 1, 2, 3, 4, 5, 4, 3, 2, 1 ])
+        , test "from several starts" <|
+            \_ -> isTrue (Search.fewestSteps next ((==) 5) [ 20, 0, 3 ] == Just 2)
+        , test "a goal at the start, and none in reach" <|
+            \_ -> isTrue (Search.fewestSteps next ((==) 0) [ 0 ] == Just 0 && Search.fewestSteps next ((==) 5) [ 20 ] == Nothing)
+        , test "a way of 100 000 steps" <|
+            \_ -> isTrue (Search.fewestSteps (\n -> [ min 100000 (n + 1) ]) ((==) 100000) [ 0 ] == Just 100000)
+        ]
+
+
+heap : Test
+heap =
+    let
+        popsInOrder priorities =
+            popAll (List.foldl (\priority -> Heap.insert priority -priority) Heap.empty priorities) []
+                == List.map (\priority -> ( priority, -priority )) (List.sort priorities)
+    in
+    describe "Heap"
+        [ test "random priorities, some of them equal" <|
+            \_ ->
+                Random.step (Random.list 200 (Random.list 30 (Random.int 0 40))) (Random.initialSeed 2026)
+                    |> (\( lists, _ ) -> isTrue (List.all popsInOrder lists))
+        , test "100 000 in either order" <|
+            \_ -> isTrue (popsInOrder (List.range 1 100000) && popsInOrder (List.reverse (List.range 1 100000)))
+        ]
+
+
+popAll : Heap a -> List ( Int, a ) -> List ( Int, a )
+popAll queue popped =
+    case Heap.pop queue of
+        Just ( priority, item, others ) ->
+            popAll others (( priority, item ) :: popped)
+
+        Nothing ->
+            List.reverse popped
 
 
 {-| The checks of the days' tests must themselves fail when they should.

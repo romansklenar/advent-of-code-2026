@@ -5,8 +5,10 @@ module Day01 exposing (partOne, partTwo)
 
 import Checked
 import Dict exposing (Dict)
+import Dict.Extra
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Set
 import Text
 
@@ -30,17 +32,12 @@ naive ranking text =
     let
         rankAll ids =
             Set.toList (Set.fromList ids)
-                |> List.map (\id -> ranking id (occurrences id ids))
+                |> List.map (\id -> ranking id (List.Extra.count ((==) id) ids))
                 |> List.sort
     in
     parse text
         |> Result.andThen (rankAll >> productOfFirstThree)
         |> Puzzle.int
-
-
-occurrences : Int -> List Int -> Int
-occurrences id ids =
-    List.length (List.filter (\other -> other == id) ids)
 
 
 
@@ -50,38 +47,13 @@ occurrences id ids =
 solve : Ranking -> Solver
 solve ranking text =
     parse text
-        |> Result.andThen (tally >> firstThree ranking >> productOfFirstThree)
+        |> Result.andThen (Dict.Extra.frequencies >> firstThree ranking >> productOfFirstThree)
         |> Puzzle.int
-
-
-tally : List Int -> Dict Int Int
-tally ids =
-    let
-        countOneMore count =
-            Just (Maybe.withDefault 0 count + 1)
-    in
-    List.foldl (\id counts -> Dict.update id countOneMore counts) Dict.empty ids
 
 
 firstThree : Ranking -> Dict Int Int -> List Rank
 firstThree ranking counts =
-    Dict.foldl (\id count best -> List.take 3 (insert (ranking id count) best)) [] counts
-
-
-{-| Inserts into a sorted list. Not a tail call, but the list never has more than three elements.
--}
-insert : Rank -> List Rank -> List Rank
-insert new ranks =
-    case ranks of
-        [] ->
-            [ new ]
-
-        first :: rest ->
-            if new < first then
-                new :: ranks
-
-            else
-                first :: insert new rest
+    Dict.foldl (\id count best -> List.take 3 (List.sort (ranking id count :: best))) [] counts
 
 
 
@@ -123,4 +95,4 @@ productOfFirstThree ranks =
 
 parse : String -> Result Error (List Int)
 parse text =
-    Results.traverse Text.toNumber (Text.words text)
+    Result.Extra.combineMap Text.toNumber (Text.words text)

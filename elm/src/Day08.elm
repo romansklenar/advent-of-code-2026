@@ -5,6 +5,7 @@ module Day08 exposing (partOne, partTwo)
 
 import Checked
 import Puzzle exposing (Error(..), Part, Solver)
+import Result.Extra
 import Text
 
 
@@ -67,14 +68,8 @@ maxStep =
 naiveOne : Solver
 naiveOne text =
     parse 0 text
-        |> Result.andThen
-            (\{ seed, first, last } ->
-                if last > maxBuiltLength then
-                    Err Unsupported
-
-                else
-                    Ok (String.slice (first - 1) last (grow last 1 seed))
-            )
+        |> Result.Extra.filter Unsupported (\{ last } -> last <= maxBuiltLength)
+        |> Result.map (\{ seed, first, last } -> String.slice (first - 1) last (grow last 1 seed))
 
 
 {-| Takes steps from this one on until the string has the wanted length.
@@ -95,14 +90,9 @@ grow wanted step string =
 naiveTwo : Solver
 naiveTwo text =
     parse shiftOfPartTwo text
-        |> Result.andThen
-            (\password ->
-                if password.last > maxWalkedPosition || password.last - password.first >= maxWalkedLetters then
-                    Err Unsupported
-
-                else
-                    Ok (trace (walkToStep 1) password)
-            )
+        |> Result.Extra.filter Unsupported
+            (\{ first, last } -> last <= maxWalkedPosition && last - first < maxWalkedLetters)
+        |> Result.map (trace (walkToStep 1))
 
 
 {-| Compares with 0 on purpose: Elm compiles `appended <= step` to a call, which made the walk six times slower.
@@ -237,15 +227,11 @@ locate shift seed ( start, length ) =
     else
         Checked.add start shift
             |> Result.andThen (\first -> Result.map (Password seed first) (Checked.add first (length - 1)))
-            |> Result.andThen refuseBeyondGrowth
+            |> Result.Extra.filter NoAnswer isWritten
 
 
 {-| From two letters on a seed grows forever. A single letter only becomes two, as step 2 would copy a third one.
 -}
-refuseBeyondGrowth : Password -> Result Error Password
-refuseBeyondGrowth password =
-    if String.length password.seed == 1 && password.last > 2 then
-        Err NoAnswer
-
-    else
-        Ok password
+isWritten : Password -> Bool
+isWritten { seed, last } =
+    String.length seed > 1 || last <= 2

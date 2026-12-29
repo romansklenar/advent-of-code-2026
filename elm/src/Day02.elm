@@ -3,8 +3,9 @@ module Day02 exposing (naiveTwoWithin, partOne, partTwo)
 {-| Day 2: Fulminating Farmland. How far a robot travels when each instruction sends it to the next waypoint of a colour.
 -}
 
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 
 
 partOne : Part
@@ -17,7 +18,7 @@ partTwo =
     { example = "02-2.txt", naive = Just (naiveTwoWithin maxInstructions), reference = solveTwo, best = Nothing }
 
 
-{-| Limits the naive part two, whose time grows with the square of the program: two to three seconds for this many. Its
+{-| Limits the naive part two, whose time grows with the square of the program: some seconds for this many. Its
 memory stays small.
 -}
 maxInstructions : Int
@@ -47,16 +48,9 @@ naiveOne text =
 
 naiveTwoWithin : Int -> Solver
 naiveTwoWithin limit text =
-    let
-        travelFurthest program =
-            if List.length program > limit then
-                Err Unsupported
-
-            else
-                Ok (followFurthest start program).travelled
-    in
     parse text
-        |> Result.andThen travelFurthest
+        |> Result.Extra.filter Unsupported (\program -> List.length program <= limit)
+        |> Result.map (followFurthest start >> .travelled)
         |> Puzzle.int
 
 
@@ -73,38 +67,16 @@ follow wanted robot =
         follow wanted next
 
 
-followFurthest : Robot -> List Colour -> Robot
-followFurthest robot program =
-    case program of
-        [] ->
-            robot
-
-        first :: rest ->
-            let
-                furthest =
-                    List.foldl (\colour best -> further (follow colour robot) best) (follow first robot) rest
-            in
-            followFurthest furthest (removeOne furthest.colour program)
-
-
 {-| Never a tie between two colours: the next waypoints of the six lie at six different distances.
 -}
-further : Robot -> Robot -> Robot
-further one other =
-    if one.travelled > other.travelled then
-        one
+followFurthest : Robot -> List Colour -> Robot
+followFurthest robot program =
+    case List.Extra.maximumBy .travelled (List.map (\colour -> follow colour robot) program) of
+        Just furthest ->
+            followFurthest furthest (List.Extra.remove furthest.colour program)
 
-    else
-        other
-
-
-removeOne : Colour -> List Colour -> List Colour
-removeOne colour program =
-    let
-        ( same, others ) =
-            List.partition (\other -> other == colour) program
-    in
-    List.drop 1 same ++ others
+        Nothing ->
+            robot
 
 
 
@@ -142,7 +114,7 @@ furthestDistance program =
         laps =
             6 * List.length program
     in
-    case List.minimum (List.filter (\colour -> colour /= red) program) of
+    case List.minimum (List.Extra.removeWhen ((==) red) program) of
         Just lowest ->
             laps - (6 - lowest)
 
@@ -170,8 +142,8 @@ red =
 parse : String -> Result Error (List Colour)
 parse text =
     String.toList text
-        |> List.filter (\letter -> not (isBlank letter))
-        |> Results.traverse toColour
+        |> List.Extra.removeWhen isBlank
+        |> Result.Extra.combineMap toColour
 
 
 isBlank : Char -> Bool

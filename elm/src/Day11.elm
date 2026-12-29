@@ -6,7 +6,7 @@ one register: the location it gives for an item, and the number of locations for
 
 import Checked
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Text
 
 
@@ -42,7 +42,7 @@ maxRanges =
 solveOne : Solver
 solveOne text =
     parse text
-        |> Result.andThen (Results.foldl run item)
+        |> Result.andThen (Result.Extra.foldlWhileOk run item)
         |> Puzzle.int
 
 
@@ -101,7 +101,7 @@ naiveTwoWithin limit text =
                 Err Unsupported
 
         locations program =
-            Results.foldl undoLine ( [ ( item, item ) ], 1 ) (List.reverse program)
+            Result.Extra.foldlWhileOk undoLine ( [ ( item, item ) ], 1 ) (List.reverse program)
     in
     parse text
         |> Result.andThen (\program -> reach program |> Result.andThen (\_ -> locations program))
@@ -197,7 +197,7 @@ solveTwo text =
     let
         locations program =
             reach program
-                |> Result.andThen (\far -> Results.foldl follow [ Change -far 1, Change (far + 1) -1 ] program)
+                |> Result.andThen (\far -> Result.Extra.foldlWhileOk follow [ Change -far 1, Change (far + 1) -1 ] program)
                 |> Result.andThen (locationsLeadingTo item)
     in
     parse text
@@ -267,7 +267,7 @@ locationsLeadingTo value changes =
             else
                 Ok count
     in
-    Results.foldl addChange 0 changes
+    Result.Extra.foldlWhileOk addChange 0 changes
 
 
 
@@ -292,7 +292,7 @@ reach program =
                 SubtractFrom minuend ->
                     abs minuend
     in
-    Results.foldl (constant >> Checked.add) item program
+    Result.Extra.foldlWhileOk (constant >> Checked.add) item program
         |> Result.andThen
             (\far ->
                 Checked.add far far
@@ -322,7 +322,7 @@ type Condition
 
 parse : String -> Result Error (List Instruction)
 parse text =
-    Results.traverse toInstruction (Text.linesOfWords text)
+    Result.Extra.combineMap toInstruction (Text.linesOfWords text)
 
 
 toInstruction : List String -> Result Error Instruction

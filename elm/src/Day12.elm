@@ -6,8 +6,14 @@ module Day12 exposing (afterExpansions, afterExpansionsWithin, parse, partOne)
 import Checked
 import Day12.Best as Best
 import Dict exposing (Dict)
+import Dict.Extra
+import Grid exposing (Position)
+import Heap exposing (Heap)
+import List.Extra
+import Maybe.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
+import Search
 import Set exposing (Set)
 import Text
 
@@ -35,7 +41,7 @@ afterExpansionsWithin limit expansions =
     }
 
 
-{-| The largest map that the naive version draws, in cells. It bounds the walk to about a second and the memory to some
+{-| The largest map that the naive version draws, in cells. It bounds the walk to a few seconds and the memory to some
 100 MB.
 -}
 maxDrawnCells : Int
@@ -43,9 +49,9 @@ maxDrawnCells =
     200000
 
 
-{-| The most cells to measure: those of one diagram of every room, once per level. An unfavourable schematic takes some
-25 µs for each, so the limit bounds the time to about 5 s. The memory is far from its limit, as only one room is searched
-at a time.
+{-| The most cells to measure: those of one diagram of every room, once per level. The time grows with them, so
+the limit bounds it to some seconds, also for an unfavourable schematic. The memory is far from its limit, as only one
+room is searched at a time.
 -}
 maxCells : Int
 maxCells =
@@ -66,17 +72,17 @@ naive expansions text =
 
 {-| The empty cells of the map, and its side. The power is rounded where it is large, which does not matter here.
 -}
-drawWorkshop : Int -> Schematic -> Result Error ( Int, Set Point )
+drawWorkshop : Int -> Schematic -> Result Error ( Int, Set Position )
 drawWorkshop expansions { side, rooms } =
     let
         mapSide =
             side ^ (expansions + 2)
 
         expand room =
-            Maybe.withDefault [] (Maybe.map .recursive (Dict.get room rooms))
+            Maybe.Extra.unwrap [] .recursive (Dict.get room rooms)
 
         deploy room =
-            Maybe.withDefault [] (Maybe.map .mundane (Dict.get room rooms))
+            Maybe.Extra.unwrap [] .mundane (Dict.get room rooms)
     in
     if mapSide * mapSide > maxDrawnCells then
         Err Unsupported
@@ -84,7 +90,7 @@ drawWorkshop expansions { side, rooms } =
     else
         List.foldl (\_ -> replaceEach expand) (expand 'T') (List.range 1 expansions)
             |> replaceEach deploy
-            |> cells
+            |> Grid.cells
             |> List.filter (\( _, cell ) -> cell == '.')
             |> List.map Tuple.first
             |> Set.fromList
@@ -99,39 +105,20 @@ replaceEach diagramOf =
 
 sideBySide : List Diagram -> Diagram
 sideBySide diagrams =
-    case List.reverse diagrams of
-        [] ->
-            []
-
-        last :: others ->
-            List.foldl (List.map2 (++)) last others
+    Maybe.withDefault [] (List.Extra.foldr1 (List.map2 (++)) diagrams)
 
 
-walkAcross : ( Int, Set Point ) -> Result Error Int
+walkAcross : ( Int, Set Position ) -> Result Error Int
 walkAcross ( side, empty ) =
     let
-        ( start, others ) =
-            Set.partition (\( _, column ) -> column == 0) empty
+        emptyNeighbours cell =
+            List.filter (\next -> Set.member next empty) (Grid.neighbours cell)
+
+        inColumn wanted ( _, column ) =
+            column == wanted
     in
-    walk (side - 1) 0 start others
-
-
-walk : Int -> Int -> Set Point -> Set Point -> Result Error Int
-walk lastColumn steps queue unvisited =
-    if Set.isEmpty queue then
-        Err NoAnswer
-
-    else if List.any (\( _, column ) -> column == lastColumn) (Set.toList queue) then
-        Ok steps
-
-    else
-        let
-            next =
-                Set.toList queue
-                    |> List.concatMap (\cell -> List.map (\direction -> neighbour direction cell) directions)
-                    |> List.filter (\cell -> Set.member cell unvisited)
-        in
-        walk lastColumn (steps + 1) (Set.fromList next) (List.foldl Set.remove unvisited next)
+    Search.fewestSteps emptyNeighbours (inColumn (side - 1)) (List.filter (inColumn 0) (Set.toList empty))
+        |> Result.fromMaybe NoAnswer
 
 
 
@@ -148,7 +135,7 @@ type alias Block =
 {-| A door of one of the blocks that make up a larger one: where that block is, and which way the door faces.
 -}
 type alias Door =
-    ( Point, Direction )
+    ( Position, Direction )
 
 
 solve : Int -> Int -> Solver
@@ -211,8 +198,7 @@ stepsBetween : Direction -> Direction -> Block -> Maybe Int
 stepsBetween from to block =
     Dict.get from block
         |> Maybe.withDefault []
-        |> List.filter (\( door, _ ) -> door == to)
-        |> List.head
+        |> List.Extra.find (\( door, _ ) -> door == to)
         |> Maybe.map Tuple.second
 
 
@@ -243,7 +229,7 @@ blocks schematic level names =
             |> Result.andThen
                 (\inside ->
                     Dict.toList diagrams
-                        |> Results.traverse
+                        |> Result.Extra.combineMap
                             (\( name, diagram ) ->
                                 measure schematic.side (fill inside diagram) |> Result.map (Tuple.pair name)
                             )
@@ -258,9 +244,9 @@ emptyCell =
     Dict.fromList (List.map (\from -> ( from, List.map (\to -> ( to, 0 )) directions )) directions)
 
 
-fill : Dict Char Block -> Diagram -> Dict Point Block
+fill : Dict Char Block -> Diagram -> Dict Position Block
 fill inside diagram =
-    cells diagram
+    Grid.cells diagram
         |> List.filterMap (\( point, name ) -> Dict.get name inside |> Maybe.map (Tuple.pair point))
         |> Dict.fromList
 
@@ -268,7 +254,7 @@ fill inside diagram =
 {-| The steps between the middle doors of a block made of the given ones. They describe it only if no other opening on
 its border leads to one more opening, as a path could then use that one too.
 -}
-measure : Int -> Dict Point Block -> Result Error Block
+measure : Int -> Dict Position Block -> Result Error Block
 measure side inside =
     let
         last =
@@ -290,8 +276,8 @@ measure side inside =
             Set.diff openings (Set.fromList (List.map middleOpening directions))
 
         leadsToAnother opening =
-            Dict.keys (stepsFrom opening inside)
-                |> List.any (\door -> door /= opening && Set.member door openings)
+            stepsFrom opening inside
+                |> Dict.Extra.any (\door _ -> door /= opening && Set.member door openings)
 
         waysFrom ( from, others ) =
             let
@@ -326,34 +312,34 @@ addWay { from, to, steps } block =
 
 {-| Dijkstra's algorithm: the fewest steps from a door to every door in reach.
 -}
-stepsFrom : Door -> Dict Point Block -> Dict Door Int
+stepsFrom : Door -> Dict Position Block -> Dict Door Int
 stepsFrom start inside =
-    search inside (insert ( start, 0 ) Empty) Dict.empty
+    search inside (Heap.insert 0 start Heap.empty) Dict.empty
 
 
-search : Dict Point Block -> Heap -> Dict Door Int -> Dict Door Int
+search : Dict Position Block -> Heap Door -> Dict Door Int -> Dict Door Int
 search inside queue reached =
-    case queue of
-        Empty ->
+    case Heap.pop queue of
+        Nothing ->
             reached
 
-        Node _ ( door, steps ) left right ->
+        Just ( steps, door, others ) ->
             if Dict.member door reached then
-                search inside (merge left right) reached
+                search inside others reached
 
             else
                 let
                     enqueue ( next, more ) =
-                        insert ( next, addSteps steps more )
+                        Heap.insert (addSteps steps more) next
                 in
                 search inside
-                    (List.foldl enqueue (merge left right) (doorsNextTo door inside))
+                    (List.foldl enqueue others (doorsNextTo door inside))
                     (Dict.insert door steps reached)
 
 
 {-| The door that faces this one, a step away in the next block, and the doors in reach inside the same block.
 -}
-doorsNextTo : Door -> Dict Point Block -> List ( Door, Int )
+doorsNextTo : Door -> Dict Position Block -> List ( Door, Int )
 doorsNextTo ( point, direction ) inside =
     let
         sameBlock =
@@ -385,69 +371,10 @@ tooFar =
 
 
 
--- PRIORITY QUEUE, which elm/core does not have: a leftist heap. The path to the right is the shortest way out of every
--- node, so `merge` goes only O(log n) deep.
+-- DIRECTIONS
 
 
-{-| The length of the path to the right, the nearest door with its steps, and the rest.
--}
-type Heap
-    = Empty
-    | Node Int ( Door, Int ) Heap Heap
-
-
-insert : ( Door, Int ) -> Heap -> Heap
-insert item =
-    merge (Node 1 item Empty Empty)
-
-
-merge : Heap -> Heap -> Heap
-merge one two =
-    case ( one, two ) of
-        ( Empty, _ ) ->
-            two
-
-        ( _, Empty ) ->
-            one
-
-        ( Node _ first left right, Node _ second otherLeft otherRight ) ->
-            if Tuple.second first <= Tuple.second second then
-                node first left (merge right two)
-
-            else
-                node second otherLeft (merge one otherRight)
-
-
-node : ( Door, Int ) -> Heap -> Heap -> Heap
-node item one two =
-    if depth one >= depth two then
-        Node (depth two + 1) item one two
-
-    else
-        Node (depth one + 1) item two one
-
-
-depth : Heap -> Int
-depth heap =
-    case heap of
-        Empty ->
-            0
-
-        Node length _ _ _ ->
-            length
-
-
-
--- MAPS
-
-
-{-| Row and column.
--}
-type alias Point =
-    ( Int, Int )
-
-
-{-| Rows down and columns to the right.
+{-| Rows down and columns to the right. Not `Grid.Direction`: a door is a key of a `Dict`, and Elm compares no custom types.
 -}
 type alias Direction =
     ( Int, Int )
@@ -483,14 +410,9 @@ opposite ( down, right ) =
     ( -down, -right )
 
 
-neighbour : Direction -> Point -> Point
+neighbour : Direction -> Position -> Position
 neighbour ( down, right ) ( row, column ) =
     ( row + down, column + right )
-
-
-cells : Diagram -> List ( Point, Char )
-cells diagram =
-    List.concat (List.indexedMap (\row -> List.indexedMap (\column cell -> ( ( row, column ), cell ))) diagram)
 
 
 
@@ -515,7 +437,7 @@ type alias Diagram =
 
 parse : String -> Result Error Schematic
 parse text =
-    Results.foldl addLine [] (Text.linesOfWords text)
+    Result.Extra.foldlWhileOk addLine [] (Text.linesOfWords text)
         |> Result.andThen toSchematic
 
 

@@ -4,8 +4,12 @@ module Day06 exposing (Anchor, Point, partOne, partTwo, partTwoWith)
 -}
 
 import Dict exposing (Dict)
+import Dict.Extra
+import Grid exposing (Position)
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
+import Search
 import Set exposing (Set)
 import Text
 
@@ -92,7 +96,7 @@ untangleNaive wires =
             case nearestCorner of
                 Just ( steps, other ) ->
                     gridOfCells (steps + 1) (cells steps fromCorner (distancesFrom other wires))
-                        |> Result.andThen (onlyIf (\grid -> wiresOf grid == wires))
+                        |> Result.Extra.filter Malformed (\grid -> wiresOf grid == wires)
 
                 Nothing ->
                     Err Malformed
@@ -105,7 +109,7 @@ untangleNaive wires =
 from them add up to `steps` and twice the row, and they differ by an amount that depends only on the column. If the lights
 form no grid, the cells are meaningless, and the comparison of the wires finds that out.
 -}
-cells : Int -> Dict Int Int -> Dict Int Int -> Dict ( Int, Int ) Int
+cells : Int -> Dict Int Int -> Dict Int Int -> Dict Position Int
 cells steps fromCorner fromOther =
     let
         cell a b =
@@ -120,7 +124,7 @@ cells steps fromCorner fromOther =
         Dict.empty
 
 
-gridOfCells : Int -> Dict ( Int, Int ) Int -> Result Error Grid
+gridOfCells : Int -> Dict Position Int -> Result Error Grid
 gridOfCells side lights =
     let
         indices =
@@ -129,7 +133,7 @@ gridOfCells side lights =
         lightAt row column =
             Result.fromMaybe Malformed (Dict.get ( row, column ) lights)
     in
-    Results.traverse (\row -> Results.traverse (lightAt row) indices) indices
+    Result.Extra.combineMap (\row -> Result.Extra.combineMap (lightAt row) indices) indices
 
 
 wiresOf : Grid -> Wires
@@ -139,7 +143,7 @@ wiresOf grid =
             List.concatMap pairs grid
 
         down =
-            List.concat (List.map2 (List.map2 Tuple.pair) grid (List.drop 1 grid))
+            List.concat (List.map2 List.Extra.zip grid (List.drop 1 grid))
     in
     List.foldl connect Dict.empty (across ++ down)
 
@@ -148,27 +152,7 @@ wiresOf grid =
 -}
 distancesFrom : Int -> Wires -> Dict Int Int
 distancesFrom start wires =
-    spread wires 1 [ start ] (Dict.singleton start 0)
-
-
-spread : Wires -> Int -> List Int -> Dict Int Int -> Dict Int Int
-spread wires distance queue distances =
-    let
-        reach light ( reached, known ) =
-            if Dict.member light known then
-                ( reached, known )
-
-            else
-                ( light :: reached, Dict.insert light distance known )
-
-        ( next, all ) =
-            List.foldl (\light state -> Set.foldl reach state (neighbours light wires)) ( [], distances ) queue
-    in
-    if List.isEmpty next then
-        distances
-
-    else
-        spread wires (distance + 1) next all
+    Search.distances (\light -> Set.toList (neighbours light wires)) [ start ]
 
 
 
@@ -195,14 +179,14 @@ untangle wires =
     let
         -- Counting the wires of a light with thousands of them again and again would take quadratic time.
         noneHasTooMany =
-            List.all (\others -> Set.size others <= 4) (Dict.values wires)
+            Dict.Extra.all (\_ others -> Set.size others <= 4) wires
     in
     case ( corners wires, noneHasTooMany ) of
         ( corner :: _, True ) ->
             topRow wires corner [ corner ] (Set.singleton corner)
                 |> Result.andThen
                     (\( top, placed ) -> rowsBelow wires (List.length top - 1) top [ top ] placed)
-                |> Result.andThen (onlyIf (isWhole wires))
+                |> Result.Extra.filter Malformed (isWhole wires)
 
         _ ->
             Err Malformed
@@ -231,7 +215,7 @@ rowsBelow wires missing above grid placed =
         Ok grid
 
     else
-        case Results.foldl (placeBelow wires) ( [], placed ) above of
+        case Result.Extra.foldlWhileOk (placeBelow wires) ( [], placed ) above of
             Ok ( reversed, nowPlaced ) ->
                 let
                     row =
@@ -257,7 +241,7 @@ placeBelow wires above ( row, placed ) =
 
 unplacedNeighbours : Int -> Wires -> Set Int -> List Int
 unplacedNeighbours light wires placed =
-    List.filter (\other -> not (Set.member other placed)) (Set.toList (neighbours light wires))
+    List.Extra.removeWhen (\other -> Set.member other placed) (Set.toList (neighbours light wires))
 
 
 {-| Whether the grid has all the lights and all the wires. Each light is wired to the one above it, or it would not be
@@ -270,7 +254,7 @@ isWhole wires grid =
             List.length grid
 
         wireEnds =
-            Dict.foldl (\_ others total -> total + Set.size others) 0 wires
+            List.sum (List.map Set.size (Dict.values wires))
 
         isWire ( a, b ) =
             Set.member b (neighbours a wires)
@@ -290,8 +274,8 @@ middle grid =
         side =
             List.length grid
 
-        atMiddle list =
-            List.head (List.drop (side // 2) list)
+        atMiddle =
+            List.Extra.getAt (side // 2)
     in
     if modBy 2 side == 0 then
         Err NoAnswer
@@ -313,10 +297,10 @@ locate anchors wanted grid =
             Result.fromMaybe NoAnswer (Dict.get light points)
 
         placements from =
-            List.filterMap (place (List.map2 Tuple.pair from (List.map Tuple.second anchors))) orientations
+            List.filterMap (place (List.Extra.zip from (List.map Tuple.second anchors))) orientations
     in
     Result.map2 (\from target -> List.map (\placement -> placement target) (placements from))
-        (Results.traverse (Tuple.first >> pointOf) anchors)
+        (Result.Extra.combineMap (Tuple.first >> pointOf) anchors)
         (pointOf wanted)
         |> Result.andThen theOnlyPoint
 
@@ -340,7 +324,7 @@ place goals orient =
             in
             ( goalX - x, goalY - y )
     in
-    case Set.toList (Set.fromList (List.map shift goals)) of
+    case List.Extra.unique (List.map shift goals) of
         [ ( shiftX, shiftY ) ] ->
             Just (orient >> Tuple.mapBoth ((+) shiftX) ((+) shiftY))
 
@@ -365,7 +349,7 @@ orientations =
 
 theOnlyPoint : List Point -> Result Error String
 theOnlyPoint points =
-    case Set.toList (Set.fromList points) of
+    case List.Extra.unique points of
         [ ( x, y ) ] ->
             Ok (String.fromInt x ++ "," ++ String.fromInt y)
 
@@ -398,16 +382,7 @@ corners wires =
 -}
 pairs : List a -> List ( a, a )
 pairs list =
-    List.map2 Tuple.pair list (List.drop 1 list)
-
-
-onlyIf : (a -> Bool) -> a -> Result Error a
-onlyIf isValid value =
-    if isValid value then
-        Ok value
-
-    else
-        Err Malformed
+    List.Extra.zip list (List.drop 1 list)
 
 
 parse : String -> Result Error Wires
@@ -417,7 +392,7 @@ parse text =
             Err NoAnswer
 
         words ->
-            Results.traverse parseLine words
+            Result.Extra.combineMap parseLine words
                 |> Result.map (List.concat >> List.foldl connect Dict.empty)
 
 
@@ -429,7 +404,7 @@ parseLine line =
         [ light, others ] ->
             Result.map2 (\from -> List.map (Tuple.pair from))
                 (Text.toNumber light)
-                (Results.traverse Text.toNumber (String.split "," others))
+                (Result.Extra.combineMap Text.toNumber (String.split "," others))
 
         _ ->
             Err Malformed

@@ -7,8 +7,11 @@ that join all the traces into one circuit.
 import Checked
 import Day09.Best as Best
 import Dict exposing (Dict)
+import Dict.Extra
+import Grid exposing (Direction(..), Position, directions, neighbour, opposite)
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Text
 
 
@@ -37,7 +40,7 @@ maxLooks =
     2000000
 
 
-{-| The naive part two tries every way through the board: some 5 s for 34 traces, over 20 s for 36.
+{-| The naive part two tries every way through the board: some seconds for 34 traces, four times as long for 36.
 -}
 maxTraces : Int
 maxTraces =
@@ -132,18 +135,15 @@ crossOut position ( changed, board ) =
 naiveTwo : Solver
 naiveTwo text =
     parse text
+        |> Result.Extra.filter Unsupported (\sketch -> Dict.size sketch <= maxTraces)
         |> Result.andThen
             (\sketch ->
-                if Dict.size sketch > maxTraces then
-                    Err Unsupported
+                case circuits sketch of
+                    [ circuit ] ->
+                        printTime (Dict.toList circuit)
 
-                else
-                    case circuits sketch of
-                        [ circuit ] ->
-                            printTime (Dict.toList circuit)
-
-                        _ ->
-                            Err NoAnswer
+                    _ ->
+                        Err NoAnswer
             )
         |> Puzzle.int
 
@@ -207,14 +207,8 @@ solveOne text =
 solveTwoWithin : Int -> Solver
 solveTwoWithin steps text =
     parse text
-        |> Result.andThen
-            (\sketch ->
-                if Dict.isEmpty sketch || not (sameColours sketch) then
-                    Err NoAnswer
-
-                else
-                    draw (Just { missing = Dict.size sketch, farEnds = Dict.empty }) sketch
-            )
+        |> Result.Extra.filter NoAnswer (\sketch -> not (Dict.isEmpty sketch) && sameColours sketch)
+        |> Result.andThen (\sketch -> draw (Just { missing = Dict.size sketch, farEnds = Dict.empty }) sketch)
         |> Result.andThen deduce
         |> Result.andThen (\board -> search steps Nothing [ { board | unfinished = openTraces board } ])
         |> Result.andThen (shapesOf >> printTime)
@@ -270,7 +264,7 @@ draw circuit sketch =
                     Ok board
 
                 Trace shape ->
-                    Results.foldl (drawSide position shape) board directions
+                    Result.Extra.foldlWhileOk (drawSide position shape) board directions
 
         drawSide position shape side board =
             if connects side shape then
@@ -279,7 +273,7 @@ draw circuit sketch =
             else
                 cut position side board
     in
-    Results.foldl drawTile
+    Result.Extra.foldlWhileOk drawTile
         { traces = Dict.map openSides sketch, toCheck = Dict.keys sketch, circuit = circuit, unfinished = [] }
         (Dict.toList sketch)
 
@@ -312,10 +306,10 @@ check position board =
         Err NoAnswer
 
     else if List.length joined == 2 then
-        Results.foldl (cut position) board open
+        Result.Extra.foldlWhileOk (cut position) board open
 
     else if possible == 2 then
-        Results.foldl (join position) board open
+        Result.Extra.foldlWhileOk (join position) board open
 
     else
         Ok board
@@ -368,13 +362,13 @@ decide addTo position side board =
             neighbour side position
 
         close decided { joined, open } =
-            { joined = addTo decided joined, open = List.filter (\direction -> direction /= decided) open }
+            { joined = addTo decided joined, open = List.Extra.remove decided open }
     in
     { board
         | traces =
             board.traces
-                |> Dict.update position (Maybe.map (close side))
-                |> Dict.update other (Maybe.map (close (opposite side)))
+                |> Dict.Extra.updateIfExists position (close side)
+                |> Dict.Extra.updateIfExists other (close (opposite side))
         , toCheck = position :: other :: board.toCheck
     }
 
@@ -407,7 +401,7 @@ connectPaths one other board =
             else
                 (sidesOf first next).open
                     |> List.filter (\side -> neighbour side first == last)
-                    |> Results.foldl (cut first) next
+                    |> Result.Extra.foldlWhileOk (cut first) next
 
 
 openTraces : Board -> List Position
@@ -495,64 +489,10 @@ connects direction shape =
 
 printTime : List ( Position, Shape ) -> Result Error Int
 printTime traces =
-    Results.foldl
+    Result.Extra.foldlWhileOk
         (\( ( row, column ), { baseTime } ) total -> Checked.add total (baseTime * (1 + row + 1000 * column)))
         0
         traces
-
-
-
--- DIRECTIONS
-
-
-type Direction
-    = Up
-    | Down
-    | Left
-    | Right
-
-
-directions : List Direction
-directions =
-    [ Up, Down, Left, Right ]
-
-
-opposite : Direction -> Direction
-opposite direction =
-    case direction of
-        Up ->
-            Down
-
-        Down ->
-            Up
-
-        Left ->
-            Right
-
-        Right ->
-            Left
-
-
-{-| Row and column, from 0.
--}
-type alias Position =
-    ( Int, Int )
-
-
-neighbour : Direction -> Position -> Position
-neighbour direction ( row, column ) =
-    case direction of
-        Up ->
-            ( row - 1, column )
-
-        Down ->
-            ( row + 1, column )
-
-        Left ->
-            ( row, column - 1 )
-
-        Right ->
-            ( row, column + 1 )
 
 
 
@@ -578,27 +518,15 @@ parse text =
         rows =
             Text.rowsOfMap text
 
-        width =
-            Maybe.withDefault 0 (Maybe.map String.length (List.head rows))
+        traces =
+            List.Extra.removeWhen (\( _, char ) -> char == '#') (Grid.cells (List.map String.toList rows))
     in
-    if List.all (\row -> String.length row == width) rows then
-        Results.foldl parseRow Dict.empty (List.indexedMap Tuple.pair rows)
+    if Grid.isRectangle rows then
+        Result.Extra.combineMap (Result.Extra.combineMapSecond parseTile) traces
+            |> Result.map Dict.fromList
 
     else
         Err Malformed
-
-
-parseRow : ( Int, String ) -> Sketch -> Result Error Sketch
-parseRow ( row, line ) sketch =
-    let
-        addTile ( column, char ) known =
-            if char == '#' then
-                Ok known
-
-            else
-                Result.map (\tile -> Dict.insert ( row, column ) tile known) (parseTile char)
-    in
-    Results.foldl addTile sketch (List.indexedMap Tuple.pair (String.toList line))
 
 
 parseTile : Char -> Result Error Tile
@@ -607,7 +535,6 @@ parseTile char =
         Ok Damaged
 
     else
-        List.filter (\shape -> shape.tile == char) shapes
-            |> List.head
+        List.Extra.find (\shape -> shape.tile == char) shapes
             |> Maybe.map Trace
             |> Result.fromMaybe Malformed

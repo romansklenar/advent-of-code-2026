@@ -5,8 +5,9 @@ module Day05 exposing (partOne, partTwo, solveOneWithin, solveTwoWithin)
 
 import Array exposing (Array)
 import Checked
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Set exposing (Set)
 import Text
 
@@ -58,7 +59,7 @@ everySequence presses labels shown =
 
     else
         labels
-            |> Results.traverse
+            |> Result.Extra.combineMap
                 (\label -> pressLabel label shown |> Result.andThen (everySequence (presses - 1) labels))
             |> Result.map (\displays -> shown :: List.concat displays)
 
@@ -99,14 +100,8 @@ untilNothingNew labels known =
 fewLabels : String -> Result Error (List String)
 fewLabels text =
     parse text
-        |> Result.andThen
-            (\buttons ->
-                if List.length buttons > maxNaiveButtons then
-                    Err Unsupported
-
-                else
-                    Ok (List.map (String.slice 1 -1) (Text.words text))
-            )
+        |> Result.Extra.filter Unsupported (\buttons -> List.length buttons <= maxNaiveButtons)
+        |> Result.map (\_ -> List.map (String.slice 1 -1) (Text.words text))
 
 
 pressLabel : String -> String -> Result Error String
@@ -179,8 +174,8 @@ display digits =
 sumOfDistinct : List String -> Result Error Int
 sumOfDistinct displays =
     Set.toList (Set.fromList displays)
-        |> Results.traverse fromDigits
-        |> Result.andThen (Results.foldl Checked.add 0)
+        |> Result.Extra.combineMap fromDigits
+        |> Result.andThen (Result.Extra.foldlWhileOk Checked.add 0)
 
 
 
@@ -192,7 +187,7 @@ solveOneWithin : Int -> Solver
 solveOneWithin presses text =
     parse text
         |> Result.andThen (\buttons -> pressRounds 3 presses buttons [ 0 ] (Set.singleton 0))
-        |> Result.andThen (Set.toList >> Results.foldl Checked.add 0)
+        |> Result.andThen (Set.toList >> Result.Extra.foldlWhileOk Checked.add 0)
         |> Puzzle.int
 
 
@@ -211,7 +206,7 @@ pressRounds rounds pressesLeft buttons newest known =
         Err Unsupported
 
     else
-        case Results.foldl (pressEach buttons) ( [], known ) newest of
+        case Result.Extra.foldlWhileOk (pressEach buttons) ( [], known ) newest of
             Ok ( next, nowKnown ) ->
                 pressRounds (rounds - 1) pressesAfter buttons next nowKnown
 
@@ -231,7 +226,7 @@ pressEach buttons shown found =
             else
                 ( value :: new, Set.insert value known )
     in
-    Results.foldl (\button before -> Result.map (\value -> add value before) (press button shown)) found buttons
+    Result.Extra.foldlWhileOk (\button before -> Result.map (\value -> add value before) (press button shown)) found buttons
 
 
 solveTwoWithin : Int -> Solver
@@ -242,7 +237,7 @@ solveTwoWithin presses text =
     in
     parse text
         |> Result.andThen (\buttons -> pressUntilDone presses buttons [ 0 ] onlyZeroKnown)
-        |> Result.map (Array.toIndexedList >> List.filter Tuple.second >> List.map Tuple.first >> List.sum)
+        |> Result.map (Array.toList >> List.Extra.elemIndices True >> List.sum)
         |> Puzzle.int
 
 
@@ -345,7 +340,7 @@ type Button
 
 parse : String -> Result Error (List Button)
 parse text =
-    Results.traverse toButton (Text.words text)
+    Result.Extra.combineMap toButton (Text.words text)
 
 
 toButton : String -> Result Error Button
@@ -370,7 +365,7 @@ fromLabel label =
             Result.map Multiply (toOperand factor)
 
         ( _, Just ( '/', divisor ) ) ->
-            toOperand divisor |> Result.andThen toDivide
+            toOperand divisor |> Result.Extra.filter Malformed ((/=) 0) |> Result.map Divide
 
         _ ->
             case String.split "->" label of
@@ -382,15 +377,6 @@ fromLabel label =
 
                 _ ->
                     Err Malformed
-
-
-toDivide : Int -> Result Error Button
-toDivide divisor =
-    if divisor == 0 then
-        Err Malformed
-
-    else
-        Ok (Divide divisor)
 
 
 {-| The digits unchanged, if they are a valid operand.

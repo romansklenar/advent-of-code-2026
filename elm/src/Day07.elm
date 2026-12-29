@@ -3,10 +3,12 @@ module Day07 exposing (partOne, partTwo)
 {-| Day 7: Lava Flows. Where a named location is, by statements that place locations relative to each other.
 -}
 
-import Checked
 import Dict exposing (Dict)
+import Dict.Extra
+import Fraction exposing (Fraction)
+import Maybe.Extra
 import Puzzle exposing (Error(..), Part, Solver)
-import Results
+import Result.Extra
 import Text
 
 
@@ -21,8 +23,8 @@ partTwo =
 
 
 {-| The most free locations that a definition, or a statement about to be solved, may mention. Without this limit they
-can fill up, and an input of 100 kB can take over 20 s; with it the worst one found took 5 s. It also bounds the memory:
-at most this many factors for each line.
+can fill up, and an input of 100 kB can take several times as long as the worst one found with it, which takes some
+seconds. It also bounds the memory: at most this many factors for each line.
 -}
 maxUnknowns : Int
 maxUnknowns =
@@ -50,14 +52,8 @@ type alias Definitions =
 naive : String -> Solver
 naive wanted text =
     parse text
-        |> Result.andThen
-            (\statements ->
-                if List.length statements > maxNaiveLines then
-                    Err Unsupported
-
-                else
-                    Results.foldl defineEverywhere Dict.empty statements
-            )
+        |> Result.Extra.filter Unsupported (\statements -> List.length statements <= maxNaiveLines)
+        |> Result.andThen (Result.Extra.foldlWhileOk defineEverywhere Dict.empty)
         |> Result.andThen (placeOf wanted)
 
 
@@ -74,7 +70,7 @@ defineEverywhere statement definitions =
     substitute definitions statement
         |> Result.andThen (define (Dict.toList >> List.head))
         |> Result.andThen
-            (\new -> Results.foldl (update new) (Dict.union new definitions) (Dict.toList definitions))
+            (\new -> Result.Extra.foldlWhileOk (update new) (Dict.union new definitions) (Dict.toList definitions))
 
 
 
@@ -85,7 +81,7 @@ defineEverywhere statement definitions =
 solve : String -> Solver
 solve wanted text =
     parse text
-        |> Result.andThen (Results.foldl learn Dict.empty)
+        |> Result.andThen (Result.Extra.foldlWhileOk learn Dict.empty)
         |> Result.andThen (refresh [ wanted ])
         |> Result.andThen (placeOf wanted)
 
@@ -105,16 +101,8 @@ learn statement definitions =
 -}
 easiestTerm : Dict String Fraction -> Maybe ( String, Fraction )
 easiestTerm terms =
-    let
-        isUnit _ (Fraction top bottom) =
-            abs top == 1 && bottom == 1
-    in
-    case Dict.toList (Dict.filter isUnit terms) of
-        unit :: _ ->
-            Just unit
-
-        [] ->
-            List.head (Dict.toList terms)
+    Dict.Extra.find (\_ factor -> Fraction.isUnit factor) terms
+        |> Maybe.Extra.orElse (List.head (Dict.toList terms))
 
 
 {-| Brings the definitions of these locations up to date, so that they mention only free locations.
@@ -150,12 +138,8 @@ refresh names definitions =
 
 isStale : Definitions -> String -> Bool
 isStale definitions name =
-    case Dict.get name definitions of
-        Just definition ->
-            not (List.isEmpty (definedIn definitions definition))
-
-        Nothing ->
-            False
+    Dict.get name definitions
+        |> Maybe.Extra.unwrap False (\definition -> not (List.isEmpty (definedIn definitions definition)))
 
 
 
@@ -182,15 +166,8 @@ substitute definitions expression =
                 Nothing ->
                     Ok result
     in
-    Results.foldl replace expression (Dict.toList expression.terms)
-        |> Result.andThen
-            (\result ->
-                if Dict.size result.terms > maxUnknowns then
-                    Err Unsupported
-
-                else
-                    Ok result
-            )
+    Result.Extra.foldlWhileOk replace expression (Dict.toList expression.terms)
+        |> Result.Extra.filter Unsupported (\{ terms } -> Dict.size terms <= maxUnknowns)
 
 
 {-| Solves a statement about free locations for the one that `choose` picks. The result has this one definition, or none
@@ -200,7 +177,7 @@ define : (Dict String Fraction -> Maybe ( String, Fraction )) -> Expression -> R
 define choose statement =
     case choose statement.terms of
         Just ( name, factor ) ->
-            addMultiple (negativeReciprocal factor) { statement | terms = Dict.remove name statement.terms } zero
+            addMultiple (Fraction.negativeReciprocal factor) { statement | terms = Dict.remove name statement.terms } zero
                 |> Result.map (Dict.singleton name)
 
         Nothing ->
@@ -217,8 +194,8 @@ placeOf : String -> Definitions -> Result Error String
 placeOf wanted definitions =
     case Dict.get wanted definitions of
         Just { terms, x, y } ->
-            case ( Dict.isEmpty terms, x, y ) of
-                ( True, Fraction wholeX 1, Fraction wholeY 1 ) ->
+            case ( Dict.isEmpty terms, Fraction.toInt x, Fraction.toInt y ) of
+                ( True, Just wholeX, Just wholeY ) ->
                     Ok (String.fromInt wholeX ++ "," ++ String.fromInt wholeY)
 
                 _ ->
@@ -245,7 +222,7 @@ zero =
 
 point : Int -> Int -> Expression
 point x y =
-    { terms = Dict.empty, x = Fraction x 1, y = Fraction y 1 }
+    { terms = Dict.empty, x = Fraction.fromInt x, y = Fraction.fromInt y }
 
 
 {-| `addMultiple factor added expression` is `expression + factor * added`.
@@ -253,114 +230,22 @@ point x y =
 addMultiple : Fraction -> Expression -> Expression -> Result Error Expression
 addMultiple factor added expression =
     Result.map3 Expression
-        (Results.foldl (addTerm factor) expression.terms (Dict.toList added.terms))
-        (addProduct factor added.x expression.x)
-        (addProduct factor added.y expression.y)
+        (Result.Extra.foldlWhileOk (addTerm factor) expression.terms (Dict.toList added.terms))
+        (Fraction.addProduct factor added.x expression.x)
+        (Fraction.addProduct factor added.y expression.y)
 
 
 addTerm : Fraction -> ( String, Fraction ) -> Dict String Fraction -> Result Error (Dict String Fraction)
 addTerm multiplier ( name, factor ) terms =
-    addProduct multiplier factor (Maybe.withDefault (Fraction 0 1) (Dict.get name terms))
+    Fraction.addProduct multiplier factor (Maybe.withDefault (Fraction.fromInt 0) (Dict.get name terms))
         |> Result.map
-            (\(Fraction top bottom) ->
-                if top == 0 then
+            (\sum ->
+                if Fraction.isZero sum then
                     Dict.remove name terms
 
                 else
-                    Dict.insert name (Fraction top bottom) terms
+                    Dict.insert name sum terms
             )
-
-
-
--- FRACTIONS
-
-
-{-| Top and bottom in lowest terms, the bottom positive, so equal fractions have equal parts.
--}
-type Fraction
-    = Fraction Int Int
-
-
-one : Fraction
-one =
-    Fraction 1 1
-
-
-minusOne : Fraction
-minusOne =
-    Fraction -1 1
-
-
-{-| `addProduct a b sum` is `sum + a * b`.
--}
-addProduct : Fraction -> Fraction -> Fraction -> Result Error Fraction
-addProduct a b sum =
-    Result.andThen (add sum) (multiply a b)
-
-
-{-| Divides by the common divisors first, so only a result that is itself out of range is refused.
--}
-multiply : Fraction -> Fraction -> Result Error Fraction
-multiply (Fraction topA bottomA) (Fraction topB bottomB) =
-    let
-        divisorA =
-            commonDivisor topA bottomB
-
-        divisorB =
-            commonDivisor topB bottomA
-    in
-    Result.map2 Fraction
-        (Checked.mul (Checked.floorDiv topA divisorA) (Checked.floorDiv topB divisorB))
-        (Checked.mul (Checked.floorDiv bottomA divisorB) (Checked.floorDiv bottomB divisorA))
-
-
-add : Fraction -> Fraction -> Result Error Fraction
-add (Fraction topA bottomA) (Fraction topB bottomB) =
-    let
-        shared =
-            commonDivisor bottomA bottomB
-
-        scaleA =
-            Checked.floorDiv bottomB shared
-
-        scaleB =
-            Checked.floorDiv bottomA shared
-
-        reduce top =
-            -- Only a divisor of `shared` can be left in both the new top and the common bottom.
-            let
-                divisor =
-                    commonDivisor top shared
-            in
-            Checked.mul (Checked.floorDiv bottomA divisor) scaleA
-                |> Result.map (Fraction (Checked.floorDiv top divisor))
-    in
-    Result.map2 Checked.add (Checked.mul topA scaleA) (Checked.mul topB scaleB)
-        |> Result.andThen identity
-        |> Result.andThen reduce
-
-
-{-| -1 / fraction, for a fraction other than zero.
--}
-negativeReciprocal : Fraction -> Fraction
-negativeReciprocal (Fraction top bottom) =
-    if top < 0 then
-        Fraction bottom -top
-
-    else
-        Fraction -bottom top
-
-
-{-| The greatest common divisor of any number and a positive one; it is positive.
--}
-commonDivisor : Int -> Int -> Int
-commonDivisor number positive =
-    case modBy positive number of
-        0 ->
-            positive
-
-        rest ->
-            commonDivisor positive rest
 
 
 
@@ -371,20 +256,20 @@ commonDivisor number positive =
 -}
 parse : String -> Result Error (List Expression)
 parse text =
-    Results.traverse toStatement (Text.linesOfWords text)
+    Result.Extra.combineMap toStatement (Text.linesOfWords text)
 
 
 toStatement : List String -> Result Error Expression
 toStatement line =
     case line of
         [ name, "is", "at", place ] ->
-            Result.andThen (addLocations [ ( name, minusOne ) ]) (toPoint place)
+            Result.andThen (addLocations [ ( name, -1 ) ]) (toPoint place)
 
         [ name, "is", offset, "from", start ] ->
-            Result.andThen (addLocations [ ( name, minusOne ), ( start, one ) ]) (toPoint offset)
+            Result.andThen (addLocations [ ( name, -1 ), ( start, 1 ) ]) (toPoint offset)
 
         [ name, "is", "between", first, "and", second ] ->
-            addLocations [ ( name, Fraction -2 1 ), ( first, one ), ( second, one ) ] zero
+            addLocations [ ( name, -2 ), ( first, 1 ), ( second, 1 ) ] zero
 
         _ ->
             Err Malformed
@@ -392,14 +277,16 @@ toStatement line =
 
 {-| A statement may name the same location twice, so the factors are added up.
 -}
-addLocations : List ( String, Fraction ) -> Expression -> Result Error Expression
+addLocations : List ( String, Int ) -> Expression -> Result Error Expression
 addLocations locations expression =
-    if List.all (Tuple.first >> String.all Char.isUpper) locations then
-        Results.foldl (addTerm one) expression.terms locations
-            |> Result.map (\terms -> { expression | terms = terms })
-
-    else
-        Err Malformed
+    let
+        addLocation ( name, factor ) =
+            addTerm (Fraction.fromInt 1) ( name, Fraction.fromInt factor )
+    in
+    Ok locations
+        |> Result.Extra.filter Malformed (List.all (Tuple.first >> String.all Char.isUpper))
+        |> Result.andThen (Result.Extra.foldlWhileOk addLocation expression.terms)
+        |> Result.map (\terms -> { expression | terms = terms })
 
 
 toPoint : String -> Result Error Expression

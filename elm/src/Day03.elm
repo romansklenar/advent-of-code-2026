@@ -3,8 +3,11 @@ module Day03 exposing (Rotation(..), partOne, partTwo, solveWithin)
 {-| Day 3: Foggy Forest. The number of squares on a map with a tree at each of their four corners.
 -}
 
-import Array exposing (Array)
+import Array
+import Grid exposing (Grid, Position)
+import List.Extra
 import Puzzle exposing (Error(..), Part, Solver)
+import Result.Extra
 import Set exposing (Set)
 import Text
 
@@ -26,7 +29,7 @@ type Rotation
     | Any
 
 
-{-| The most pairs of trees the reference may have to try, which bounds its time to about five seconds. It keeps
+{-| The most pairs of trees the reference may have to try, which bounds its time to about ten seconds. It keeps
 nothing per pair, so the memory depends on the map alone.
 -}
 maxPairs : Int
@@ -34,7 +37,7 @@ maxPairs =
     200000000
 
 
-{-| The most trees for the naive version, which tries every two of them. That takes less than a second.
+{-| The most trees for the naive version, which tries every two of them. That takes about a second.
 -}
 maxTrees : Int
 maxTrees =
@@ -47,41 +50,31 @@ maxTrees =
 
 naive : Rotation -> Solver
 naive rotation text =
-    let
-        count trees =
-            if Set.size trees > maxTrees then
-                Err Unsupported
-
-            else
-                Ok (countDiagonals rotation trees // 2)
-    in
     parse text
-        |> Result.andThen (treesOf >> count)
+        |> Result.map (\{ cells } -> Set.fromList (Grid.find "#" cells))
+        |> Result.Extra.filter Unsupported (\trees -> Set.size trees <= maxTrees)
+        |> Result.map (\trees -> countDiagonals rotation trees // 2)
         |> Puzzle.int
-
-
-treesOf : Forest -> Set ( Int, Int )
-treesOf forest =
-    forest.rows
-        |> List.concatMap (\{ row, columns } -> List.map (Tuple.pair row) columns)
-        |> Set.fromList
 
 
 {-| Every square has two diagonals. Each is found from its upper end only, or from the left one if it is level.
 -}
-countDiagonals : Rotation -> Set ( Int, Int ) -> Int
+countDiagonals : Rotation -> Set Position -> Int
 countDiagonals rotation trees =
     let
         countFrom tree =
-            Set.size (Set.filter (\other -> tree < other && isDiagonal rotation trees tree other) trees)
+            List.Extra.count (\other -> tree < other && isDiagonal rotation trees tree other) all
+
+        all =
+            Set.toList trees
     in
-    List.sum (List.map countFrom (Set.toList trees))
+    List.sum (List.map countFrom all)
 
 
 {-| From the centre, half a diagonal leads to its ends, and the same turned by 90° to the other two corners. These
 are cells only if the steps down and right have an even sum.
 -}
-isDiagonal : Rotation -> Set ( Int, Int ) -> ( Int, Int ) -> ( Int, Int ) -> Bool
+isDiagonal : Rotation -> Set Position -> Position -> Position -> Bool
 isDiagonal rotation trees ( row, column ) ( otherRow, otherColumn ) =
     let
         ( down, right ) =
@@ -107,15 +100,9 @@ solveWithin : Int -> Rotation -> Solver
 solveWithin limit rotation text =
     let
         count forest =
-            let
-                pairs =
-                    rowPairs rotation forest
-            in
-            if List.sum (List.map mostTreePairs pairs) > limit then
-                Err Unsupported
-
-            else
-                Ok (List.sum (List.map (countSquares forest.cells) pairs))
+            Ok (rowPairs rotation forest)
+                |> Result.Extra.filter Unsupported (\pairs -> List.sum (List.map mostTreePairs pairs) <= limit)
+                |> Result.map (List.map (countSquares forest.cells) >> List.sum)
     in
     parse text
         |> Result.andThen count
@@ -147,18 +134,15 @@ rowPairs rotation forest =
             , maxRight = forest.height - 1 - lower.row
             }
 
-        addPairs upper lowerRows done =
-            List.foldl (\lower pairs -> pair upper lower :: pairs) done lowerRows
-
-        allPairs rows done =
+        pairsOfFirst rows =
             case rows of
-                [] ->
-                    done
+                upper :: _ ->
+                    List.map (pair upper) (List.take (maxDown + 1) rows)
 
-                upper :: below ->
-                    allPairs below (addPairs upper (List.take (maxDown + 1) rows) done)
+                [] ->
+                    []
     in
-    allPairs forest.rows []
+    List.concatMap pairsOfFirst (List.Extra.tails forest.rows)
 
 
 {-| The pairs of trees that `countSquares` tries, at most.
@@ -168,25 +152,16 @@ mostTreePairs { upper, lower, maxRight } =
     upper.trees * min lower.trees maxRight
 
 
-countSquares : Array String -> RowPair -> Int
+countSquares : Grid -> RowPair -> Int
 countSquares cells { upper, lower, down, maxRight } =
     let
-        -- `lowerColumns` lose their start on the way, as nothing left of one upper tree is right of the next.
-        fromEach upperColumns lowerColumns count =
-            case upperColumns of
-                [] ->
-                    count
-
-                column :: rest ->
-                    let
-                        further =
-                            dropUpTo column lowerColumns
-                    in
-                    if column < down then
-                        fromEach rest further count
-
-                    else
-                        fromEach rest further (withSides column further count)
+        -- The lower columns lose their start on the way, as nothing left of one upper tree is right of the next.
+        addSquares column ( count, lowerColumns ) =
+            let
+                further =
+                    List.Extra.dropWhile (\end -> end <= column) lowerColumns
+            in
+            ( withSides column further count, further )
 
         withSides column ends count =
             case ends of
@@ -197,38 +172,27 @@ countSquares cells { upper, lower, down, maxRight } =
                     let
                         right =
                             end - column
-
-                        isSquare =
-                            isTree cells (upper.row + right) (column - down)
-                                && isTree cells (lower.row + right) (end - down)
                     in
                     if right > maxRight then
                         count
 
-                    else if isSquare then
+                    else if
+                        isTree cells (upper.row + right) (column - down)
+                            && isTree cells (lower.row + right) (end - down)
+                    then
                         withSides column rest (count + 1)
 
                     else
                         withSides column rest count
     in
-    fromEach upper.columns lower.columns 0
+    List.Extra.dropWhile (\column -> column < down) upper.columns
+        |> List.foldl addSquares ( 0, lower.columns )
+        |> Tuple.first
 
 
-dropUpTo : Int -> List Int -> List Int
-dropUpTo limit columns =
-    case columns of
-        column :: rest ->
-            if column <= limit then
-                dropUpTo limit rest
-
-            else
-                columns
-
-        [] ->
-            []
-
-
-isTree : Array String -> Int -> Int -> Bool
+{-| Not with `Grid.at`: a tuple for each of the many lookups makes a full map take a third longer.
+-}
+isTree : Grid -> Int -> Int -> Bool
 isTree cells row column =
     case Array.get row cells of
         Just line ->
@@ -243,7 +207,7 @@ isTree cells row column =
 
 
 type alias Forest =
-    { height : Int, width : Int, cells : Array String, rows : List Row }
+    { height : Int, width : Int, cells : Grid, rows : List Row }
 
 
 {-| The columns of the trees in a row, in ascending order, and their number.
@@ -258,24 +222,23 @@ parse text =
         lines =
             Text.words text
 
-        isRow width line =
-            String.length line == width && String.all (\cell -> cell == '#' || cell == '.') line
+        isMap =
+            Grid.isRectangle lines && List.all (String.all (\cell -> cell == '#' || cell == '.')) lines
     in
-    case lines of
-        [] ->
+    case ( lines, isMap ) of
+        ( [], _ ) ->
             Err NoAnswer
 
-        first :: _ ->
-            if List.all (isRow (String.length first)) lines then
-                Ok
-                    { height = List.length lines
-                    , width = String.length first
-                    , cells = Array.fromList lines
-                    , rows = List.indexedMap readRow lines
-                    }
+        ( first :: _, True ) ->
+            Ok
+                { height = List.length lines
+                , width = String.length first
+                , cells = Grid.fromRows lines
+                , rows = List.indexedMap readRow lines
+                }
 
-            else
-                Err Malformed
+        _ ->
+            Err Malformed
 
 
 readRow : Int -> String -> Row

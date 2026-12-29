@@ -7,8 +7,10 @@ trace as bits of one number. `Array` is a tree too, but a shallow one, and finds
 import Array exposing (Array)
 import Bitwise
 import Checked
+import Grid
+import List.Extra
 import Puzzle exposing (Error(..), Solver)
-import Results
+import Result.Extra
 import Text
 
 
@@ -201,7 +203,7 @@ draw oneCircuit { stride, tiles, traces } =
                     Err error ->
                         Err error
     in
-    Results.foldl drawTile
+    Result.Extra.foldlWhileOk drawTile
         { stride = stride
         , sides = Array.indexedMap openSides tiles
         , toCheck = List.map Tuple.first traces
@@ -437,7 +439,7 @@ lowest mask =
 
 printTime : List ( Int, Int ) -> Board -> Result Error Int
 printTime traces board =
-    Results.foldl
+    Result.Extra.foldlWhileOk
         (\( at, _ ) total ->
             let
                 row =
@@ -510,14 +512,14 @@ parse text =
         frame =
             String.repeat (width + 1) "#"
     in
-    if List.all (\row -> String.length row == width) rows then
+    if Grid.isRectangle rows then
         String.toList (frame ++ String.join "#" rows ++ "#" ++ frame)
-            |> Results.traverse parseTile
+            |> Result.Extra.combineMap parseTile
             |> Result.map
                 (\tiles ->
                     { stride = width + 1
                     , tiles = Array.fromList tiles
-                    , traces = List.filter (\( _, tile ) -> tile /= obstruction) (List.indexedMap Tuple.pair tiles)
+                    , traces = List.Extra.removeWhen (\( _, tile ) -> tile == obstruction) (List.indexedMap Tuple.pair tiles)
                     }
                 )
 
