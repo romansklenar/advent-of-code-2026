@@ -61,35 +61,36 @@ The versions share only the parser, which the tests with fixed answers and error
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`; one run of the naive versions, four and
-three of the references. Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average 6.2 to 10.0 (other agents working), so
-**provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | 75 µs | 25.4 ms | 1.7 ms, 32 ms |
-| **reference** | **61–63 µs** | **75–76 µs** | 1.2–2.1 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 95.0 µs | 51.6 ms | 6.90 ms / 66.9 ms | 79.4 µs / 36.6 ms |
+| **reference** | **89.7 µs** | **119 µs** | 5.26 ms / 5.23 ms | 82.7 µs / 71.3 µs |
 
-Variants, two rounds in turns with the reference (load 7.1 at the end):
+Variants compared with the reference during development, so given only as ratios:
 
-| Variant | Part | Time | Against the reference |
-|---|---|---|---|
-| parsing alone | both | 50–51 µs | about 80 % of part one, two thirds of part two |
-| one `String.foldl` over the text, no lists | one | 30 µs | 2.0× faster |
-| one `String.foldl` over the text, no lists | two | 27 µs | 2.8× faster |
+| Variant | Part | Against the reference |
+|---|---|---|
+| parsing alone | both | most of either part |
+| one `String.foldl` over the text, no lists | one | about 2× faster |
+| one `String.foldl` over the text, no lists | two | 2 to 3× faster |
 
-Made-up programs of random colours: 100 000 instructions take 24 and 25 ms (one `solve`, part two after part one), and
-the naive part two takes 2.3 s at its limit of 10 000, also when all of them are violet.
+Made-up programs of random colours, one first call each: 100 000 instructions take 60.0 ms and 63.0 ms, and the
+naive part two takes 5.56 s at its limit of 10 000.
 
 ## Rejected attempts
 
 - **One `String.foldl` over the text** that skips blanks, looks up the colour and keeps the running total (part one), or
-  the count and the lowest colour (part two). It is two to three times as fast, but saves only 30 to 50 µs, far below
+  the count and the lowest colour (part two). It is two to three times as fast, but saves only microseconds, far below
   the 10 ms from which a best version counts, and it mixes parsing with solving. A likely reason is that it builds no
   lists: in a profile of the reference of part one, `_List_Cons` and `Ok` have 18 % of the samples. The variant itself
   was not profiled.
 - **Sorting the moves in the naive part two** (`List.sortBy .travelled` before every move) was the first version. Its
-  call took 70 ms in `make solve`; one pass that keeps the furthest move takes 32 ms in the first call of `bench`.
+  call took about twice as long as one pass that keeps the furthest move.
+- **`List.member letter [ ' ', '\t', … ]` for the blanks** reads better than five `==`, but made both parts about twice as
+  slow after elm-optimize-level-2, as `List.member` compares with the generic `_Utils_eq`.
 
 ## Tests
 

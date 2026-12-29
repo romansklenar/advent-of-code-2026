@@ -36,7 +36,7 @@ other port.
   Part one goes three rounds with a `Set`, pressing only on values that were new in the round before. Part two follows
   the values until none is left, with an `Array` of 10 000 truth values: O(V · b) steps for V reachable values and b
   buttons.
-- **Best = reference:** both parts take less than 10 ms.
+- **Best = reference:** the only faster variant needs a second set of buttons (below).
 
 One search for both parts would be wrong, as part one has no display limit: `[60000] [/30000]` reaches 2 through a value
 of five digits. A search with the limit still passes the example and the accepted answers.
@@ -63,36 +63,31 @@ replacement, the octal form or the division. Tests with values worked out by han
 
 ## Measurements
 
-One warm call on the real input, parsing included, two runs each. Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average
-6.1 to 7.7 (other agents working), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call (one / two) |
-|---|---|---|---|
-| naive | 198–199 µs | 234–240 ms | 3.1 ms / 255–264 ms |
-| **reference** | **29–30 µs** | **6.2–6.5 ms** | 1.1 ms / 15–16 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 439 µs | 504 ms | 10.2 ms / 568 ms | 367 µs / 429 ms |
+| **reference** | **67.7 µs** | **16.0 ms** | 2.21 ms / 39.1 ms | 54.3 µs / 15.8 ms |
 
-One of the two naive runs of part two did not become steady.
+Variants compared with the reference during development, so given only as ratios:
 
-Variants of part two, run in turns with the reference, two rounds, load average 8.3 to 6.7:
+| Variant of part two | Against the reference |
+|---|---|
+| arithmetic on capped operands, `Array` | 3.1× faster |
+| arithmetic on capped operands, `Set` | 1.1× faster |
+| text, `Set` | 1.5× slower |
 
-| Variant | Time | Against the reference |
-|---|---|---|
-| arithmetic on capped operands, `Array` | 2.0–2.1 ms | 3.1× faster |
-| arithmetic on capped operands, `Set` | 5.6–5.9 ms | 1.1× faster |
-| **the reference: text, `Array`** | **6.2–6.5 ms** | |
-| text, `Set` | 9.3–9.8 ms | 1.5× slower |
-
-Made-up unfavourable inputs, one cold call each, load average 6 to 8: 168 appending buttons took 2.8 to 4.9 s in part
-one, at the edge of the limit. In part two 500 buttons that reach every value took 0.5 to 0.8 s, and 100 kB of buttons
-with very long replacements 1.3 s; the worst found later, 480 buttons that append some 200 digits each, 3.7 s. 100 kB of
-short buttons are refused within a second.
+Made-up unfavourable inputs, one first call each, on the VM: 168 appending buttons, at the edge of the limit, take
+6.49 s in part one; 500 appending buttons take 443 ms in part two.
 
 ## Rejected attempts
 
 - **Arithmetic instead of text:** operands capped just above the display, digits taken off by division. It is 3.1×
-  faster, but the reference takes less than 10 ms, and it needs a second set of buttons.
-- **One search with a `Set` for both parts,** with the display limit as an argument: one function less, but 14 to 15
-  ms in part two (measured in an earlier run at load 6 to 9), and not the shared algorithm.
+  faster, but saves only milliseconds and needs a second set of buttons.
+- **One search with a `Set` for both parts,** with the display limit as an argument: one function less, but
+  more than twice as slow in part two, and not the shared algorithm.
 
 Not tried: a table of all results per button.
 

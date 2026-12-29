@@ -42,9 +42,8 @@ and the search are shared, so tests with fixed answers check those.
 `r?g` with one instruction. The first position will not do either if it is illegible, as in `?rg`.
 
 **Long barcodes.** The worst case is quadratic, and the docs of the other ports mention no limit either. One line of
-`rrr…rg`, one call of `solve`: 0.4–0.7 s for 12 500 colours, 1.4–2.4 s for 25 000, 6–7 s for 50 000, 11–13 s for
-70 000. At that rate 100 000 colours need some 25 s (extrapolated, not run). A barcode of 50 000 random colours with 2 %
-illegible took 0.3 s.
+`rrr…rg` takes 1.20 s for 12 500 colours, 4.68 s for 25 000 and 11.47 s for 50 000 (first calls on the VM). A
+barcode of 50 000 random colours with 2 % illegible takes 17.0 ms.
 
 ## What Elm brought
 
@@ -53,44 +52,29 @@ illegible took 0.3 s.
   the three branches of one `case`. A `List` has no index at all; for an `Array` see below.
 - **A check that prepares something returns a function.** `canPrintNaive barcode` builds the list of legible colours and
   returns `\count -> …`, which the search calls for every count. When the check took both arguments at once, it built
-  the list again for each count, and part two took 1.03 s instead of 74–78 ms.
+  the list again for each count, and part two took 13 times as long.
 - **All loops are direct tail calls** inside `if` and `case`, so a long barcode cannot overflow the stack.
 - **`==` on two variables is a call of the generic `_Utils_eq`**, also for strings; only a comparison with a literal
   becomes `===`. Avoiding it gained nothing on the real input (below).
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, in turns, two runs or more each.
-Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average 4.5 to 9.7 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call (one / two) |
-|---|---|---|---|
-| naive | 2.04–2.18 ms¹ | 74–78 ms | 7–8 ms / 83–84 ms |
-| **reference** | **1.14–1.21 ms** | **0.98–1.03 ms** | 5–14 ms / 4–6 ms |
-| the parser alone | 790–875 µs | 804–849 µs | about 4 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 5.32 ms | 171 ms | 22.5 ms / 193 ms | 3.23 ms / 118 ms |
+| **reference** | **2.58 ms** | **2.01 ms** | 12.4 ms / 13.8 ms | 2.18 ms / 1.61 ms |
 
-¹ One of the two runs did not become steady within 20 s.
-
-Reading and checking the lines is thus about 70 % of part one and 80 % of part two.
-
-The same sources through elm-optimize-level-2, in turns with the plain program: part one 739–792 µs against
-1.20–1.21 ms, part two 632–666 µs against 986–991 µs, so about 1.5× faster.
+Reading and checking the lines is about 70 % of part one and 80 % of part two.
 
 ## Rejected attempts
 
-| Variant | Part one | Part two | `rrr…rg`, 25 000 colours² |
-|---|---|---|---|
-| **the reference** | **1.14–1.21 ms** | **0.98–1.03 ms** | **1.4–2.4 s** |
-| `String.startsWith` in place of `==` | 1.16 ms | 1.06 ms | 2.1–2.6 s |
-| `compare … == EQ` in place of `==` | 1.23 ms | 1.07 ms | 2.6–2.8 s |
-| an `Array Char`, made once per barcode | 1.63–1.69 ms | 1.46–1.49 ms | 3.8–4.1 s |
-| `String.contains` on `"roygbv?"` in the parser | 1.36–1.38 ms | 1.16–1.21 ms | the same search |
+Compared with the reference during development, so given only as ratios:
 
-² Single calls of `solve`, whose spread is large. The two variants of `==` ran once on the real input.
-
-- **`String.startsWith` and `compare`** were meant to avoid the generic `==`, but are not faster and read worse.
-- **An `Array`** is a tree, so every access walks down some levels; it is slower everywhere.
-- **`String.contains`** makes the parser's check shorter, but the whole part 1.1 to 1.2 times slower.
+- **`String.startsWith` and `compare … == EQ`** were meant to avoid the generic `==`, but are not faster and read worse.
+- **An `Array Char`,** made once per barcode, is a tree, so every access walks down some levels: 1.4 to 1.5× slower.
 
 Not tried: comparing many positions at once with bit masks, as in Rust's best variant, and solving equal barcodes only
 once, as in Ruby's. The search is the smaller share, so they could save little.

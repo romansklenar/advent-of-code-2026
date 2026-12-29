@@ -37,7 +37,7 @@ the parser, `middle` and `locate`, which tests with fixed answers check.
 - **Naive** (`untangleNaive`): breadth-first distances from two corners on the same side. Their sum gives a light's row,
   their difference its column. It then builds all the wires that such a grid has and compares them with the input. Same
   complexity, but another way to the grid and another check.
-- **Best = reference:** a part takes 4 to 5 ms, under the 10 ms from which the README allows a best version.
+- **Best = reference:** no variant was close to twice as fast.
 
 The walk along the edge takes the first light that will do. The check at the end (`isWhole`) makes up for that: side²
 lights, each wired to the one above it, or it would not be there; each row wired; and 2 · side · (side − 1) wires in
@@ -54,38 +54,28 @@ total. That is as many as the grid has, so none is left to be in a wrong place o
 - **`Set.diff neighbours placed` looks right for "the neighbours without a place"** and is a trap: in `elm/core` it
   goes through the second set, which makes the layout quadratic (read in the library, not measured).
 - **`Set.size` counts every time.** On a wheel, a hub wired to every light of a rim, the walk along the rim counted the
-  hub's wires at each step: about 230 ms for 117 kB. Refusing a light with five wires first makes that about 20 ms.
+  hub's wires at each step. Refusing a light with five wires first made that about ten times faster.
 - **`Checked` is not needed.** IDs are only compared, points are positions in the grid plus the small constants in the
   code. Swift refuses anchors that overflow; here `partTwoWith` would round them, but no input can cause that.
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two rounds in turns. Node 26.15.1,
-Elm 0.19.3, Apple M4 Pro, load average 5.5 to 5.8 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | 9.1–9.3 ms | 9.4–9.5 ms | 19–21 ms |
-| **reference** | **4.1–4.2 ms** | **4.7–5.1 ms** | 11–13 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 18.7 ms | 19.5 ms | 45.0 ms / 48.6 ms | 16.2 ms / 17.8 ms |
+| **reference** | **9.59 ms** | **11.0 ms** | 30.4 ms / 33.6 ms | 7.71 ms / 8.35 ms |
 
-One run of the naive part two (9.4 ms) was `NOT STEADY`. Part two also puts the points of all lights into a `Dict`,
-which probably explains the difference (not measured).
+Part two also puts the points of all lights into a `Dict`, which probably explains the difference (not measured).
 
-Steps and a variant of part one, measured in turns with it, two rounds, load average 5.9, before the check for more
-than four wires was added:
+Compared with part one of the reference during development: only the words and numbers take about 17 % of it, the whole
+parser, with the `Dict` of `Set`s, about two thirds. So half of the time builds the `Dict` of `Set`s and a third is the
+layout with its check. In a profile, warm-up included, `_Utils_cmp`, the generic comparison under every `Dict` and
+`Set`, has 30 % of the samples.
 
-| Measured | Time |
-|---|---|
-| **the reference** | **4.0 ms** |
-| only the words and numbers | 0.68–0.69 ms |
-| the whole parser, with the `Dict` of `Set`s | 2.6–2.7 ms |
-| the reference with a `List` of neighbours in place of each `Set` | 3.6–4.0 ms |
-
-By subtraction, half of the time builds the `Dict` of `Set`s and a third is the layout with its check. In a profile,
-warm-up included, `_Utils_cmp`, the generic comparison under every `Dict` and `Set`, has 30 % of the samples.
-
-Made-up inputs of 69 to 147 kB, one call each: a grid of side 71 took the reference 24 to 35 ms and the naive version
-45 to 72 ms; both refused a chain, a ring, a star, a ladder, separate squares and the wheel within 65 ms.
+Made-up inputs of 69 to 147 kB, a chain, a ring, a star, a ladder, separate squares and the wheel, are all refused at once.
 
 ## Rejected attempts
 

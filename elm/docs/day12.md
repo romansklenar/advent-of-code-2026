@@ -58,14 +58,14 @@ that crashes there). On others a detour may, although the answer fits. As in Kot
 only an answer of that size is refused.
 
 **The limit.** `maxCells` = 200 000 counts the cells of one diagram of every room, once per level. Made-up schematics of
-open rooms, all loops, took up to 5 s just below it (sides 19 to 99, load 10 to 12). Without it one of 104 kB took 12 s.
+open rooms, all loops, take some seconds just below it (sides 19 to 99), and more than twice as long without it.
 The real input is well below it. It holds for the best version too, although that is fast without loops.
 
 ## What Elm brought
 
-- **No priority queue in elm/core.** A `Set ( steps, door )` keeps the order, but has no function for its first
-  element: `Set.toList` copies the whole set each time. A leftist heap is about 40 lines with a custom type, and 2.2×
-  faster here.
+- **No priority queue in elm/core or core-extra.** A `Set ( steps, door )` keeps the order, but has no function for its
+  first element: `Set.toList` copies the whole set each time. The module `Heap`, a leftist heap of about 40 lines without
+  its comments, is 2.2× faster here.
 - **Tuples as keys are slow.** A door is `( ( row, column ), direction )`. In a profile of the reference `_Utils_cmp`,
   the generic comparison that `Dict` calls, has 55 % of the samples. The best version packs a way into an `Int`.
 - **Modules cannot import each other**, and the parser is in `Day12.elm`, which lists the best version. So
@@ -73,23 +73,24 @@ The real input is well below it. It holds for the best version too, although tha
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, versions in turns, three rounds (`Set`:
-two). Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average 9 to 19 (other agents working), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Time | First call |
-|---|---|---|
-| naive | refuses | |
-| reference | 565–572 ms | 0.6–2.4 s |
-| **best** | **12.6–12.9 ms** | 22–24 ms |
-| rejected: reference with a `Set` as the queue, first element by `Set.toList` | 1.24–1.29 s | 1.3 s |
-| rejected: reference with a plain queue, a door waits again when a shorter way turns up | 529–544 ms | 0.6 s |
+| Version | Part one | First call | After elm-optimize-level-2 |
+|---|---|---|---|
+| naive | refuses |  |  |
+| **reference** | **1.19 s** | 1.30 s | 1.07 s |
+| **best** | **25.2 ms** | 61.6 ms | 17.6 ms |
 
-Best is about 45 times faster. The best versions of the other ports still search on every level.
+Best is about 47 times faster. The best versions of the other ports still search on every level.
 
 ## Rejected attempts
 
-- **A plain queue** made Kotlin's reference 1.5× faster. Here it gains 5 %, probably because
-  comparing keys in the `Dict` costs far more than the heap, and it has a worse bound on unfavourable inputs.
+- **A plain queue** made Kotlin's reference 1.5× faster. Here it gained 5 %, probably because comparing keys in the `Dict` costs far more than the heap, and it has a worse bound on unfavourable inputs.
+- **`a - b <= 0` for `a <= b`** in the heap, so that Elm compiles it to a plain comparison: 1.14 s instead of 1.17 s, too
+  little for an odd-looking line.
+- **The same number of arguments in both variants of `Heap`,** filled up with `()`, so that V8 sees one shape: 1.10 s with
+  both tricks. Still too little for what it costs the reader.
 - **Not tried:** flat arrays and packed keys with a search on every level, the way of Kotlin's best version. Adding up
   fixed routes does less work.
 

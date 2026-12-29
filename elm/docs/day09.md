@@ -56,41 +56,37 @@ Errors, as in Swift and Kotlin:
 - **`Err NoAnswer` is the contradiction.** In the search it only ends one board.
 - **`Dict` with tuple keys is the price.** The generic comparison `_Utils_cmp` alone has 36 % of the samples in a
   profile of part two, the garbage collector 12 %.
-- **`Dict.size` walks the whole tree.** Called at every joint, it probably cost the first part two most of its 1.4 s.
+- **`Dict.size` walks the whole tree.** Called at every joint, it probably cost the first part two most of its time, ten times that of today.
 - **`{ board | … }` copies a record in a generic loop** (`_Utils_update`). It had 26 % of the samples in the first
-  best version. Writing out all the fields in the hot places took part one from 29–32 to 18 ms.
+  best version. Writing out all the fields in the hot places made part one 1.7 times faster.
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two or three runs each, versions in
-turns. Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load average 8 to 10 (other work running), so **provisional**. Some
-runs of best never got steady.
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | 456–463 ms | refuses | 450–480 ms |
-| **reference** | **104–108 ms** | **136–138 ms** | 128–133 / 160–172 ms |
-| **best** | **18.6–19.8 ms** | **25–27 ms** | 31 / 40–42 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 969 ms | refuses | 1.04 s | 796 ms |
+| **reference** | **234 ms** | **311 ms** | 305 ms / 404 ms | 186 ms / 252 ms |
+| **best** | **41.7 ms** | **65.8 ms** | 87.3 ms / 115 ms | 36.8 ms / 53.1 ms |
 
-Made-up boards, one first call of part two each, load average 5 to 11:
+Made-up boards, one first call of part two each, on the VM:
 
 | Board | Outcome | Reference | Best |
 |---|---|---|---|
-| two empty 7 × 7 rooms, 2 columns of wall between them | `Unsupported` | 1.1 s | 0.23 s |
-| the same with 10 000 columns | `Unsupported` | 1.2 s | 0.51 s |
-| empty 316 × 316 (100 kB) | `NoAnswer` | 1.0 s | 0.46 s |
-| 316 × 316 with a few obstructions | `Unsupported` | 1.6 s | 0.74 s |
-| empty 1000 × 1000 (1 MB) | `Unsupported` | 6.0 s, 1.2 GB | 2.0 s, 1.3 GB |
+| two empty 7 × 7 rooms, 2 columns of wall between them | `Unsupported` | 1.93 s | 486 ms |
+| empty 316 × 316 (100 kB) | `NoAnswer` | 2.68 s | 1.13 s |
+| empty 1000 × 1000 (1 MB) | `Unsupported` | 10.43 s, 1.3 GB | 4.11 s, 1.4 GB |
 
-The slowest of some twenty boards of 100 kB took the reference 1.6 s. In part one a board whose first row follows trace
-by trace from its right end needs a sweep for every second column: with 25 000 columns the naive version gave up after
-5.4 s, the reference took 0.5 s.
+In part one a board whose first row follows trace by trace from its right end needs a sweep for every second column: with
+25 000 columns the naive version gives up, the reference does not.
 
 ## Rejected attempts
 
 - **Deciding shapes** in the queue, each trace with a list of those still possible: the first solution. Part one took
-  about as long (118 ms), but it is not the shared algorithm.
-- **A comparison of positions without `==`** in the loop rule: 0.82 against 0.85 s in a long search.
+  about as long, but it is not the shared algorithm.
+- **A comparison of positions without `==`** in the loop rule: 4 % faster in a long search.
 - **A limit of 2²¹ steps:** an empty board of 20 × 30 000 then took 2.0 GB, too close to the limit of the heap.
 
 Not tried: a `Dict` with packed keys, and lookup tables over sets of shapes, which made Go's best version faster.

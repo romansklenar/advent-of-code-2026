@@ -1,6 +1,7 @@
 # Advent of Code 2026 – Elm
 
-The same puzzles as the other ports next door, solved again from scratch in Elm with nothing but `elm/core`. The shared
+The same puzzles as the other ports next door, solved again from scratch in Elm with `elm/core` and
+[`elmcraft/core-extra`](https://package.elm-lang.org/packages/elmcraft/core-extra/latest/). The shared
 `../data/` holds the inputs, examples and `answers.txt`; nothing is copied here.
 
 ## Setup
@@ -65,7 +66,14 @@ Benchmark one thing after another on a quiet machine and record the load average
   bounds; the open nodes of a search are its `queue`, whatever the data structure; the parser is `parse`.
 - A limit that a test must reach is a parameter of an exposed function (`solveTwoWithin maxStates`), so that the test
   can lower it.
-- Solutions use `elm/core` only: no `Debug`, no ports, no JavaScript.
+- Solutions use `elm/core` and `elmcraft/core-extra`, no other package: no `Debug`, no ports, no JavaScript.
+- **Look into core-extra before writing a helper.** `Result.Extra.combineMap` and `foldlWhileOk` are the loops that stop at
+  the first error, `Result.Extra.filter` is the check that refuses a value. What to know: `List.Extra.unique` is
+  quadratic, `Dict.Extra.any`, `all` and `find` go through everything, and `String.Extra` knows more blanks than a puzzle
+  means, so text is still read with `Text`.
+- Shared modules: `Grid` (positions, directions, maps of text), `Search` (breadth-first), `Heap` (a priority queue),
+  `Fraction`, `Checked` and `Text`. `Grid.Direction` is no key for a `Dict`, as Elm compares no custom types; day 12
+  therefore has directions of its own.
 - **Errors are values** (`Puzzle.Error`): `NoAnswer`, `Malformed`, `Unsupported`. A solution never crashes on an input:
   no `modBy 0`, and no recursion other than a tail call where the depth depends on the input.
 - **A tail call is a loop only when it is direct.** `f (n - 1) (x :: list)` is one; `list |> f (n - 1)` and

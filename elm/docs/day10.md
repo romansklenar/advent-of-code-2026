@@ -35,7 +35,7 @@ This is Swift's and Kotlin's contract with smaller limits: they have 64 bits for
 - **Naive** (both parts): a breadth-first search over the positions of all robots together, on the map itself. The parts
   differ in the function that lists where one instruction can lead. It refuses an input before the search if the
   placements of the robots, times their number, add up to more than 500 000. So it refuses our input. It shares the
-  parser, the flood fill and its checks with the reference.
+  parser, the breadth-first search (`Search`) and its checks with the reference.
 - **Reference:** the shared algorithm of [`algorithms.md`](../../docs/algorithms.md).
   - **Part one:** robots never meet, so it adds up the distances to the nearest shelters from one flood fill per robot.
   - **Part two:** A\* over the states, the tiles of all robots packed into one number whose bases are the sizes of the
@@ -47,10 +47,10 @@ This is Swift's and Kotlin's contract with smaller limits: they have 64 bits for
 **The limit** counts, over all regions, the entries of the tables, before one is built, and the states that a search
 meets, also those from which the robots can never be sheltered. The check for 2⁵³ comes even earlier and bounds the
 robots to 52, so their pairs are few. It was set with made-up inputs of up to 100 kB: halls, mazes, tiny regions,
-regions full of tables, many robots that can never all be sheltered. At 2²⁰ the worst of those tried first took 12 s, so
-it was halved. At 2¹⁹ the worst of all takes 7.2 s and about 240 MB; the estimates for many robots make a state
-expensive. A review found that states without a way to the shelters were not counted at first: an input of 43 kB then
-took over 11 s.
+regions full of tables, many robots that can never all be sheltered. At 2²⁰ the worst of those took twice as long, so it
+was halved; at 2¹⁹ the worst of all takes some seconds and about 240 MB. The estimates for many robots make a state
+expensive. A review found that states without a way to the shelters were not counted at first, so an input of 43 kB took
+longer than the limit was meant to allow.
 
 ## What Elm brought
 
@@ -61,34 +61,32 @@ took over 11 s.
 
 ## Measurements
 
-One warm call, parsing included, `scripts/aoc.js bench --one`, in turns. Node 26.15.1, Elm 0.19.3, Apple M4 Pro, load
-average 7.4 to 9.0 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | refuses the input | refuses the input | |
-| **reference** | **3.2 ms** | **391–400 ms** | 8–9 ms, 437–455 ms |
-| *example:* naive | 1.59 s | 139 ms | 1.75 s, 159 ms |
-| *example:* reference | 0.18 ms | 4.7 ms | 2.6 ms, 15 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | refuses the input | refuses the input |  |  |
+| **reference** | **6.00 ms** | **1.06 s** | 22.7 ms / 1.18 s | 4.23 ms / 796 ms |
 
-The rows of the example are from slightly older code. In a profile of the reference about 29 % of the time was in
-`Dict.get` and 12 % in `Dict.insert`, inclusive. elm-optimize-level-2, one run each with older code: 346 ms for
-part two, 2.4 ms for part one.
+In a profile of the reference about 29 % of the time was in `Dict.get` and 12 % in `Dict.insert`, inclusive.
 
 ## Rejected attempts
 
-**A best version for part two** ran in 179–191 ms against 388–400 ms, 2.1 to 2.2 times as fast. The next states came from
+**A best version for part two** was 2.1 to 2.2 times as fast. The next states came from
 adding a number per robot and direction, so a state was unpacked only to estimate it, and for regions with up to 2²²
 placements the fewest broadcasts were in blocks of an `Array`. It took 295 lines, a second copy of most of the search,
-to save 0.2 s, so it was removed: readability comes first here.
+so it was removed: readability comes first here.
 
-Earlier variants of the reference for part two, which took 482 to 605 ms at that time (load about 10, most runs not steady):
+Earlier variants of the reference for part two, against the reference of that time:
 
-- **Only an `Array` for the fewest broadcasts:** 383–455 ms.
-- **The same with a hand-written loop that packs a state:** 365–401 ms.
-- **A `Dict` of blocks of 32 states:** 722 ms, one run.
-- **Other limits for the tables,** three single calls each, against 433–483 ms: no pairs 703–755 ms; up to 1 024
-  placements 438–590 ms; up to 65 536 placements 431–759 ms; every pair 2.2–3.7 s.
+- **Only an `Array` for the fewest broadcasts:** 1.3× faster.
+- **The same with a hand-written loop that packs a state:** 1.4× faster.
+- **A `Dict` of blocks of 32 states:** 1.3× slower.
+- **Other limits for the tables:** no pairs 1.6× slower; up to 1 024 or 65 536 placements between equal and 1.6× slower;
+  every pair 5 to 8× slower.
+
+On the VM, `a - b <= 0` for `a <= b` in the hot places changes nothing worth it: 1.04 s against 1.06 s without it.
 
 ## Tests
 

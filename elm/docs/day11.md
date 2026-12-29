@@ -62,25 +62,24 @@ end at 2026.
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two or three runs each. Node 26.15.1,
-Elm 0.19.3, Apple M4 Pro, load average 8 to 10 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | none | 64–78 ms, not steady within 20 s | 109 ms |
-| **reference** | **89–91 µs** | **669–731 µs** | 1.4 ms, 3.6–3.8 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | none | 142 ms | 222 ms | 103 ms |
+| **reference** | **178 µs** | **1.34 ms** | 3.25 ms / 12.0 ms | 120 µs / 884 µs |
 
-Variants of part two, run in turns with the reference, two rounds:
+Variants compared with the reference during development, so given only as ratios:
 
-| Variant | Time | Against the reference |
-|---|---|---|
-| parsing alone | 84–86 µs | about 13 % of it, and nearly all of part one |
-| one loop that moves the changes and adds them up | 356–359 µs | 1.9× faster |
-| **the reference itself** | **669 µs** | |
-| changes at the same value joined in a `Dict` | 1.75–1.87 ms | 2.7× slower |
+| Variant of part two | Against the reference |
+|---|---|
+| parsing alone | about 13 % of it, and nearly all of part one |
+| one loop that moves the changes and adds them up | 1.9× faster |
+| changes at the same value joined in a `Dict` | 2.7× slower |
 
-Made-up inputs of about 100 kB, one call each: at most 0.5 s for the reference, with 3 600 conditions that all cut
-within reach; the naive version took no longer than about that, or refused.
+Made-up inputs of about 100 kB, also one with 3 600 conditions that all cut within reach, take the reference well under a
+second.
 
 ## Rejected attempts
 

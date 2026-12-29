@@ -35,8 +35,8 @@ the shared reference avoids it on purpose, to be exact on every input that it ac
 ## Style
 
 - **Packages.** Janiczek uses `Dict.Extra`, `List.Extra`, a grid, dictionaries that also look up by value, and numbers
-  in other bases. That removes most helpers from his files. This port allows only `elm/core`, like the other languages
-  here.
+  in other bases. That removes most helpers from his files. This port started with `elm/core` alone, like the other
+  languages here, and took over `elmcraft/core-extra` on 2026-12-29 (see below).
 - **Annotations inside `let`.** Janiczek writes the type of nearly every local value. It helps where a pipeline changes
   the type on the way.
 - **One template per day.** His files have the same sections (types, parse, compute, tests, boilerplate), so a reader
@@ -48,5 +48,7 @@ the shared reference avoids it on purpose, to be exact on every input that it ac
 
 ## What we took over
 
-Nothing in the algorithms: what is shorter elsewhere relies on the shape of the input, on `Float` or on packages, which
-this port rules out.
+- **`core-extra` and shared modules** (2026-12-29), for readability: the comparison above shows how many helpers they
+  save. What changed, and what it cost: [`lessons.md`](lessons.md), section 9.
+- Nothing in the algorithms: what is shorter elsewhere relies on the shape of the input or on `Float`, which this port
+  rules out.

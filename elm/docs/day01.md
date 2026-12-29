@@ -42,33 +42,28 @@ The parts differ only in the ranking, a function passed in. It turns an ID and i
 - **A `Dict` always iterates by ascending key**, so the result could not change from run to run. The ID is part of the
   rank all the same: the rule is then written down and does not depend on the order of the pass.
 - **`List.sortBy` computes its key again for every comparison** (`_List_sortBy` in the compiled program). The very first
-  naive version counted inside that key, and its first call took about 140 ms; computing all the ranks before
-  `List.sort` brought it to 17–18 ms.
+  naive version counted inside that key, and its first call took about eight times as long as now, when all the ranks are
+  computed before `List.sort`.
 - **`*` rounds silently beyond 2⁵³**, so the product uses `Checked.mul`. With a plain `*` only the two tests with a
   product out of range fail; the example and the real input do not notice.
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two or three runs each. Node 26.15.1,
-Elm 0.19.3, Apple M4 Pro, load average 6.3 to 9.2 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | 11.9–12.2 ms | 12.0 ms | 17–18 ms |
-| **reference** | **549–569 µs** | **528–534 µs** | 3.5–4.0 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 21.4 ms | 22.1 ms | 32.6 ms / 32.8 ms | 20.8 ms / 20.8 ms |
+| **reference** | **1.32 ms** | **1.35 ms** | 10.6 ms / 10.8 ms | 1.27 ms / 1.23 ms |
 
-The same sources through elm-optimize-level-2 0.4.0, in turns with the plain program at load 5.9: part one
-396–416 µs against 544–567 µs, part two 417 µs against 545 µs, so about 1.3× faster.
+Variants compared with the reference during development, so given only as ratios:
 
-Variants of part one, run in turns with the reference in the same session:
-
-| Variant | Time | Against the reference |
-|---|---|---|
-| parsing alone (`Text.words` and `Text.toNumber`) | 206–223 µs | about 40 % of it |
-| sorting the IDs and counting runs, no `Dict` | 506–548 µs | 4 to 8 % faster |
-| **the reference itself** | **549–569 µs** | |
-| sorting all the counts | 604–638 µs | 1.1× slower |
-| keeping three with `List.sort` on four | 628–782 µs | 1.1 to 1.4× slower |
+| Variant of part one | Against the reference |
+|---|---|
+| parsing alone (`Text.words` and `Text.toNumber`) | about 40 % of it |
+| sorting the IDs and counting runs, no `Dict` | 4 to 8 % faster |
+| sorting all the counts | 1.1× slower |
 
 A profile of the reference, warm-up included, has 21 % of the samples in `_Utils_cmp`, the generic comparison that both
 `Dict` and `<` on tuples call, and 13 % in `String.split`; `Dict.balance` and `Dict.insertHelp` follow with 10 % and
@@ -78,9 +73,9 @@ A profile of the reference, warm-up included, has 21 % of the samples in `_Utils
 
 - **Sorting the IDs and counting runs of equal ones** needs no `Dict` and is slightly faster, but it is not the shared
   algorithm, and the gain is far from the factor of two that a best version needs.
-- **Sorting all the counts** saves the function `insert`, but is slower and not the shared algorithm.
-- **`List.take 3 (List.sort (new :: best))`** in place of `insert` is the shortest way to keep three, and the slowest.
-  The likely reason is that each sort copies the list into a JavaScript array and back; this was not measured by itself.
+- **Sorting all the counts** is slower and not the shared algorithm.
+- **An `insert` of our own** for the best three, in place of `List.take 3 (List.sort (new :: best))`: longer and not
+  faster.
 
 Not tried: an `Array` of counts in place of the `Dict`. It assumes small IDs, and `Array` is a tree in Elm too.
 

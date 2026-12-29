@@ -59,35 +59,31 @@ Only the two sums made from the input, start + 10¹⁴ and start + length, use `
 - **`Char.isAlpha` knows only ASCII**, unlike Kotlin's `isLetter()`, so it is the right check for the seed.
 - **Comparing two variables is slow.** For `a <= b` the compiler writes a call of the generic `_Utils_cmp`, also for two
   `Int`s; only a comparison with a literal becomes JavaScript's own. Writing the walk with `rest <= 0` instead of
-  `appended <= step` took the naive part two from 894–896 ms to 145–146 ms (not run in turns).
+  `appended <= step` made the naive part two six times faster.
 - **A wrong rule for the one-letter seed is an endless loop**, not a crash: position 3 would be a copy of itself, and a
   tail call never overflows the stack. The parser therefore refuses it before any version starts.
 
 ## Measurements
 
-One warm call on the real input, parsing included, `scripts/aoc.js bench --one`, two runs in turns. Node 26.15.1, Elm
-0.19.3, Apple M4 Pro, load average 4.5 to 5.8 (other work running), so **provisional**:
+One warm call on the real input, parsing included, on the quiet VM of [`docs/benchmarks.md`](../../docs/benchmarks.md)
+(Node 26.15.1, one version after another):
 
-| Version | Part one | Part two | First call |
-|---|---|---|---|
-| naive | 20 µs | 145–146 ms | 0.5–0.7 ms / 147–150 ms |
-| **reference** | **15.7–15.8 µs** | **25.3–25.4 µs** | 0.7–0.9 ms |
+| Version | Part one | Part two | First call | After elm-optimize-level-2 |
+|---|---|---|---|---|
+| naive | 49.3 µs | 271 ms | 1.38 ms / 273 ms | 49.8 µs / 270 ms |
+| **reference** | **33.4 µs** | **52.0 µs** | 1.46 ms / 1.66 ms | 33.8 µs / 50.7 µs |
 
-Made-up inputs at the limits, one run each: the reference on 2²⁰ letters takes 1.2 s from position 1 and 2.3 s near the
-end of the exact range, and 0.75 s there with a seed of 100 000 letters (not steady). The naive part one takes 40 ms for
-a password that ends near 2²⁰, the naive part two 0.69 s for 64 letters that end near 2⁴⁷.
+Made-up inputs at the limits, one first call each, on the VM: the reference on 2²⁰ letters takes 2.80 s from position 1
+and 1.11 s near the end of the exact range. The naive part one takes 267 ms for a password that ends near 2²⁰, the
+naive part two 1.31 s for 64 letters that end near 2⁴⁷.
 
 In a profile of the reference (part two, warm-up included) 37 % of the samples are in `_Utils_cmp`.
 
 ## Rejected attempts
 
-| Variant of the reference | Part one | Part two | Against the reference |
-|---|---|---|---|
-| **the reference itself** | **15.3–15.9 µs** | **24.4–25.1 µs** | |
-| `appendedAfter middle - appended >= 0` in the search | 11.1–11.4 µs | 16.5–16.7 µs | 1.4 to 1.5× faster |
-
-The comparison with a literal helps here too (two runs in turns, load average 5.6), but it reads worse and saves
-microseconds. The naive walk has it, because there it saves most of a second in each run of the tests.
+**`appendedAfter middle - appended >= 0` in the search,** a comparison with a literal, made the reference 1.4 to 1.5×
+faster, but it reads worse and saves microseconds. The naive walk has it, because there it saves most of a second in each
+run of the tests.
 
 Not tried: the step from a square root and tracing whole runs of letters. In Kotlin they were 3.5× and 2.4× faster, but
 the reference is far below the 10 ms from which this port tunes.
